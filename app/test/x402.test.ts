@@ -1,18 +1,25 @@
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/chain.js", () => ({ getChain: () => null }));
+const bestStakingPools = vi.fn(async (_net: string, _count: number): Promise<unknown[]> => []);
 vi.mock("../src/data.js", () => ({
   KOIOS: { preprod: "https://preprod.koios.rest/api/v1" },
-  bestStakingPools: vi.fn(async () => []),
+  bestStakingPools: (net: string, count: number) => bestStakingPools(net, count),
 }));
 
 const TREASURY =
   "addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t";
 process.env.YADA_TREASURY = TREASURY;
+process.env.YADA_DATA_DIR = mkdtempSync(join(tmpdir(), "yada-credits-"));
+process.env.YADA_CREDITS_PER_PACK = "3";
 const { agentApi } = await import("../src/x402.js");
+const credits = await import("../src/credits.js");
 
 let server: Server;
 let base: string;
@@ -65,5 +72,61 @@ describe("agent API (x402)", () => {
 
   it("404s unknown routes", async () => {
     expect((await fetch(`${base}/api/agent/nope`)).status).toBe(404);
+  });
+});
+
+describe("prepaid credits", () => {
+  const withToken = (token: string) => ({ headers: { "x-yada-credits": token } });
+
+  it("sells a pack for 1 ADA through x402", async () => {
+    const index = await (await fetch(`${base}/api/agent`)).json();
+    expect(index.credits).toMatchObject({ buy: "GET /api/agent/credits", price: "1 ADA", requests: 3 });
+    const res = await fetch(`${base}/api/agent/credits`);
+    expect(res.status).toBe(402);
+    const required = JSON.parse(Buffer.from(res.headers.get("payment-required")!, "base64").toString("utf-8"));
+    expect(required.accepts).toHaveLength(1);
+    expect(required.accepts[0]).toMatchObject({ asset: "lovelace", amount: "1000000", payTo: TREASURY });
+  });
+
+  it("answers with a token instead of a payment, one credit each", async () => {
+    const { token, credits: n } = credits.issue({ payer: "addr_test1agent", transaction: "tx1" });
+    expect(n).toBe(3);
+    const res = await fetch(`${base}/api/agent/staking?count=2`, withToken(token));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-yada-credits-left")).toBe("2");
+    expect(await res.json()).toMatchObject({ network: "preprod", pools: [] });
+    expect(credits.balance(token)).toBe(2);
+    const bal = await fetch(`${base}/api/agent/credits/balance`, withToken(token));
+    expect(await bal.json()).toEqual({ credits: 2 });
+  });
+
+  it("asks for payment again once the pack is used up", async () => {
+    const { token } = credits.issue({});
+    for (let i = 0; i < 3; i++) expect((await fetch(`${base}/api/agent/staking`, withToken(token))).status).toBe(200);
+    const res = await fetch(`${base}/api/agent/staking`, withToken(token));
+    expect(res.status).toBe(402);
+    expect(res.headers.get("x-yada-credits-left")).toBe("0");
+  });
+
+  it("treats an unknown token like no token", async () => {
+    expect((await fetch(`${base}/api/agent/staking`, withToken("yada_nope"))).status).toBe(402);
+    expect((await fetch(`${base}/api/agent/credits/balance`, withToken("yada_nope"))).status).toBe(404);
+    expect((await fetch(`${base}/api/agent/credits/balance`)).status).toBe(400);
+  });
+
+  it("does not take a credit for a bad request or a failure on Yada's side", async () => {
+    const { token } = credits.issue({});
+    expect((await fetch(`${base}/api/agent/quote?ada=-1`, withToken(token))).status).toBe(400);
+    bestStakingPools.mockRejectedValueOnce(new Error("Koios down"));
+    const res = await fetch(`${base}/api/agent/staking`, withToken(token));
+    expect(res.status).toBe(500);
+    expect(credits.balance(token)).toBe(3);
+  });
+
+  it("keeps only a hash of the token on disk", () => {
+    const { token } = credits.issue({ transaction: "tx2" });
+    const disk = readFileSync(join(process.env.YADA_DATA_DIR!, "credits.json"), "utf-8");
+    expect(disk).not.toContain(token);
+    expect(disk).toContain("tx2");
   });
 });
