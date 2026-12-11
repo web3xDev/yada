@@ -67,7 +67,7 @@ const withReceipt = (p: Paid<unknown>) => ({
 export function createServer(yada = new Yada()): McpServer {
   const server = new McpServer({ name: "yada", version: "0.1.0" });
   const paidNote =
-    " Costs about 0.1 test ADA per call: the first paid call buys 10 prepaid requests for 1 test ADA" +
+    " Costs about 0.1 test ADA (about 1 cent) per call: the first paid call buys 10 prepaid requests for 1 test ADA" +
     " (x402 on Cardano preprod), paid automatically from the configured wallet.";
 
   server.registerTool(

@@ -84,7 +84,7 @@ that does exactly this by hand.
 so paying each request on its own costs 1 ADA. Instead an agent can buy a pack once:
 `GET /api/agent/credits` costs 1 ADA through the same x402 flow and answers `{ token, credits: 10 }`.
 The agent then sends the token in the `x-yada-credits` header with any paid route; each request takes one
-credit (about 0.1 ADA) and needs no payment of its own, and the answer carries `x-yada-credits-left`.
+credit (about 0.1 ADA, roughly 1 cent) and needs no payment of its own, and the answer carries `x-yada-credits-left`.
 A bad request or a failure on Yada's side does not take a credit. When the credits run out, the route
 answers the usual 402 again. Yada stores only a hash of each token (`app/data/credits.json`,
 `YADA_DATA_DIR`); `YADA_CREDITS_PER_PACK` changes the pack size. The agent must trust Yada to honour the

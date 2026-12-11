@@ -4,7 +4,7 @@
 // retries, and returns the data together with the payment's transaction id.
 //
 // Prepaid credits (on by default): a single Cardano payment must move ~1 ADA,
-// so instead of paying per request the client buys a pack once (1 ADA for 100
+// so instead of paying per request the client buys a pack once (1 ADA for 10
 // requests), keeps the token it gets, and sends it with each later request.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
