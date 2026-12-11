@@ -1,0 +1,67 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AIKEN_VERSION: v1.1.24
+  JUST_VERSION: 1.40.0
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            off-chain/package-lock.json
+            app/package-lock.json
+
+      - name: Install Aiken ${{ env.AIKEN_VERSION }} and just ${{ env.JUST_VERSION }}
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL "https://github.com/aiken-lang/aiken/releases/download/${AIKEN_VERSION}/aiken-x86_64-unknown-linux-musl.tar.gz" \
+            | tar xz --strip-components=1 -C "$HOME/.local/bin" aiken-x86_64-unknown-linux-musl/aiken
+          curl -sSfL "https://github.com/casey/just/releases/download/${JUST_VERSION}/just-${JUST_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar xz -C "$HOME/.local/bin" just
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Show tool versions
+        run: aiken --version && just --version && node --version
+
+      # Aiken dependencies (stdlib, contracts-library, fuzz) land in on-chain/build/packages.
+      - uses: actions/cache@v4
+        with:
+          path: on-chain/build/packages
+          key: aiken-${{ env.AIKEN_VERSION }}-${{ hashFiles('on-chain/aiken.toml', 'on-chain/aiken.lock') }}
+
+      # build-on-chain -> test-on-chain (aiken check) -> off-chain -> app -> devnet smoke
+      - name: just test
+        run: just test
+
+      # The blueprint must exist, otherwise 5 off-chain tests silently skip.
+      - name: Check that no off-chain unit test was skipped
+        run: |
+          test -s blueprint/plutus.json || { echo "::error::blueprint/plutus.json is missing"; exit 1; }
+          cd off-chain
+          npx vitest run src/yada.test.ts --reporter=json --outputFile=/tmp/vitest.json
+          node -e '
+            const r = require("/tmp/vitest.json");
+            console.log(`passed=${r.numPassedTests} skipped=${r.numPendingTests + r.numTodoTests} failed=${r.numFailedTests}`);
+            if (r.numPendingTests + r.numTodoTests > 0) { console.error("::error::off-chain unit tests were skipped"); process.exit(1); }
+          '
