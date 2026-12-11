@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.jpg" alt="Yada: Say it. Yada does it." width="100%">
+</p>
+
 # Yada
 
 **A friendly AI agent for Cardano. Chat to swap, stake and find the best yields.**
