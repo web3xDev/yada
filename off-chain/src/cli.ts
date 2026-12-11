@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { hasBundledBlueprint } from "./guard.js";
+import { type Blueprint, guardCode, hasBundledBlueprint } from "./guard.js";
 import { ADA_TUSDM_PREPROD, MINSWAP_PREPROD } from "./minswap.js";
 import {
   buildSignSubmit,
@@ -24,6 +24,7 @@ import {
   sendAnywhereParts,
   sendToOwnerParts,
   swapAdaParts,
+  upgradeGuardSteps,
   type YadaWalletDescriptor,
   yadaScripts,
 } from "./yada.js";
@@ -37,6 +38,10 @@ import {
 //   npx tsx src/cli.ts swap <ada>             agent: ADA → tUSDM for the owner
 //   npx tsx src/cli.ts send-owner <ada>       agent: ADA back to the owner
 //   npx tsx src/cli.ts steal <ada>            agent: try to pay a stranger (rejected)
+//   npx tsx src/cli.ts upgrade-guard <old-plutus.json>
+//                                             owner: move the wallet to the guard in
+//                                             the current blueprint (the old blueprint
+//                                             is the one the wallet was set up with)
 
 const here = dirname(fileURLToPath(import.meta.url));
 const deploymentFile = (network: string) => resolve(here, "..", "deployments", `${network}.json`);
@@ -205,6 +210,40 @@ async function steal(ada: string) {
   }
 }
 
+async function upgradeGuard(oldBlueprintPath: string) {
+  const { env, provider, network, owner } = await context();
+  const dep = load(env.network);
+  const d = dep.descriptor;
+  const oldBlueprint = JSON.parse(readFileSync(oldBlueprintPath, "utf-8")) as Blueprint;
+  const oldCode = guardCode(oldBlueprint);
+  const old = yadaScripts(d, oldCode);
+  if (old.guardHash !== dep.scriptHashes.yadaGuard) {
+    throw new Error(
+      `${oldBlueprintPath} gives guard ${old.guardHash}, but the wallet uses ${dep.scriptHashes.yadaGuard}.`,
+    );
+  }
+  const s = yadaScripts(d);
+  const steps = upgradeGuardSteps(d, oldCode);
+  console.log(`guard ${steps.oldGuardHash} -> ${steps.newGuardHash}`);
+  let walletUtxo = await findWalletUtxo(provider, s.walletAddress, s.walletNft);
+  const add = await buildSignSubmit(network, provider, steps.add(walletUtxo), owner);
+  console.log("add new guard    ", link(env.network, add));
+  walletUtxo = await outputAt(provider, add, s.walletAddress);
+  const remove = await buildSignSubmit(network, provider, steps.remove(walletUtxo), owner);
+  console.log("remove old guard ", link(env.network, remove));
+  const at = Date.now();
+  save(env.network, {
+    ...dep,
+    scriptHashes: { ...dep.scriptHashes, yadaGuard: s.guardHash },
+    transactions: {
+      ...dep.transactions,
+      [`upgrade_guard_add_${at}`]: add,
+      [`upgrade_guard_remove_${at}`]: remove,
+    },
+  });
+  console.log(`Saved ${deploymentFile(env.network)}`);
+}
+
 async function status() {
   if (!hasBundledBlueprint()) {
     console.log("No blueprint bundled. Build it first: just build");
@@ -233,6 +272,7 @@ const commands: Record<string, () => Promise<void>> = {
   swap: () => swap(arg),
   "send-owner": () => sendOwner(arg),
   steal: () => steal(arg),
+  "upgrade-guard": () => upgradeGuard(arg),
 };
 const run = commands[command];
 if (!run) {
