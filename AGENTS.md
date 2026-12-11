@@ -71,9 +71,13 @@ A local throwaway chain for development and integration tests. Its `dev` is a **
 
 `spec/` holds the protocol's specification as plain Markdown: actors, assets, validators, transactions and invariants. It is the statement of intent the code is reviewed against. **Read the relevant spec before changing a validator or transaction, and update it in the same change.** If the code and the spec disagree, flag it rather than silently picking one.
 
-## The worked example
+## The protocol
 
-Every generated project ships the **same** worked example — a **gift card**: a one-shot minting policy that mints a unique token gated by a specific UTxO, plus a `redeem` validator that releases a locked gift when the token is burned. On- and off-chain sides share the same parameter ABI through the blueprint, which is why the project builds and its tests pass out of the box. Use it as the template for real logic; replace it, don't accrete around it. Its human-readable specification, when present, is under [`spec/`](spec/).
+The gift-card example has been replaced by the **Yada wallet**: a
+contracts-library smart wallet whose only member is Yada's agent key, guarded by
+the `yada_guard` spender script (`on-chain/validators/yada_guard.ak`) and the
+library's `lovelace_spending_limit`. Its specification is
+[`spec/yada-guard.md`](spec/yada-guard.md); keep it in step with the validator.
 
 ## Cardano knowledge: use cardano-dev-skills
 

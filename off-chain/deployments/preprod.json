@@ -1,0 +1,66 @@
+{
+  "descriptor": {
+    "networkId": 0,
+    "settings": {
+      "seedUtxo": {
+        "outputIndex": 0,
+        "txHash": "6e2dd3a6556fd26472930f61a3a8932f49709536fd4548501f84706e602dc06a"
+      },
+      "proposeAuth": {
+        "kind": "key",
+        "hash": "fea07e007b7ae5870866e029ee64911345d6fd3ef84cdba7f7a372e4"
+      },
+      "applyAuth": {
+        "kind": "key",
+        "hash": "fea07e007b7ae5870866e029ee64911345d6fd3ef84cdba7f7a372e4"
+      },
+      "applyDelay": 60000,
+      "settingsTokenName": "73657474696e6773"
+    },
+    "wallet": {
+      "seedUtxo": {
+        "outputIndex": 1,
+        "txHash": "6e2dd3a6556fd26472930f61a3a8932f49709536fd4548501f84706e602dc06a"
+      },
+      "settingsPolicy": "5a7653573837dad9fd1fb99b0f622fa04943a96a87a7ce0ef27422e5",
+      "settingsTokenName": "73657474696e6773",
+      "walletTokenName": "59414441",
+      "admin": {
+        "kind": "key",
+        "hash": "fea07e007b7ae5870866e029ee64911345d6fd3ef84cdba7f7a372e4"
+      }
+    },
+    "guard": {
+      "owner": "addr_test1qrl2qlsq0dawtpcgvmsznmnyjyf5t4ha8muyeka8773h9erfvelv0h7nnmhmktn4qhv366quktyz0l5nmrhpxz66qcgqxddykd",
+      "orderScript": "da9525463841173ad1230b1d5a1b5d0a3116bbdeb4412327148a1b7a",
+      "poolScript": "d6ba9b7509eac866288ff5072d2a18205ac56f744bc82dcd808cb8fe",
+      "poolPolicy": "d6aae2059baee188f74917493cf7637e679cd219bdfbbf4dcbeb1d0b",
+      "treasury": "addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t",
+      "maxFeeBps": "30n",
+      "maxSlippageBps": "100n",
+      "maxBatcherFee": "2000000n"
+    },
+    "spendLimit": "50000000n",
+    "agentKeyHash": "114c40fe2e213e8f9ebdcc4a4077ec7687f119a13fc4797bad14fa12"
+  },
+  "addresses": {
+    "owner": "addr_test1qrl2qlsq0dawtpcgvmsznmnyjyf5t4ha8muyeka8773h9erfvelv0h7nnmhmktn4qhv366quktyz0l5nmrhpxz66qcgqxddykd",
+    "agent": "addr_test1qqg5cs879csnaru7hhxy5srha3mg0uge5ylug7tm45205y4nulk00g4v3xg0vkg3laztwfskl7smct5q6q4vzrqu5fqq0e869a",
+    "treasury": "addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t",
+    "settings": "addr_test1wpd8v56h8qma4k0ar7uekrmz97syjsafd2r60nsw7f6z9egjvzepx",
+    "wallet": "addr_test1wqp3y04z2l30kum0z72xt8vm969swh4wg78xvrxg9arwavgqfdlfs"
+  },
+  "scriptHashes": {
+    "yadaGuard": "6bd609dcd90302a51acbc89e68b9eb65e81566ce1c207f4ad82b31ed",
+    "lovelaceSpendingLimit": "c67d188edb4d70f009b864049ff8f03bd839cb9e1f735142a9673785",
+    "smartWallet": "03123ea257e2fb736f1794659d9b2e8b075eae478e660cc82f46eeb1",
+    "settingsPolicy": "5a7653573837dad9fd1fb99b0f622fa04943a96a87a7ce0ef27422e5"
+  },
+  "transactions": {
+    "settings": "6dd7ff0c8ffc526b9a8acd4cb0960fd99a4b165a08feb4d804310e2aa3ca43aa",
+    "mint": "5d4a3e4247ef319309b82045f07ba5c5c01e1fcbcd4e89a8e1f8033546b9fb0a",
+    "deposit": "2ae60c297cb07a5ec69e58dd6a2eb7f56298f81876b8eb8a7ee666894258dbed",
+    "swap_1796985469679": "dee1fb954d3e068bd791269902b74f2ab8da8d88670b1426f632b0d95cc7b38d",
+    "send_owner_1796985498043": "0ccb2c536ac04cdb59656d2296ad24ab49e5306fe711f40e923cf205c7357f3f"
+  }
+}

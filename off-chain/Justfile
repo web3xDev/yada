@@ -1,4 +1,4 @@
-# Off-chain component (MeshJS) — GiftCard
+# Off-chain component (MeshJS) — Yada wallet
 # Part of yada
 #
 # @meshsdk/core is pinned exactly in package.json. Since 1.9.2, MeshWallet
@@ -27,16 +27,23 @@ test: _install
 dev: _install
     npm run start
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+# Owner: launch the settings, mint the Yada wallet, deposit <ada>. Writes
+# deployments/<network>.json. Uses the devnet if INDEXER_URL is set in ../.env,
+# else Demeter (DEMETER_API_KEY) or Koios. Needs MNEMONIC (see .env.example).
+setup ada: _install
+    npx tsx src/cli.ts setup {{ada}}
 
-# Redeem the gift card produced by the create transaction <txhash>.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Agent: swap <ada> ADA to tUSDM on Minswap, paid to the owner.
+swap ada: _install
+    npx tsx src/cli.ts swap {{ada}}
+
+# Agent: send <ada> ADA from the wallet back to the owner.
+send-owner ada: _install
+    npx tsx src/cli.ts send-owner {{ada}}
+
+# Agent: try to pay a stranger — the Yada guard must reject it.
+steal ada: _install
+    npx tsx src/cli.ts steal {{ada}}
 
 clean:
     @rm -rf node_modules dist

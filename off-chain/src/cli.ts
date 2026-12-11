@@ -1,127 +1,245 @@
-import { getBundledValidators, hasBundledBlueprint } from "./contract.js";
-import { createGiftCardContractFromEnv, loadEnv, topupOnDevnet } from "./node.js";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-// Runnable entry point for `just dev` / `npm start` and the `create` / `redeem`
-// commands. It submits real transactions when the blueprint is bundled and the
-// required environment variables are present, and degrades to guidance
-// otherwise. The blueprint is bundled from ../blueprint/plutus.json before this
-// runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
+import { hasBundledBlueprint } from "./guard.js";
+import { ADA_TUSDM_PREPROD, MINSWAP_PREPROD } from "./minswap.js";
+import {
+  buildSignSubmit,
+  createProvider,
+  fetchPool,
+  findWalletUtxo,
+  loadEnv,
+  mnemonicWallet,
+  outputAt,
+  resolveNetwork,
+  walletInfo,
+  type YadaEnv,
+} from "./node.js";
+import {
+  depositParts,
+  launchSettingsParts,
+  mintWalletParts,
+  planYadaWallet,
+  sendAnywhereParts,
+  sendToOwnerParts,
+  swapAdaParts,
+  type YadaWalletDescriptor,
+  yadaScripts,
+} from "./yada.js";
+
+// Command line for a Yada wallet on preprod (or a devnet). The mnemonic's
+// account 0 is the owner, account 1 is Yada's agent key, account 2 the
+// treasury unless YADA_TREASURY is set.
 //
-//   npm start                       # status: blueprint + env readiness
-//   npx tsx src/cli.ts create <name> <lovelace>
-//   npx tsx src/cli.ts redeem <createTxHash>
+//   npx tsx src/cli.ts status
+//   npx tsx src/cli.ts setup <depositAda>     owner: settings + wallet + deposit
+//   npx tsx src/cli.ts swap <ada>             agent: ADA → tUSDM for the owner
+//   npx tsx src/cli.ts send-owner <ada>       agent: ADA back to the owner
+//   npx tsx src/cli.ts steal <ada>            agent: try to pay a stranger (rejected)
 
-function printStatus(): void {
-  if (!hasBundledBlueprint()) {
-    console.log("No blueprint bundled.");
-    console.log(
-      "Build the on-chain component first:  just -f ../on-chain/Justfile build",
-    );
-    return;
-  }
+const here = dirname(fileURLToPath(import.meta.url));
+const deploymentFile = (network: string) => resolve(here, "..", "deployments", `${network}.json`);
 
-  const { giftCard, redeem } = getBundledValidators();
-  console.log("Bundled on-chain blueprint:");
-  console.log(`  gift_card (mint):  ${giftCard.length} hex chars`);
-  console.log(`  redeem    (spend): ${redeem.length} hex chars`);
-  console.log("");
+const json = (v: unknown) =>
+  JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? `${x}n` : x), 2);
+const parse = (s: string) =>
+  JSON.parse(s, (_k, x) => (typeof x === "string" && /^-?\d+n$/.test(x) ? BigInt(x.slice(0, -1)) : x));
 
+type Deployment = {
+  descriptor: YadaWalletDescriptor;
+  addresses: Record<string, string>;
+  scriptHashes: Record<string, string>;
+  transactions: Record<string, string>;
+};
+
+function requireEnv(): YadaEnv {
+  if (!hasBundledBlueprint()) throw new Error("No blueprint bundled: run `just build` first.");
   const env = loadEnv();
-  if (env.ok) {
-    console.log("Environment ready.");
-    console.log("Run a transaction:");
-    console.log("  npx tsx src/cli.ts create <tokenName> <lovelace>");
-    console.log("  npx tsx src/cli.ts redeem <createTxHash>");
-  } else {
-    console.log("To submit transactions, set the following (see .env.example):");
-    for (const key of env.missing) console.log(`  - ${key}`);
-  }
-}
-
-function requireEnv() {
-  if (!hasBundledBlueprint()) {
-    throw new Error(
-      "No blueprint bundled. Build on-chain first: " +
-        "just -f ../on-chain/Justfile build",
-    );
-  }
-  const env = loadEnv();
-  if (!env.ok) {
-    throw new Error(
-      `Missing required configuration: ${env.missing.join(", ")}. ` +
-        "See .env.example.",
-    );
-  }
+  if (!env.ok) throw new Error(`Missing configuration: ${env.missing.join(", ")} (see .env.example)`);
   return env.env;
 }
 
-async function create(tokenName: string, lovelace: string): Promise<void> {
+async function context() {
   const env = requireEnv();
-  const { contract, wallet, provider } = await createGiftCardContractFromEnv({ env });
-
-  // On a local devnet, top the wallet up from the faucet so a fresh wallet has
-  // funds + collateral. Amount is in ADA. No-op (and not needed) on Blockfrost.
-  const address = await wallet.getChangeAddress();
-  const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
-
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
-  await built.sign(); // the wallet signs
-  await built.submit();
-  const { txHash } = built;
-
-  console.log(`Gift card "${tokenName}" created.`);
-  console.log(`  tx: ${txHash}`);
-  console.log("Once it is confirmed on chain, redeem it with:");
-  console.log(`  npx tsx src/cli.ts redeem ${txHash}`);
+  const provider = createProvider(env.provider);
+  const network = await resolveNetwork(env, provider);
+  const owner = await mnemonicWallet(env, provider, 0);
+  const agent = await mnemonicWallet(env, provider, 1);
+  const treasury = env.treasury ?? (await walletInfo(await mnemonicWallet(env, provider, 2))).address;
+  return { env, provider, network, owner, agent, treasury };
 }
 
-async function redeem(createTxHash: string): Promise<void> {
-  const env = requireEnv();
-  const { contract } = await createGiftCardContractFromEnv({ env });
+const link = (network: string, hash: string) =>
+  network === "mainnet"
+    ? `https://cardanoscan.io/transaction/${hash}`
+    : `https://${network}.cardanoscan.io/transaction/${hash}`;
 
-  const giftCardUtxo = await contract.getGiftCardUtxo(createTxHash);
-  if (giftCardUtxo === undefined) {
-    throw new Error(
-      `No gift-card UTxO (output with an inline datum) found in tx ${createTxHash}.`,
-    );
+function load(network: string): Deployment {
+  const file = deploymentFile(network);
+  if (!existsSync(file)) throw new Error(`No deployment at ${file}: run setup first.`);
+  return parse(readFileSync(file, "utf-8"));
+}
+
+function save(network: string, d: Deployment) {
+  const file = deploymentFile(network);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, json(d) + "\n");
+}
+
+async function setup(depositAda: string) {
+  const { env, provider, network, owner, agent, treasury } = await context();
+  const O = await walletInfo(owner);
+  const A = await walletInfo(agent);
+  const utxos = (await provider.fetchAddressUTxOs(O.address)).sort((a, b) =>
+    Number(BigInt(a.output.amount[0].quantity) - BigInt(b.output.amount[0].quantity)),
+  );
+  const pureAda = utxos.filter((u) => u.output.amount.length === 1);
+  if (pureAda.length < 3) throw new Error("The owner needs at least 3 ADA-only UTxOs (two seeds + fees).");
+  const [settingsSeed, walletSeed] = pureAda;
+  const d = planYadaWallet({
+    networkId: env.networkId,
+    owner: O.address,
+    agentKeyHash: A.keyHash,
+    treasury,
+    minswap: MINSWAP_PREPROD,
+    settingsSeed: settingsSeed.input,
+    walletSeed: walletSeed.input,
+  });
+  const s = yadaScripts(d);
+  const tx: Record<string, string> = {};
+  tx.settings = await buildSignSubmit(network, provider, launchSettingsParts(d, settingsSeed), owner);
+  console.log("settings ", link(env.network, tx.settings));
+  tx.mint = await buildSignSubmit(network, provider, mintWalletParts(d, walletSeed), owner);
+  console.log("mint     ", link(env.network, tx.mint));
+  const walletUtxo = await outputAt(provider, tx.mint, s.walletAddress);
+  const lovelace = BigInt(Math.round(Number(depositAda) * 1e6)).toString();
+  tx.deposit = await buildSignSubmit(
+    network,
+    provider,
+    depositParts(d, walletUtxo, [{ unit: "lovelace", quantity: lovelace }]),
+    owner,
+  );
+  console.log("deposit  ", link(env.network, tx.deposit));
+  save(env.network, {
+    descriptor: d,
+    addresses: {
+      owner: O.address,
+      agent: A.address,
+      treasury,
+      settings: s.settingsAddress,
+      wallet: s.walletAddress,
+    },
+    scriptHashes: {
+      yadaGuard: s.guardHash,
+      lovelaceSpendingLimit: s.limitHash,
+      smartWallet: s.walletHash,
+      settingsPolicy: d.wallet.settingsPolicy,
+    },
+    transactions: tx,
+  });
+  console.log(`Saved ${deploymentFile(env.network)}`);
+}
+
+async function agentContext() {
+  const c = await context();
+  const dep = load(c.env.network);
+  const d = dep.descriptor;
+  const s = yadaScripts(d);
+  const walletUtxo = await findWalletUtxo(c.provider, s.walletAddress, s.walletNft);
+  const settingsUtxo = await outputAt(c.provider, dep.transactions.settings, s.settingsAddress);
+  return { ...c, dep, d, s, walletUtxo, settingsUtxo };
+}
+
+async function record(network: string, dep: Deployment, key: string, hash: string) {
+  dep.transactions[key] = hash;
+  save(network, dep);
+  console.log(`${key}: ${link(network, hash)}`);
+}
+
+async function swap(ada: string) {
+  const c = await agentContext();
+  const { utxo: poolUtxo, pool } = await fetchPool(c.provider, ADA_TUSDM_PREPROD, MINSWAP_PREPROD.poolPolicy);
+  const plan = swapAdaParts(c.d, {
+    walletUtxo: c.walletUtxo,
+    settingsUtxo: c.settingsUtxo,
+    minswap: MINSWAP_PREPROD,
+    poolUtxo,
+    pool,
+    lpName: ADA_TUSDM_PREPROD.lpName,
+    amountIn: BigInt(Math.round(Number(ada) * 1e6)),
+  });
+  console.log(`quote ${Number(plan.quoted) / 1e6} tUSDM, minimum ${Number(plan.minimumReceive) / 1e6}, fee ${Number(plan.fee) / 1e6} ADA`);
+  const hash = await buildSignSubmit(c.network, c.provider, plan.parts, c.agent);
+  await record(c.env.network, c.dep, `swap_${Date.now()}`, hash);
+}
+
+async function sendOwner(ada: string) {
+  const c = await agentContext();
+  const parts = sendToOwnerParts(c.d, {
+    walletUtxo: c.walletUtxo,
+    settingsUtxo: c.settingsUtxo,
+    lovelace: BigInt(Math.round(Number(ada) * 1e6)),
+  });
+  const hash = await buildSignSubmit(c.network, c.provider, parts, c.agent);
+  await record(c.env.network, c.dep, `send_owner_${Date.now()}`, hash);
+}
+
+async function steal(ada: string) {
+  const c = await agentContext();
+  const stranger = (await walletInfo(await mnemonicWallet(c.env, c.provider, 3))).address;
+  const parts = sendAnywhereParts(c.d, {
+    walletUtxo: c.walletUtxo,
+    settingsUtxo: c.settingsUtxo,
+    address: stranger,
+    lovelace: BigInt(Math.round(Number(ada) * 1e6)),
+  });
+  try {
+    await buildSignSubmit(c.network, c.provider, parts, c.agent);
+    console.log("UNEXPECTED: the payment went through");
+    process.exitCode = 1;
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e);
+    console.log(`Rejected, as it should be: ${msg.slice(0, 200)}`);
+    console.log(`(yada_guard is ${c.s.guardHash})`);
   }
-
-  const built = await contract.redeemGiftCard(giftCardUtxo);
-  await built.sign();
-  await built.submit();
-  const { txHash } = built;
-
-  console.log("Gift card redeemed; assets released to your wallet.");
-  console.log(`  tx: ${txHash}`);
 }
 
-async function main(): Promise<void> {
-  const [command, ...args] = process.argv.slice(2);
-
-  switch (command) {
-    case undefined:
-    case "status":
-      printStatus();
-      break;
-    case "create":
-      if (args.length < 2) {
-        throw new Error("usage: create <tokenName> <lovelace>");
-      }
-      await create(args[0]!, args[1]!);
-      break;
-    case "redeem":
-      if (args.length < 1) {
-        throw new Error("usage: redeem <createTxHash>");
-      }
-      await redeem(args[0]!);
-      break;
-    default:
-      throw new Error(`Unknown command "${command}". Use: status | create | redeem`);
+async function status() {
+  if (!hasBundledBlueprint()) {
+    console.log("No blueprint bundled. Build it first: just build");
+    return;
+  }
+  const env = loadEnv();
+  if (!env.ok) {
+    console.log("To send transactions, set (see .env.example):");
+    for (const key of env.missing) console.log(`  - ${key}`);
+    return;
+  }
+  const file = deploymentFile(env.env.network);
+  console.log(`Network ${env.env.network} via ${env.env.provider.kind}.`);
+  if (existsSync(file)) {
+    const dep = load(env.env.network);
+    console.log(json({ addresses: dep.addresses, scriptHashes: dep.scriptHashes }));
+  } else {
+    console.log("No Yada wallet yet: npx tsx src/cli.ts setup <depositAda>");
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+const [command = "status", arg = "10"] = process.argv.slice(2);
+const commands: Record<string, () => Promise<void>> = {
+  status,
+  setup: () => setup(arg),
+  swap: () => swap(arg),
+  "send-owner": () => sendOwner(arg),
+  steal: () => steal(arg),
+};
+const run = commands[command];
+if (!run) {
+  console.error(`Unknown command ${command}. One of: ${Object.keys(commands).join(", ")}`);
+  process.exit(1);
+}
+run().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });
