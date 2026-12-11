@@ -1,4 +1,4 @@
-import { balances, type Chain, proposeStake, proposeSwap } from "./chain.js";
+import { balances, proposeStake, proposeSwap, type Session } from "./chain.js";
 import type { ChatReply, ChatTurn } from "./agent.js";
 import { bestStakingPools, type Network } from "./data.js";
 
@@ -6,7 +6,7 @@ import { bestStakingPools, type Network } from "./data.js";
 // the three core requests with simple pattern matching, so the app can be
 // tried locally without an API key. Same tools, same Confirm flow; no LLM.
 
-export async function simpleChat(c: Chain, history: ChatTurn[]): Promise<ChatReply> {
+export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatReply> {
   const text = (history.filter((t) => t.role === "user").at(-1)?.content ?? "").toLowerCase();
 
   const swap = /(swap|buy|convert|trade|takas|çevir)\D*(\d+(?:[.,]\d+)?)/.exec(text);
@@ -15,7 +15,7 @@ export async function simpleChat(c: Chain, history: ChatTurn[]): Promise<ChatRep
     const p = await proposeSwap(c, ada);
     if (p.kind !== "swap") throw new Error("unexpected");
     return {
-      reply: `${ada} ADA gets about ${p.quote.toFixed(2)} ${p.symbol} right now (at least ${p.minimum.toFixed(2)}). Yada's fee is ${p.feeAda} ADA. Tap Confirm if it looks right.`,
+      reply: `${ada} ADA gets about ${p.quote.toFixed(2)} ${p.symbol} right now (at least ${p.minimum.toFixed(2)}).${p.feeAda > 0 ? ` Yada's fee is ${p.feeAda} ADA.` : ""} Tap Confirm if it looks right.`,
       proposals: [p],
     };
   }
@@ -42,8 +42,11 @@ export async function simpleChat(c: Chain, history: ChatTurn[]): Promise<ChatRep
 
   if (/(balance|how much|bakiye|ne kadar)/.test(text)) {
     const b = await balances(c);
+    const yada = b.yadaWallet
+      ? `Your Yada wallet holds ${b.yadaWallet.ada} ADA (up to ${b.yadaWallet.perTxLimitAda} ADA per transaction).`
+      : "You don't have a Yada wallet yet.";
     return {
-      reply: `Your Yada wallet holds ${b.yadaWallet.ada} ADA (up to ${b.yadaWallet.perTxLimitAda} ADA per transaction). Your own wallet: ${b.owner.ada.toFixed(2)} ADA and ${b.owner.tokens.map((t) => `${t.amount} ${t.symbol}`).join(", ")}.`,
+      reply: `${yada} Your own wallet: ${b.owner.ada.toFixed(2)} ADA and ${b.owner.tokens.map((t) => `${t.amount} ${t.symbol}`).join(", ")}.`,
       proposals: [],
     };
   }

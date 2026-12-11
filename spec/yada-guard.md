@@ -10,7 +10,7 @@ the **Yada guard**, decides what the agent may do with them.
 | Actor    | Role |
 |----------|------|
 | Owner    | The user. Admin of the wallet: can change its rules or close it and take everything back. Receives every swap. |
-| Agent    | Yada's key. The wallet's only member (1-of-1), so it can sign spends, but every spend must pass the guard and the spending limit. |
+| Member   | The wallet's only member (1-of-1): the key that signs spends. In the public app it is the owner's own key, so the owner signs every move in their browser wallet and Yada's server only prepares transactions. It can instead be Yada's agent key (the demo wallet), so Yada acts without asking. Either way every spend must pass the guard and the spending limit. Below, "agent" means this member. |
 | Treasury | Yada's address for its swap fee. |
 | Batcher  | Minswap's batcher, which fills swap orders. Outside our control; it only touches the order. |
 
@@ -95,11 +95,11 @@ Also in `spenders`: net lovelace outflow per transaction < 50 ADA.
 
 | Transaction | Signed by | Effect |
 |-------------|-----------|--------|
-| Launch settings | owner | Mints the settings NFT; config = 1-of-1 agent. |
+| Launch settings | owner | Mints the settings NFT; config = 1-of-1 member. |
 | Mint wallet | owner | Mints the wallet NFT; registers `yada_guard` and `lovelace_spending_limit`; inline wallet datum. |
 | Deposit | anyone | Adds value to the wallet UTxO. |
-| Swap | agent | Spends the wallet; runs both spenders; outputs: a Minswap order paying the owner, the fee to the treasury, the wallet continuation. Pool as reference input. |
-| Send to owner | agent | Spends the wallet; pays the owner. |
+| Swap | member | Spends the wallet; runs both spenders; outputs: a Minswap order paying the owner, the fee to the treasury (left out when the owner is the member and pays the transaction: the 1 ADA minimum of a treasury output would cost them more than the fee), the wallet continuation. Pool as reference input. |
+| Send to owner | member | Spends the wallet; pays the owner (the app's "Withdraw"). |
 | Upgrade guard | owner (admin) | Two library `UpdatePermissions`: first register the new `yada_guard` and list it beside the old one, then unregister the old one and drop it. Value and NFT stay in place. The old guard's code must be kept (`off-chain/deployments/retired-guards/`), since it has to run to unregister, also on `Close`. |
 | Update / close | owner (admin) | Library `UpdatePermissions` / `Close`: change the rules or take everything back. The guard does not run here. |
 

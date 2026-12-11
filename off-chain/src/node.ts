@@ -63,7 +63,15 @@ export type YadaEnv = {
 
 export type EnvResult = { ok: true; env: YadaEnv } | { ok: false; missing: string[] };
 
-export function loadEnv(envFiles = ["../.env", ".env.local", ".env"]): EnvResult {
+/**
+ * Read the configuration. `requireMnemonic: false` is for servers that only
+ * read the chain and build transactions for others to sign (no keys of their
+ * own); `mnemonic` is then empty when MNEMONIC is unset.
+ */
+export function loadEnv(
+  envFiles = ["../.env", ".env.local", ".env"],
+  opts: { requireMnemonic?: boolean } = {},
+): EnvResult {
   for (const path of envFiles) {
     if (existsSync(path)) loadDotenv({ path, override: false });
   }
@@ -73,7 +81,7 @@ export function loadEnv(envFiles = ["../.env", ".env.local", ".env"]): EnvResult
   const mnemonic = (process.env.MNEMONIC ?? "").trim();
   const missing: string[] = [];
   if (!(network in NETWORK_IDS)) missing.push("CARDANO_NETWORK (preview|preprod|mainnet)");
-  if (!mnemonic) missing.push("MNEMONIC");
+  if (!mnemonic && opts.requireMnemonic !== false) missing.push("MNEMONIC");
   if (missing.length > 0) return { ok: false, missing };
 
   let provider: ProviderConfig;
@@ -91,7 +99,7 @@ export function loadEnv(envFiles = ["../.env", ".env.local", ".env"]): EnvResult
       network,
       networkId: NETWORK_IDS[network],
       provider,
-      mnemonic: mnemonic.split(/\s+/),
+      mnemonic: mnemonic ? mnemonic.split(/\s+/) : [],
       treasury: (process.env.YADA_TREASURY ?? "").trim() || undefined,
     },
   };
