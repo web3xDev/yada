@@ -23,3 +23,6 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# On-chain build output (copied to blueprint/plutus.json by `just build`)
+on-chain/plutus.json
