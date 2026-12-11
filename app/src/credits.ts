@@ -1,5 +1,5 @@
 // Prepaid credits for the agent API. One x402 payment of 1 ADA buys a pack of
-// requests (10 by default), so a request costs about 0.1 ADA instead of the
+// requests (10 by default), so a request costs about 0.1 ADA (about 1 cent) instead of the
 // ~1 ADA that every separate Cardano payment needs (the minimum an output must
 // hold). The agent gets a secret token and sends it with later requests; each
 // one takes a credit. Only a hash of the token is stored.

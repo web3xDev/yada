@@ -26,7 +26,7 @@ Options:
   --no-credits     Pay this request on its own (1 ADA) instead of using prepaid credits
 
 Prepaid credits: the first paid call buys a pack (1 ADA for 10 requests) and later
-calls spend one credit each, so a request costs about 0.1 ADA. The token is kept in
+calls spend one credit each, so a request costs about 0.1 ADA (about 1 cent). The token is kept in
 ~/.yada/credits.json (YADA_CREDITS_FILE); YADA_CREDITS=off turns credits off.
 
 Wallet: AGENT_MNEMONIC (or MNEMONIC), account AGENT_ACCOUNT (default 0). Read from the
