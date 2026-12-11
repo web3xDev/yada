@@ -18,7 +18,7 @@ Built for the Cardano DevX Hackathon. The demo runs on the **preprod** test netw
 
 ## Team
 
-- _Team names to be added_
+- Muhammed Alparslan Emanet · GitHub: [@web3xDev](https://github.com/web3xDev) · Website: [web3xdev.computer](https://www.web3xdev.computer/)
 
 ## How it works
 
