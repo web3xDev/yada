@@ -5,10 +5,10 @@ import { existsSync } from "node:fs";
 
 import { config } from "dotenv";
 
-import { Yada, YadaError } from "./index.js";
+import { type Paid, Yada, YadaError } from "./index.js";
 import { isMain } from "./main.js";
 
-const HELP = `yada: pay Yada per request (x402 on Cardano preprod) and get its data
+const HELP = `yada: buy Yada's data with x402 on Cardano preprod
 
 Usage:
   yada routes                 What Yada sells and the price (free)
@@ -16,11 +16,18 @@ Usage:
   yada quote [ada]            Live Minswap quote, ADA to tUSDM (default 10)
   yada ask "<question>"       Ask Yada's AI a Cardano question
   yada call <path> [k=v ...]  Any paid route, e.g. yada call /api/agent/staking count=3
+  yada credits                Prepaid requests left (free)
+  yada credits buy            Buy a pack of prepaid requests now (1 ADA)
 
 Options:
   --url <url>      Yada's address (default: YADA_URL or http://localhost:5173)
   --max-ada <n>    Never pay more than this per request (default: YADA_MAX_ADA or 1)
   --json           Print only the JSON answer
+  --no-credits     Pay this request on its own (1 ADA) instead of using prepaid credits
+
+Prepaid credits: the first paid call buys a pack (1 ADA for 100 requests) and later
+calls spend one credit each, so a request costs about 0.01 ADA. The token is kept in
+~/.yada/credits.json (YADA_CREDITS_FILE); YADA_CREDITS=off turns credits off.
 
 Wallet: AGENT_MNEMONIC (or MNEMONIC), account AGENT_ACCOUNT (default 0). Read from the
 environment or a .env file in the current folder.`;
@@ -36,6 +43,8 @@ export async function main(argv: string[], out = console.log): Promise<number> {
   };
   const json = args.includes("--json");
   if (json) args.splice(args.indexOf("--json"), 1);
+  const noCredits = args.includes("--no-credits");
+  if (noCredits) args.splice(args.indexOf("--no-credits"), 1);
   const url = flag("--url");
   const maxAda = flag("--max-ada");
   const [cmd, ...rest] = args;
@@ -45,12 +54,28 @@ export async function main(argv: string[], out = console.log): Promise<number> {
     return cmd ? 0 : 1;
   }
 
-  const yada = new Yada({ baseUrl: url, maxAdaPerRequest: maxAda ? Number(maxAda) : undefined });
+  const yada = new Yada({
+    baseUrl: url,
+    maxAdaPerRequest: maxAda ? Number(maxAda) : undefined,
+    credits: noCredits ? false : undefined,
+  });
   let result: unknown;
   switch (cmd) {
     case "routes":
       out(JSON.stringify(await yada.routes(), null, 2));
       return 0;
+    case "credits": {
+      if (rest[0] === "buy") {
+        const pack = await yada.buyCredits();
+        if (!pack) throw new YadaError("This Yada does not sell prepaid credits.");
+        if (json) out(JSON.stringify({ credits: pack.credits, payment: pack.payment }, null, 2));
+        else out(`Bought ${pack.credits} prepaid requests${pack.payment ? `: ${pack.payment.explorer ?? pack.payment.transaction}` : ""}`);
+        return 0;
+      }
+      const left = await yada.creditsLeft();
+      out(json ? JSON.stringify({ credits: left }) : `${left} prepaid requests left`);
+      return 0;
+    }
     case "staking":
       result = await yada.staking(rest[0] ? Number(rest[0]) : undefined);
       break;
@@ -71,13 +96,16 @@ export async function main(argv: string[], out = console.log): Promise<number> {
       throw new YadaError(`Unknown command "${cmd}". Run: yada help`);
   }
 
-  const { data, payment } = result as { data: unknown; payment: { transaction: string; explorer?: string } | null };
+  const { data, payment, credits } = result as Paid<unknown>;
   if (json) {
     out(JSON.stringify(result, null, 2));
   } else {
     const d = data as { answer?: unknown };
     out(typeof d?.answer === "string" ? d.answer : JSON.stringify(data, null, 2));
-    if (payment) out(`\nPaid 1 request: ${payment.explorer ?? payment.transaction}`);
+    const link = payment ? payment.explorer ?? payment.transaction : "";
+    if (credits?.bought) out(`\nBought ${credits.bought} prepaid requests for 1 ADA: ${link}\nUsed 1, ${credits.left} left.`);
+    else if (credits) out(`\nPaid with a prepaid request, ${credits.left} left.`);
+    else if (payment) out(`\nPaid 1 request: ${link}`);
   }
   return 0;
 }

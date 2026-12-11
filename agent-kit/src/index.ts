@@ -2,6 +2,14 @@
 // (yada-mcp) share. Another AI agent calls one method; if Yada answers
 // "402 Payment Required", this signs a small Cardano payment with x402,
 // retries, and returns the data together with the payment's transaction id.
+//
+// Prepaid credits (on by default): a single Cardano payment must move ~1 ADA,
+// so instead of paying per request the client buys a pack once (1 ADA for 100
+// requests), keeps the token it gets, and sends it with each later request.
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+
 import { toClientCardanoSigner } from "@x402/cardano";
 import { ExactCardanoScheme } from "@x402/cardano/exact/client";
 import type { SchemeNetworkClient } from "@x402/core/types";
@@ -10,6 +18,8 @@ import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@
 export const DEFAULT_URL = "http://localhost:5173";
 export const NETWORK = "cardano:preprod";
 const KOIOS_PREPROD = "https://preprod.koios.rest/api/v1";
+export const CREDITS_HEADER = "x-yada-credits";
+const CREDITS_LEFT_HEADER = "x-yada-credits-left";
 
 export type YadaOptions = {
   /** Where Yada runs. Default: YADA_URL, else http://localhost:5173. */
@@ -24,21 +34,36 @@ export type YadaOptions = {
   koiosUrl?: string;
   /** Wait before signing again when Yada refused a payment at its check. Default 15 s. */
   retryDelayMs?: number;
+  /**
+   * Prepaid credits: buy a pack once (1 ADA for ~100 requests) and spend one credit per call.
+   * Default: on, unless YADA_CREDITS=off. Off pays every request separately (1 ADA each).
+   */
+  credits?: boolean;
+  /** Where the credits token is kept between runs. Default: YADA_CREDITS_FILE, else ~/.yada/credits.json. */
+  creditsFile?: string;
   /** For tests or custom transports. */
   fetch?: typeof fetch;
   /** Replaces the Cardano signer (tests). */
   scheme?: SchemeNetworkClient;
 };
 
-/** A paid answer: the data plus the payment that bought it. */
+export type Payment = { transaction: string; network: string; payer?: string; explorer?: string };
+
+/**
+ * A paid answer: the data plus how it was paid. `payment` is the Cardano payment made
+ * during this call (a credits pack, or this one request), null when a prepaid credit paid.
+ * `credits` is how many prepaid requests are left, null when credits were not used.
+ */
 export type Paid<T> = {
   data: T;
-  payment: { transaction: string; network: string; payer?: string; explorer?: string } | null;
+  payment: Payment | null;
+  credits: { left: number; bought?: number } | null;
 };
 
 export type RouteIndex = {
   service: string;
   payment: { protocol: string; network: string; price: string[] };
+  credits?: { buy: string; price: string; requests: number; header: string; balance: string };
   routes: Record<string, string>;
 };
 
@@ -73,6 +98,8 @@ export class Yada {
   private readonly opts: YadaOptions;
   private readonly plainFetch: typeof fetch;
   private paying: typeof fetch | null = null;
+  /** The last token bought, in case it could not be written to disk. */
+  private held: string | undefined;
 
   constructor(opts: YadaOptions = {}) {
     this.opts = opts;
@@ -110,9 +137,84 @@ export class Yada {
   async call<T = unknown>(path: string, params: Record<string, string | number | undefined> = {}): Promise<Paid<T>> {
     const url = new URL(path.startsWith("/") ? path : `/${path}`, `${this.baseUrl}/`);
     for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v));
-    const res = await this.payingFetch()(url.toString());
+    if (!this.creditsOn()) return this.payOnce<T>(url.toString());
+
+    // Try with the token we hold (or none): a bad request fails here for free.
+    const token = this.token();
+    const first = await this.plainFetch(url.toString(), token ? { headers: { [CREDITS_HEADER]: token } } : undefined);
+    if (first.status !== 402) {
+      const data = (await this.read(first)) as T;
+      return { data, payment: null, credits: leftOf(first) };
+    }
+    // No token, or its credits are used up: buy a pack, then use it.
+    const pack = await this.buyCredits();
+    if (!pack) return this.payOnce<T>(url.toString()); // this Yada sells no credits
+    const res = await this.plainFetch(url.toString(), { headers: { [CREDITS_HEADER]: pack.token } });
     const data = (await this.read(res)) as T;
-    return { data, payment: paymentOf(res) };
+    const left = leftOf(res);
+    return { data, payment: pack.payment, credits: left && { ...left, bought: pack.credits } };
+  }
+
+  /**
+   * Buys a pack of prepaid requests (1 ADA, x402) and keeps its token for later calls.
+   * Returns null when this Yada does not sell credits.
+   */
+  async buyCredits(): Promise<{ token: string; credits: number; payment: Payment | null } | null> {
+    const res = await this.payingFetch()(`${this.baseUrl}/api/agent/credits`);
+    if (res.status === 404) return null;
+    const body = (await this.read(res)) as { token: string; credits: number };
+    this.saveToken(body.token);
+    return { token: body.token, credits: body.credits, payment: paymentOf(res) };
+  }
+
+  /** Free: prepaid requests left on the token this client holds (0 when it holds none). */
+  async creditsLeft(): Promise<number> {
+    const token = this.token();
+    if (!token) return 0;
+    const res = await this.plainFetch(`${this.baseUrl}/api/agent/credits/balance`, { headers: { [CREDITS_HEADER]: token } });
+    if (res.status === 404) return 0;
+    return ((await this.read(res)) as { credits: number }).credits;
+  }
+
+  /** Pays this one request on its own (1 ADA). */
+  private async payOnce<T>(url: string): Promise<Paid<T>> {
+    const res = await this.payingFetch()(url);
+    const data = (await this.read(res)) as T;
+    return { data, payment: paymentOf(res), credits: null };
+  }
+
+  private creditsOn(): boolean {
+    return this.opts.credits ?? process.env.YADA_CREDITS?.toLowerCase() !== "off";
+  }
+
+  private creditsPath(): string {
+    return this.opts.creditsFile ?? process.env.YADA_CREDITS_FILE ?? join(homedir(), ".yada", "credits.json");
+  }
+
+  /** Tokens are kept per Yada address, in a file only this user can read. */
+  private tokens(): Record<string, string> {
+    try {
+      const path = this.creditsPath();
+      return existsSync(path) ? (JSON.parse(readFileSync(path, "utf-8")) as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private token(): string | undefined {
+    return this.held ?? this.tokens()[this.baseUrl];
+  }
+
+  private saveToken(token: string): void {
+    this.held = token;
+    const path = this.creditsPath();
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ ...this.tokens(), [this.baseUrl]: token }, null, 2) + "\n", { mode: 0o600 });
+      chmodSync(path, 0o600);
+    } catch {
+      // Not fatal: the token still works for this call; later calls may buy again.
+    }
   }
 
   private mnemonic(): string | undefined {
@@ -189,7 +291,12 @@ function reasonOf(res: Response): string {
   }
 }
 
-function paymentOf(res: Response): Paid<unknown>["payment"] {
+function leftOf(res: Response): { left: number } | null {
+  const v = res.headers.get(CREDITS_LEFT_HEADER);
+  return v === null || v === "" || Number.isNaN(Number(v)) ? null : { left: Number(v) };
+}
+
+function paymentOf(res: Response): Payment | null {
   const header = res.headers.get("payment-response") ?? res.headers.get("x-payment-response");
   if (!header) return null;
   try {

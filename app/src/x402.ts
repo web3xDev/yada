@@ -13,6 +13,7 @@ import {
   x402ResourceServer,
 } from "@x402/core/server";
 import { ask, chatAvailable } from "./agent.js";
+import { balance, CREDITS_HEADER, CREDITS_LEFT_HEADER, issue, packSize, refund, spend } from "./credits.js";
 import { getChain } from "./chain.js";
 import { bestStakingPools, KOIOS } from "./data.js";
 import { swapQuote } from "./quote.js";
@@ -21,6 +22,12 @@ import { swapQuote } from "./quote.js";
 // Each paid route answers 402 with the price; the agent signs a small Cardano
 // payment to Yada's treasury, retries, and gets the data once it settles.
 // Yada runs its own facilitator (verify + broadcast) over Koios.
+//
+// Every Cardano payment must move ~1 ADA (the minimum an output holds), so a
+// single request costs 1 ADA. To make requests cheap, an agent can instead buy
+// a pack of credits once (GET /api/agent/credits, 1 ADA for 100 requests) and
+// send the token it gets in the x-yada-credits header: each request then takes
+// one credit and needs no payment of its own. See credits.ts.
 
 const NETWORK = "cardano:preprod";
 const KOIOS_URL = KOIOS.preprod;
@@ -28,6 +35,13 @@ const KOIOS_URL = KOIOS.preprod;
 /** Price per request: 1 cent in tUSDM, or 1 ADA (a Cardano output needs ~1 ADA minimum). */
 const PRICE_USDM = "$0.01";
 const PRICE_LOVELACE = { amount: "1000000", asset: "lovelace" };
+
+/** Buys a pack of credits; priced in ADA only. */
+const CREDITS_PATH = "/api/agent/credits";
+const CREDITS_BALANCE_PATH = "/api/agent/credits/balance";
+const creditsDescription = () =>
+  `Buy ${packSize()} prepaid requests for 1 ADA (about ${(1 / packSize()).toFixed(3)} ADA each). ` +
+  `Answers { token, credits }; send the token in the ${CREDITS_HEADER} header with any paid route instead of paying again.`;
 
 type PaidRoute = {
   description: string;
@@ -107,6 +121,12 @@ async function httpServer(): Promise<x402HTTPResourceServer> {
       ],
     };
   }
+  routes[`GET ${CREDITS_PATH}`] = {
+    description: creditsDescription(),
+    mimeType: "application/json",
+    serviceName: "Yada",
+    accepts: [{ scheme: "exact", network: NETWORK, payTo, price: PRICE_LOVELACE, maxTimeoutSeconds: 600, extra }],
+  };
   const s = new x402HTTPResourceServer(server, routes);
   await s.initialize();
   return s;
@@ -129,11 +149,12 @@ function adapter(req: IncomingMessage, url: URL): HTTPAdapter {
   };
 }
 
-function write(res: ServerResponse, r: HTTPResponseInstructions) {
+function write(res: ServerResponse, r: HTTPResponseInstructions, extraHeaders: Record<string, string> = {}) {
   const isJson = !r.isHtml && typeof r.body !== "string";
   res.writeHead(r.status, {
     "content-type": r.isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8",
     ...r.headers,
+    ...extraHeaders,
   });
   res.end(r.body === undefined ? "" : isJson ? JSON.stringify(r.body) : String(r.body));
 }
@@ -148,13 +169,49 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
     return json(200, {
       service: "Yada agent API",
       payment: { protocol: "x402", network: NETWORK, price: [PRICE_USDM + " (tUSDM)", "1 ADA"] },
-      routes: Object.fromEntries(Object.entries(PAID).map(([p, r]) => [`GET ${p}`, r.description])),
+      credits: {
+        buy: `GET ${CREDITS_PATH}`,
+        price: "1 ADA",
+        requests: packSize(),
+        header: CREDITS_HEADER,
+        balance: `GET ${CREDITS_BALANCE_PATH}`,
+      },
+      routes: Object.fromEntries([
+        ...Object.entries(PAID).map(([p, r]) => [`GET ${p}`, r.description]),
+        [`GET ${CREDITS_PATH}`, creditsDescription()],
+      ]),
     });
   }
+  const token = (req.headers[CREDITS_HEADER] as string | undefined)?.trim() || undefined;
+  if (url.pathname === CREDITS_BALANCE_PATH && req.method === "GET") {
+    if (!token) return json(400, { error: `Send your token in the ${CREDITS_HEADER} header` });
+    const left = balance(token);
+    return left === null ? json(404, { error: "Unknown token" }) : json(200, { credits: left });
+  }
+  const buying = url.pathname === CREDITS_PATH;
   const route = PAID[url.pathname];
-  if (!route || req.method !== "GET") return json(404, { error: "Not found" });
-  const problem = route.precheck?.(url);
+  if ((!route && !buying) || req.method !== "GET") return json(404, { error: "Not found" });
+  const problem = route?.precheck?.(url);
   if (problem) return json(problem.includes("not configured") ? 503 : 400, { error: problem });
+
+  // Prepaid: a token with credits left pays for this request, with no new payment.
+  if (route && token) {
+    const left = spend(token);
+    if (left !== null) {
+      let body: unknown;
+      try {
+        body = await route.handler(url);
+      } catch (e) {
+        const back = refund(token);
+        res.writeHead(500, { "content-type": "application/json; charset=utf-8", [CREDITS_LEFT_HEADER]: String(back ?? 0) });
+        return void res.end(JSON.stringify({ error: e instanceof Error ? e.message : "Failed" }));
+      }
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", [CREDITS_LEFT_HEADER]: String(left) });
+      return void res.end(JSON.stringify(body));
+    }
+    // Unknown or used up: fall through to the normal 402, which says so.
+  }
+  const tokenHeaders: Record<string, string> = route && token ? { [CREDITS_LEFT_HEADER]: "0" } : {};
 
   http ??= httpServer();
   let s: x402HTTPResourceServer;
@@ -172,13 +229,14 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
     paymentHeader: (req.headers["payment-signature"] ?? req.headers["x-payment"]) as string | undefined,
   };
   const result = await s.processHTTPRequest(context);
-  if (result.type === "payment-error") return write(res, result.response);
-  if (result.type === "no-payment-required") return json(200, await route.handler(url));
+  if (result.type === "payment-error") return write(res, result.response, tokenHeaders);
+  if (result.type === "no-payment-required") return json(200, route ? await route.handler(url) : {});
 
   // Paid: compute the answer, then settle (broadcast the payment) before replying.
+  // A credits pack has nothing to compute first: the token is made once the payment settled.
   let body: unknown;
   try {
-    body = await route.handler(url);
+    body = route ? await route.handler(url) : null;
   } catch (e) {
     await result.cancellationDispatcher.cancel({ reason: "handler_threw", error: e }).catch(() => {});
     return json(500, { error: e instanceof Error ? e.message : "Failed" });
@@ -192,6 +250,7 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
     result.beforeHandlerSettlement,
   );
   if (!settled.success) return write(res, settled.response);
+  if (buying) body = { ...issue({ payer: settled.payer, transaction: settled.transaction }), header: CREDITS_HEADER };
   res.writeHead(200, { "content-type": "application/json; charset=utf-8", ...settled.headers });
   res.end(JSON.stringify(body));
 }
