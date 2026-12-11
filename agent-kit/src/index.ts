@@ -35,7 +35,7 @@ export type YadaOptions = {
   /** Wait before signing again when Yada refused a payment at its check. Default 15 s. */
   retryDelayMs?: number;
   /**
-   * Prepaid credits: buy a pack once (1 ADA for ~100 requests) and spend one credit per call.
+   * Prepaid credits: buy a pack once (1 ADA for 10 requests) and spend one credit per call.
    * Default: on, unless YADA_CREDITS=off. Off pays every request separately (1 ADA each).
    */
   credits?: boolean;

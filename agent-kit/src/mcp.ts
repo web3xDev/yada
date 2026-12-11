@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // yada-mcp: Yada as MCP tools, so an AI agent (Claude Desktop, Claude Code, ...)
 // can buy Yada's data and answers itself. Paid tools spend prepaid credits: the
-// first one buys a pack (1 ADA for 100 requests, x402 on Cardano preprod) from
+// first one buys a pack (1 ADA for 10 requests, x402 on Cardano preprod) from
 // the configured wallet and returns that transaction id.
 import { existsSync } from "node:fs";
 
@@ -67,7 +67,7 @@ const withReceipt = (p: Paid<unknown>) => ({
 export function createServer(yada = new Yada()): McpServer {
   const server = new McpServer({ name: "yada", version: "0.1.0" });
   const paidNote =
-    " Costs about 0.01 test ADA per call: the first paid call buys 100 prepaid requests for 1 test ADA" +
+    " Costs about 0.1 test ADA per call: the first paid call buys 10 prepaid requests for 1 test ADA" +
     " (x402 on Cardano preprod), paid automatically from the configured wallet.";
 
   server.registerTool(
