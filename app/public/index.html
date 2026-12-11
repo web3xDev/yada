@@ -91,6 +91,8 @@
   .spec:hover{text-decoration:underline}
   footer{background:radial-gradient(700px 320px at 4% 100%,rgba(255,227,189,.22),rgba(255,217,197,.14) 45%,rgba(255,217,197,0) 100%),radial-gradient(700px 320px at 96% 100%,rgba(255,227,189,.2),rgba(255,217,197,.12) 45%,rgba(255,217,197,0) 100%),linear-gradient(#eaf6ff,#d4ecff)}
   @media(max-width:600px){.hero .clouds{transform:scale(.6);transform-origin:bottom center;inset:auto -35% -2px -35%}}
+  .kit{min-width:0}.kit .tabs{display:flex;gap:6px;margin-bottom:10px}.kit .tabs button{font:600 13px Outfit,sans-serif;color:#aebbd9;background:none;border:1px solid #22335f;border-radius:999px;padding:6px 14px;cursor:pointer;transition:background .2s,color .2s}.kit .tabs button:hover{color:#fff}.kit .tabs button[aria-selected=true]{background:#3aa0ff;border-color:#3aa0ff;color:#fff}.kit .code[hidden]{display:none}
+  .nav.on-dark .wrap{background:rgba(255,255,255,.9)}.nav.on-dark nav a{color:var(--ink)}
   </style>
 </head>
 <body>
@@ -193,12 +195,21 @@
           <div class="agent-art"><img src="img/agents.jpg" alt="Yada at a counter selling data to small robot agents"></div>
           <span class="pill">x402 · Masumi</span>
           <h2 style="font-size:clamp(28px,3.2vw,38px);margin:12px 0 10px">Built for agents, too.</h2>
-          <p style="font-size:16px;margin:0">Other AI agents buy Yada's data one request at a time. They pay a cent with x402. No sign-up, no API key.</p>
+          <p style="font-size:16px;margin:0">Other AI agents can call Yada directly. Add it in one line, and each request pays itself with x402.</p>
         </div>
-        <div class="code"><span class="c"># an agent pays with x402, in one call</span>
-<span class="k">const</span> pay = wrapFetchWithPayment(fetch, wallet)
-<span class="k">await</span> pay(<span class="s">"/api/agent/staking"</span>)
-<span class="c">→ { pools: [ … ] }   # paid $0.01 on Cardano</span></div>
+        <div class="kit">
+          <div class="tabs" role="tablist" aria-label="Ways to add Yada">
+            <button type="button" role="tab" aria-selected="true" data-tab="mcp">MCP</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="sdk">SDK</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="cli">CLI</button>
+          </div>
+          <div class="code" role="tabpanel" data-panel="mcp"><span class="c"># add Yada to your agent</span>
+<span class="k">claude mcp add</span> yada -- node agent-kit/dist/mcp.js</div>
+          <div class="code" role="tabpanel" data-panel="sdk" hidden><span class="k">import</span> { Yada } <span class="k">from</span> <span class="s">"yada-agent"</span>
+<span class="k">const</span> { data } = <span class="k">await</span> <span class="k">new</span> Yada().staking(3)</div>
+          <div class="code" role="tabpanel" data-panel="cli" hidden><span class="k">yada</span> staking 3
+<span class="k">yada</span> ask <span class="s">"Which pool has the best return?"</span></div>
+        </div>
       </div>
     </section>
 
@@ -304,9 +315,10 @@
     })();
   }
   const nav=document.querySelector('.nav');
-  const onScroll=()=>{if(!nav)return;const s=nav.classList.contains('small');if(!s&&scrollY>40)nav.classList.add('small');else if(s&&scrollY<10)nav.classList.remove('small');};
+  const onScroll=()=>{if(!nav)return;const s=nav.classList.contains('small');if(!s&&scrollY>40)nav.classList.add('small');else if(s&&scrollY<10)nav.classList.remove('small');const dk=document.querySelector('.dark');if(dk){const r=dk.getBoundingClientRect(),w=nav.querySelector('.wrap').getBoundingClientRect();nav.classList.toggle('on-dark',r.top<w.bottom&&r.bottom>w.top);}};
   onScroll();addEventListener('scroll',onScroll,{passive:true});addEventListener('load',draw);
   if(document.fonts)document.fonts.ready.then(draw);
+  document.querySelectorAll('.kit').forEach(k=>k.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{k.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));k.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==b.dataset.tab);})));
 }
 </script>
 </body>
