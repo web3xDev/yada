@@ -1,5 +1,5 @@
 // Prepaid credits for the agent API. One x402 payment of 1 ADA buys a pack of
-// requests (100 by default), so a request costs about 0.01 ADA instead of the
+// requests (10 by default), so a request costs about 0.1 ADA instead of the
 // ~1 ADA that every separate Cardano payment needs (the minimum an output must
 // hold). The agent gets a secret token and sends it with later requests; each
 // one takes a credit. Only a hash of the token is stored.
@@ -13,8 +13,8 @@ export const CREDITS_HEADER = "x-yada-credits";
 export const CREDITS_LEFT_HEADER = "x-yada-credits-left";
 
 export function packSize(): number {
-  const n = Number(process.env.YADA_CREDITS_PER_PACK ?? 100);
-  return Number.isInteger(n) && n > 0 ? n : 100;
+  const n = Number(process.env.YADA_CREDITS_PER_PACK ?? 10);
+  return Number.isInteger(n) && n > 0 ? n : 10;
 }
 
 type Entry = { left: number; bought: number; payer?: string; transaction?: string; created: string };

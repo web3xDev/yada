@@ -25,7 +25,7 @@ import { swapQuote } from "./quote.js";
 //
 // Every Cardano payment must move ~1 ADA (the minimum an output holds), so a
 // single request costs 1 ADA. To make requests cheap, an agent can instead buy
-// a pack of credits once (GET /api/agent/credits, 1 ADA for 100 requests) and
+// a pack of credits once (GET /api/agent/credits, 1 ADA for 10 requests) and
 // send the token it gets in the x-yada-credits header: each request then takes
 // one credit and needs no payment of its own. See credits.ts.
 

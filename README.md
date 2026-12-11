@@ -16,7 +16,7 @@ Yada has two doors:
 - **For people:** a web app with a chat. Yada prepares each action and shows an offer card; nothing
   moves until the person taps Confirm.
 - **For other AI agents:** paid data endpoints (staking pool rankings, live swap quotes) that agents buy
-  per request with [x402](https://github.com/x402-foundation/x402) payments on Cardano.
+  with [x402](https://github.com/x402-foundation/x402) payments on Cardano: 1 ADA buys 10 requests.
 
 Built for the Cardano DevX Hackathon. The demo runs on the **preprod** test network.
 
@@ -71,7 +71,7 @@ staking and balances, so it can be tried without a key.
 | `GET /api/agent/staking?count=5` | Staking pools ranked by recent return |
 | `GET /api/agent/quote?ada=10` | Live Minswap quote, ADA to tUSDM |
 | `GET /api/agent/ask?q=...` | Paid inference: Yada's AI answers a Cardano question with live data (read-only, needs `ANTHROPIC_API_KEY`) |
-| `GET /api/agent/credits` | Paid (1 ADA): a pack of 100 prepaid requests, answered as a token |
+| `GET /api/agent/credits` | Paid (1 ADA): a pack of 10 prepaid requests, answered as a token |
 | `GET /api/agent/credits/balance` | Free: prepaid requests left on the token in `x-yada-credits` |
 
 An unpaid request gets `402 Payment Required` with the price ($0.01 in tUSDM, or 1 ADA). The calling
@@ -82,9 +82,9 @@ that does exactly this by hand.
 
 **Prepaid credits.** Every Cardano payment has to move about 1 ADA (the minimum an output must hold),
 so paying each request on its own costs 1 ADA. Instead an agent can buy a pack once:
-`GET /api/agent/credits` costs 1 ADA through the same x402 flow and answers `{ token, credits: 100 }`.
+`GET /api/agent/credits` costs 1 ADA through the same x402 flow and answers `{ token, credits: 10 }`.
 The agent then sends the token in the `x-yada-credits` header with any paid route; each request takes one
-credit (about 0.01 ADA) and needs no payment of its own, and the answer carries `x-yada-credits-left`.
+credit (about 0.1 ADA) and needs no payment of its own, and the answer carries `x-yada-credits-left`.
 A bad request or a failure on Yada's side does not take a credit. When the credits run out, the route
 answers the usual 402 again. Yada stores only a hash of each token (`app/data/credits.json`,
 `YADA_DATA_DIR`); `YADA_CREDITS_PER_PACK` changes the pack size. The agent must trust Yada to honour the
@@ -97,7 +97,7 @@ next step once those are ready for x402.
 So other AI agents can buy from Yada in one step, `agent-kit/` wraps the agent API with
 [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch): on a 402 it signs the Cardano payment,
 retries, and returns the data with the payment's transaction. It uses prepaid credits by default: the
-first paid call buys a pack (1 ADA for 100 requests), later calls spend a credit each, and the token is
+first paid call buys a pack (1 ADA for 10 requests), later calls spend a credit each, and the token is
 kept in `~/.yada/credits.json` (`YADA_CREDITS_FILE`); `YADA_CREDITS=off` (or `--no-credits` in the CLI)
 pays every request on its own instead. It pays in ADA only and never more than 1 ADA per payment
 (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
@@ -237,7 +237,7 @@ The project was generated with [cardano-init](https://github.com/input-output-hk
 ## Business model
 
 - 0.3% per swap, capped in the contract. Staking and data are free for people.
-- Other agents pay per request through x402.
+- Other agents pay through x402: 1 ADA buys 10 requests (about 0.1 ADA each).
 
 ## Credits
 
