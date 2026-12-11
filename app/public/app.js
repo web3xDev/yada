@@ -68,6 +68,21 @@ function tok(coin, logo, label, amount, unit) {
   return t;
 }
 
+/** One box of the swap offer: what you give or what you get. */
+function leg(label, amount, logo, unit, arrow) {
+  const l = el("div", "leg");
+  if (arrow) l.append(el("span", "arrow", "↓"));
+  const v = el("div", "v", String(amount));
+  const pick = el("span", "pick");
+  const img = el("img");
+  img.src = logo;
+  img.alt = "";
+  pick.append(img, unit);
+  v.append(pick);
+  l.append(el("small", "", label), v);
+  return l;
+}
+
 function row(label, value) {
   const r = el("div", "row");
   r.append(el("span", "", label), el("b", "", value));
@@ -123,7 +138,26 @@ function disconnect() {
   updateBanner();
 }
 
+function showAccount() {
+  const name = document.getElementById("acct-name");
+  const dot = document.querySelector(".acct i");
+  dot.textContent = "";
+  if (!wallet) {
+    name.textContent = "Connect wallet";
+    return;
+  }
+  const addr = me?.owner ?? "";
+  name.textContent = addr ? `${addr.slice(0, 12)}…${addr.slice(-4)}` : wallet.name;
+  if (wallet.icon) {
+    const img = el("img");
+    img.src = wallet.icon;
+    img.alt = "";
+    dot.append(img);
+  }
+}
+
 function showConnected() {
+  showAccount();
   connectBtn.textContent = "";
   connectBtn.classList.toggle("on", Boolean(wallet));
   if (!wallet) {
@@ -167,7 +201,7 @@ connectBtn.onclick = () => {
   picker.hidden = !picker.hidden;
 };
 document.addEventListener("click", (e) => {
-  if (!picker.contains(e.target) && e.target !== connectBtn && !connectBtn.contains(e.target)) picker.hidden = true;
+  if (!picker.contains(e.target) && !connectBtn.contains(e.target) && !document.getElementById("acct").contains(e.target)) picker.hidden = true;
 });
 
 // One transaction at a time: the next one must see the last one's result.
@@ -228,31 +262,122 @@ function autopilot() {
   const box = el("input");
   box.type = "checkbox";
   box.disabled = true;
-  a.append(box, "Let Yada act without asking, within your wallet's rules", el("span", "soon", "Coming soon"));
+  const t = el("span", "", "Let Yada act without asking, within these rules");
+  t.append(el("span", "soon", "Coming soon"));
+  a.append(box, t);
   a.title = "You'll be able to add Yada as a second signer and remove it at any time.";
   return a;
 }
 
-function renderVault() {
-  vaultBody.textContent = "";
-  if (!wallet || !me) {
-    vault.hidden = true;
+const line = (label, value) => {
+  const r = el("div", "line");
+  r.append(el("span", "", label), el("b", "", value));
+  return r;
+};
+
+// --------------------------------------------------------------- activity
+
+const activityEl = document.getElementById("activity");
+let activity = [];
+try { activity = JSON.parse(localStorage.getItem("yada.activity") ?? "[]"); } catch {}
+function renderActivity() {
+  activityEl.textContent = "";
+  if (activity.length === 0) activityEl.append(el("li", "none", "Nothing yet. Your moves show up here."));
+  for (const a of activity.slice(0, 8)) {
+    const li = el("li");
+    li.append(el("i"), el("span", "", a.text));
+    if (a.link) {
+      const l = el("a", "", "View");
+      l.href = a.link;
+      l.target = "_blank";
+      l.rel = "noopener";
+      li.append(l);
+    }
+    activityEl.append(li);
+  }
+}
+function logActivity(text, link) {
+  activity.unshift({ text, link, at: Date.now() });
+  activity = activity.slice(0, 20);
+  try { localStorage.setItem("yada.activity", JSON.stringify(activity)); } catch {}
+  renderActivity();
+}
+renderActivity();
+
+// ------------------------------------------------------------------ sidebar
+
+const rules = document.getElementById("rules");
+function show(view) {
+  document.body.dataset.view = view;
+  document.body.classList.remove("menu");
+  for (const b of document.querySelectorAll(".menu button")) b.classList.toggle("on", b.dataset.view === view);
+  if (view === "chat") input.focus();
+}
+for (const b of document.querySelectorAll(".menu button")) b.onclick = () => show(b.dataset.view);
+document.getElementById("bal").onclick = () => show("wallet");
+document.getElementById("acct").onclick = (e) => {
+  e.stopPropagation();
+  connectBtn.click();
+};
+document.getElementById("menu").onclick = () => document.body.classList.toggle("menu");
+document.getElementById("scrim").onclick = () => document.body.classList.remove("menu");
+
+function renderRules(b) {
+  rules.textContent = "";
+  if (!b?.yadaWallet) {
+    rules.append(el("p", "", wallet ? "Set up your Yada wallet first. Its rules show up here." : "Connect your wallet to see your Yada wallet's rules."));
     return;
   }
-  vault.hidden = false;
-  const b = me.balances;
-  const own = `${b.owner.ada.toFixed(2)} ADA, ${b.owner.tokens.map((t) => `${t.amount.toFixed(2)} ${t.symbol}`).join(", ")}`;
-  const facts = el("div", "facts");
+  const change = el("button", "btn small ghost", "Change rules");
+  change.disabled = true;
+  change.append(el("span", "soon", "Coming soon"));
+  const act = el("div", "actions");
+  act.append(change);
+  rules.append(
+    line("Most per move", `${(b.yadaWallet.perTxLimitAda - 1).toFixed(0)} ADA`),
+    line("Price may slip", "1% at most"),
+    line("Money can go to", "only you"),
+    autopilot(),
+    act,
+  );
+}
+
+function renderSideBalance(b) {
+  const bal = document.getElementById("bal");
+  bal.hidden = !b?.yadaWallet;
+  if (bal.hidden) return;
+  document.getElementById("bal-ada").textContent = `${b.yadaWallet.ada.toFixed(2)} ADA`;
+  document.getElementById("bal-own").textContent = `Your own wallet: ${b.owner.ada.toFixed(2)} ADA`;
+}
+
+function renderVault() {
+  vaultBody.textContent = "";
+  const b = me?.balances;
+  renderRules(wallet && me ? b : null);
+  renderSideBalance(wallet && me ? b : null);
+  if (!wallet || !me) {
+    const go = el("button", "btn small full", "Connect wallet");
+    go.onclick = (e) => {
+      e.stopPropagation();
+      document.body.classList.remove("menu");
+      connectBtn.click();
+    };
+    vaultBody.append(el("p", "", "Connect your wallet (preprod test network) to set up your Yada wallet."), go);
+    return;
+  }
   const note = el("div", "note");
   const tell = (t) => (note.textContent = t);
+  const usdm = b.owner.tokens.map((t) => `${t.amount.toFixed(2)} ${t.symbol.replace(/^t/, "")}`).join(", ");
 
   if (me.stage === "ready" && b.yadaWallet) {
-    facts.append("Yada wallet: ", el("b", "", `${b.yadaWallet.ada.toFixed(2)} ADA`), ` · Your wallet: ${own}`);
+    const big = el("div", "big", `${b.yadaWallet.ada.toFixed(2)} `);
+    big.append(el("span", "", "ADA"));
     const amount = el("input");
     amount.type = "number";
     amount.min = "1";
     amount.step = "1";
     amount.placeholder = "ADA";
+    amount.setAttribute("aria-label", "Amount in ADA");
     const add = el("button", "btn small", "Add");
     const take = el("button", "btn small ghost", "Withdraw");
     const move = (path, done) => async () => {
@@ -263,8 +388,8 @@ function renderVault() {
         notBusy();
         const { tx } = await post(path, { wallet: wallet.ident, ada });
         const sent = await signAndSend(tx, tell);
-        tell(done(ada) + " ");
-        note.append(txLinkEl(sent.link));
+        tell(done(ada) + " ✓");
+        logActivity(done(ada), sent.link);
         amount.value = "";
         setTimeout(refresh, 3000);
       } catch (e) {
@@ -273,20 +398,17 @@ function renderVault() {
         add.disabled = take.disabled = false;
       }
     };
-    add.onclick = move("/api/me/deposit", (ada) => `Added ${ada} ADA to your Yada wallet ✓`);
-    take.onclick = move("/api/me/withdraw", (ada) => `${ada} ADA is back in your wallet ✓`);
-    vaultBody.append(facts, amount, add, take, autopilot(), note);
+    add.onclick = move("/api/me/deposit", (ada) => `Added ${ada} ADA`);
+    take.onclick = move("/api/me/withdraw", (ada) => `Withdrew ${ada} ADA`);
+    const row3 = el("div", "move");
+    row3.append(amount, add, take);
+    vaultBody.append(big, line("Your own wallet", `${b.owner.ada.toFixed(2)} ADA`), line("", usdm), row3, note);
     return;
   }
 
   // Not set up yet (or half-way): two signatures, settings then wallet.
   const started = me.stage === "settings" || me.stage === "wallet";
-  facts.append(
-    el("b", "", "Set up your Yada wallet. "),
-    "It holds the ADA Yada swaps for you. Only you can sign, and its rules only ever pay you. " +
-      `Your wallet: ${own}.`,
-  );
-  const go = el("button", "btn small", started ? "Finish setup" : "Set up (2 signatures)");
+  const go = el("button", "btn small full", started ? "Finish setup" : "Set up (2 signatures)");
   go.onclick = async () => {
     go.disabled = true;
     try {
@@ -296,13 +418,20 @@ function renderVault() {
         await refresh();
         if (me?.stage === "ready") break;
       }
-      if (me?.stage !== "ready") tell("Almost there: the network is still catching up. Refresh in a minute.");
+      if (me?.stage === "ready") logActivity("Yada wallet set up");
+      else tell("Almost there: the network is still catching up. Refresh in a minute.");
     } catch (e) {
       tell(errorText(e));
       go.disabled = false;
     }
   };
-  vaultBody.append(facts, go, note);
+  vaultBody.append(
+    el("p", "", "It holds the ADA Yada swaps for you. Only you can sign, and its rules only ever pay you."),
+    line("Your own wallet", `${b.owner.ada.toFixed(2)} ADA`),
+    go,
+    note,
+  );
+  go.style.marginTop = "10px";
 }
 
 // -------------------------------------------------------------------- chat
@@ -311,13 +440,14 @@ function offerCard(p) {
   const card = el("div", "offer-a");
   if (p.kind === "swap") {
     const unit = p.symbol.replace(/^t/, "");
+    card.classList.add("swap");
+    const own = p.mode === "wallet";
     card.append(
-      tok("ada", "img/ada.svg", "From your Yada wallet", p.adaIn, "ADA"),
-      tok("usdm", "img/usdm.png", "You get about", p.quote.toFixed(2), unit),
-      el("hr"),
+      leg(own ? "You give · from your Yada wallet" : "You give", p.adaIn, "img/ada.svg", "ADA", false),
+      leg("You get · about", p.quote.toFixed(2), "img/usdm.png", unit, true),
       row("At least", `${p.minimum.toFixed(2)} ${unit}`),
+      row("Yada fee", p.feeAda > 0 ? `${p.feeAda} ADA` : "None"),
     );
-    if (p.feeAda > 0) card.append(row("Yada fee", `${p.feeAda} ADA`));
   } else {
     card.append(
       el("h4", "", "Stake"),
@@ -347,6 +477,7 @@ function offerCard(p) {
       }
       note.textContent = "Done ✓ ";
       note.append(txLinkEl(sent.link));
+      logActivity(p.kind === "swap" ? `Swapped ${p.adaIn} ADA → ${p.quote.toFixed(2)} USDM` : `Staking with ${p.ticker ?? "a pool"}`, sent.link);
       btn.remove();
     } catch (e) {
       note.textContent = errorText(e);
@@ -357,8 +488,35 @@ function offerCard(p) {
   scroll();
 }
 
-async function ask(text) {
+// Opening: the message box sits under the greeting until the chat starts.
+const slot = document.getElementById("slot");
+const opening = document.querySelector(".hello").cloneNode(true);
+slot.replaceWith(form);
+function bindChips() {
+  for (const chip of document.querySelectorAll(".chip")) chip.onclick = () => ask(chip.textContent);
+}
+document.getElementById("newchat").onclick = newChat;
+function newChat() {
+  document.body.classList.remove("menu");
+  history.length = 0;
+  msgs.textContent = "";
+  const hello = opening.cloneNode(true);
+  msgs.append(hello);
+  hello.querySelector("#slot").replaceWith(form);
+  document.body.classList.add("empty");
+  bindChips();
+  input.value = "";
+  input.focus();
+}
+function leaveOpening() {
+  if (!document.body.classList.contains("empty")) return;
+  document.body.append(form);
+  document.body.classList.remove("empty");
   document.querySelector(".hello")?.remove();
+}
+
+async function ask(text) {
+  leaveOpening();
   history.push({ role: "user", content: text });
   say("user", text);
   const typing = el("div", "typing", "Yada is thinking…");
@@ -388,7 +546,8 @@ form.addEventListener("submit", (e) => {
   input.value = "";
   ask(text);
 });
-for (const chip of document.querySelectorAll(".chip")) chip.onclick = () => ask(chip.textContent);
+bindChips();
+renderVault();
 
 // ------------------------------------------------------------------ banner
 
@@ -406,11 +565,6 @@ function alertBanner(text) {
 
 function updateBanner() {
   let text = alertText;
-  if (!text && !wallet) {
-    text = server.demo
-      ? "Demo mode: Yada signs for a shared test wallet. Connect your own wallet to sign every move yourself."
-      : "Connect your wallet (preprod test network) to start.";
-  }
   if (!text && !server.ai) text = "Simple mode: no AI key on this server, so Yada understands only basic requests.";
   banner.textContent = text;
   banner.hidden = !text;
