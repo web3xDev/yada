@@ -44,8 +44,11 @@ import {
   yadaFee,
 } from "./minswap.js";
 
-// A Yada wallet is a contracts-library smart wallet whose only member is
-// Yada's agent key, guarded by two spender scripts:
+// A Yada wallet is a contracts-library smart wallet with one member, guarded
+// by two spender scripts. The member is whoever signs spends: Yada's agent
+// key (Yada acts on its own), or the owner's own key (the owner signs every
+// move in their browser wallet, which is how the public app sets it up). The
+// guard is the same either way:
 //
 //   • yada_guard (ours): funds may only go to the owner, to fair Minswap
 //     orders that pay the owner, or to the treasury within the fee cap;
@@ -69,7 +72,10 @@ export type YadaWalletDescriptor = {
   guard: GuardConfig;
   /** Per-transaction outflow cap, in lovelace. */
   spendLimit: bigint;
-  /** The agent's payment key hash: the wallet's only member. */
+  /**
+   * Payment key hash of the wallet's only member, the key that signs spends:
+   * Yada's agent key, or the owner's own key when the owner signs every move.
+   */
   agentKeyHash: string;
 };
 
@@ -379,6 +385,12 @@ export type SwapInput = SpendCommon & {
   slippageBps?: bigint;
   /** Lovelace the treasury output carries (the agent tops up past the fee). */
   treasuryOutput?: bigint;
+  /**
+   * Pay Yada's fee to the treasury (default true). The fee is below the
+   * minimum an output must hold, so the payer tops the treasury output up to
+   * 1 ADA: fine when Yada's agent pays, too dear when the owner pays.
+   */
+  chargeFee?: boolean;
 };
 
 /** The agent swaps ADA from the wallet to a token, paid to the owner. */
@@ -388,7 +400,7 @@ export function swapAdaParts(d: YadaWalletDescriptor, p: SwapInput): SwapPlan {
   const direction = directionFor(p.pool, ada);
   const quoted = quote(p.pool, direction, p.amountIn);
   const minimum = minimumReceive(quoted, p.slippageBps ?? d.guard.maxSlippageBps);
-  const fee = yadaFee(p.amountIn, d.guard.maxFeeBps);
+  const fee = p.chargeFee === false ? 0n : yadaFee(p.amountIn, d.guard.maxFeeBps);
   const owner = deserializeAddress(d.guard.owner);
   const datum = orderDatum({
     ownerKeyHash: owner.pubKeyHash,

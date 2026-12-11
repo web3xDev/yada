@@ -191,5 +191,18 @@ describe.skipIf(!hasBundledBlueprint())("Yada wallet scripts", () => {
       });
     expect(swap("100000000").fee).toBe(30_000n);
     expect(() => swap("15000000")).toThrow(/2 ADA/);
+    // Without the fee, no treasury output and the wallet keeps the fee.
+    const free = swapAdaParts(d, {
+      walletUtxo: utxo("100000000"),
+      settingsUtxo: utxo("2000000"),
+      minswap: MINSWAP_PREPROD,
+      poolUtxo: utxo("2000000"),
+      pool: preprodPool,
+      lpName: ADA_TUSDM_PREPROD.lpName,
+      amountIn: 10_000_000n,
+      chargeFee: false,
+    });
+    expect(free.fee).toBe(0n);
+    expect(JSON.stringify(free.parts, (_k, x) => (typeof x === "bigint" ? String(x) : x))).not.toContain(d.guard.treasury);
   });
 });

@@ -7,7 +7,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 vi.mock("../src/chain.js", () => ({
-  getChain: () => Promise.resolve({ env: { network: "preprod" } }),
+  getChain: () => Promise.resolve({ env: { network: "preprod" }, demo: { user: { kind: "demo" } } }),
   balances: vi.fn(),
   proposeSwap: vi.fn(async (_c: unknown, ada: number) => ({ id: "s1", kind: "swap", adaIn: ada })),
   proposeStake: vi.fn(),

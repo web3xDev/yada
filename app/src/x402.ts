@@ -80,7 +80,7 @@ let http: Promise<x402HTTPResourceServer> | null = null;
 
 async function httpServer(): Promise<x402HTTPResourceServer> {
   const pending = getChain();
-  const payTo = process.env.YADA_TREASURY ?? (pending ? (await pending).deployment.descriptor.guard.treasury : null);
+  const payTo = process.env.YADA_TREASURY ?? (pending ? (await pending).treasury : null);
   if (!payTo) throw new Error("No treasury address: set YADA_TREASURY or deploy the Yada wallet first.");
 
   const provider = { koios: { baseUrl: KOIOS_URL }, requestTimeoutMs: 120_000 };

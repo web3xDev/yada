@@ -4,49 +4,108 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Yada</title>
-  <link rel="icon" href="img/yada-small.png">
+  <link rel="icon" href="img/head.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="landing.css">
   <style>
-    body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-    .nav .net { margin-left: auto; font-size: 14px; color: var(--muted); }
-    #log { flex: 1; overflow-y: auto; padding: 24px 0; }
-    #log .wrap { max-width: 760px; }
-    .msg { white-space: pre-wrap; }
-    .msg.yada { background: white; box-shadow: var(--shadow); }
-    .who { display: flex; gap: 10px; align-items: flex-end; }
-    .who img { width: 34px; flex: none; }
-    .offer { background: white; max-width: 420px; margin-left: 44px; box-shadow: var(--shadow); border: 0; }
-    .offer h4 { margin: 0 0 8px; font: 800 16px "Nunito", sans-serif; }
-    .offer .actions { margin-top: 12px; display: flex; gap: 10px; align-items: center; font-size: 14px; }
-    .hello { text-align: center; padding: 40px 0 10px; }
-    .hello img { width: 150px; margin: 0 auto; }
-    .hello h1 { font-size: 34px; margin: 12px 0 6px; }
+    /* The app follows the landing page: landing.css, Outfit headings, the pill navbar, its chat and offer cards. */
+    body { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+      background: radial-gradient(640px 380px at 6% 100%, rgba(255,241,199,.36), rgba(255,227,189,.26) 38%, rgba(255,217,197,.12) 62%, rgba(255,217,197,0) 100%),
+                  radial-gradient(640px 380px at 94% 100%, rgba(255,241,199,.3), rgba(255,227,189,.2) 40%, rgba(255,217,197,0) 100%), #eaf6ff; }
+
+    /* navbar: the landing page's floating pill */
+    .nav { position: relative; flex: none; height: 59px; box-sizing: border-box; background: none; backdrop-filter: none; padding: 14px 16px 0; }
+    .nav .wrap { max-width: 882px; height: 45px; gap: 16px; padding: 0 8px 0 20px; border-radius: 999px; background: rgba(255,255,255,.48);
+      -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); box-shadow: 0 12px 32px -14px rgba(20,60,140,.35); border: 1px solid rgba(255,255,255,.9); }
+    .nav .brand { font-size: 19px; } .nav .brand img { width: 25px; }
+    .nav .net { margin-left: auto; font-size: 13px; color: var(--muted); }
+    .nav .btn.small { padding: 6px 14px; font-size: 12.5px; box-shadow: 0 1px 2px rgba(13,27,61,.14), inset 0 1px 0 rgba(255,255,255,.22); }
+    .nav .btn.small.on { background: white; color: var(--ink); box-shadow: 0 1px 2px rgba(13,27,61,.14); }
+    #connect img { width: 16px; height: 16px; }
+    @media (max-width: 600px) { .nav { padding: 10px 10px 0; height: 62px; } .nav .wrap { height: 52px; padding: 0 7px 0 14px; } .nav .net { display: none; } #connect { margin-left: auto; } }
+
+    .picker { position: absolute; right: max(16px, calc(50% - 441px)); top: 66px; background: white; border-radius: 22px; box-shadow: var(--shadow); padding: 8px; min-width: 230px; z-index: 20; }
+    .picker button { display: flex; gap: 10px; align-items: center; width: 100%; border: 0; background: none; padding: 10px 12px; border-radius: 14px; cursor: pointer; font: 600 15px "Outfit", sans-serif; color: var(--ink); text-align: left; }
+    .picker button:hover { background: var(--sky); }
+    .picker img { width: 24px; height: 24px; }
+    .picker p { margin: 8px 12px; font-size: 14px; color: var(--muted); max-width: 260px; }
+
+    /* notices and the Yada wallet panel, under the navbar */
+    .top { flex: none; max-width: 790px; width: 100%; margin: 12px auto 0; padding: 0 16px; display: grid; gap: 10px; }
+    .banner { background: rgba(255,241,199,.85); border: 1px solid rgba(255,255,255,.9); border-radius: 999px; text-align: center; font-size: 13.5px; padding: 7px 16px; color: var(--ink); }
+    .vault { background: white; border-radius: 22px; box-shadow: var(--shadow); display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 12px 12px 12px 18px; font-size: 14px; }
+    .top [hidden], .picker[hidden] { display: none; }
+    .vault .facts { flex: 1; min-width: 220px; color: var(--muted); line-height: 1.45; }
+    .vault .facts b { color: var(--ink); font: 600 15px "Outfit", sans-serif; }
+    .vault input { width: 92px; border: 1px solid #e3edf8; border-radius: 999px; padding: 8px 14px; font: 15px "Inter", sans-serif; outline: none; }
+    .vault .btn.small { padding: 8px 16px; font-size: 14px; }
+    .vault .btn.ghost { border: 1px solid #e3edf8; box-shadow: none; }
+    .vault .auto { width: 100%; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; cursor: default; }
+    .vault .auto input { width: auto; margin: 0; }
+    .vault .soon { font: 600 11.5px "Outfit", sans-serif; color: var(--blue-deep); background: var(--sky); border-radius: 999px; padding: 2px 9px; }
+    .vault .note { width: 100%; color: var(--muted); font-size: 13.5px; }
+    .vault .note:empty { display: none; }
+
+    /* chat: the landing page's chat preview */
+    #log { flex: 1; overflow-y: auto; padding: 18px 0 24px; }
+    #log .wrap { max-width: 790px; }
+    .msg { white-space: pre-wrap; width: fit-content; }
+    .msg.yada { background: white; box-shadow: 0 10px 30px -18px rgba(20,60,140,.35); }
+    .who { display: flex; align-items: center; gap: 6px; font: 600 12px/1 "Outfit", sans-serif; color: var(--muted); margin: 16px 4px -4px; }
+    .who.you { justify-content: flex-end; }
+    .who img { width: 22px; height: auto; flex: none; }
+    .offer-a { background: white; border: 1px solid #e3edf8; border-radius: 22px; padding: 16px; margin: 12px 0; max-width: 380px; box-shadow: 0 10px 30px -18px rgba(20,60,140,.35); }
+    .offer-a h4 { margin: 0 0 6px; font: 600 15px "Outfit", sans-serif; color: var(--muted); }
+    .offer-a .tok { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+    .offer-a .tok small { display: block; color: var(--muted); font-size: 13px; line-height: 1.3; }
+    .offer-a .tok b { font: 600 22px/1.2 "Outfit", sans-serif; }
+    .offer-a .tok b span { color: var(--muted); font-size: 15px; font-weight: 500; }
+    .offer-a .coin { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+    .offer-a .coin.ada { background: #fff; border: 1px solid #dbe6f5; } .offer-a .coin.ada img { width: 24px; height: auto; }
+    .offer-a .coin.usdm { overflow: hidden; } .offer-a .coin.usdm img { width: 100%; height: 100%; }
+    .offer-a .coin.pool { background: var(--sky); } .offer-a .coin.pool img { width: 26px; }
+    .offer-a hr { border: 0; border-top: 1px solid #e3edf8; margin: 12px 0 8px; }
+    .offer-a .row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; color: var(--muted); }
+    .offer-a .row b { color: var(--ink); font-weight: 600; }
+    .offer-a .btn.confirm { display: flex; justify-content: center; width: 100%; padding: 12px 20px; margin-top: 12px; }
+    .offer-a .status { margin-top: 10px; font-size: 14px; color: var(--muted); }
+    .offer-a .status:empty { display: none; }
+    .typing { color: var(--muted); font-size: 14px; margin: 12px 4px; }
+
+    .hello { text-align: center; padding: 28px 0 10px; }
+    .hello .mascot { width: 170px; aspect-ratio: 1; object-fit: cover; margin: 0 auto; -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent); mask-image: radial-gradient(closest-side, #000 82%, transparent); }
+    .hello h1 { font-size: 40px; margin: 10px 0 6px; }
     .hello p { color: var(--muted); margin: 0; }
     .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 22px; }
-    .chip { border: 0; background: white; padding: 10px 16px; border-radius: 999px; box-shadow: var(--shadow); cursor: pointer; font: 500 15px "Inter", sans-serif; color: var(--ink); }
-    form { padding: 14px 0 22px; }
-    form .wrap { max-width: 760px; display: flex; gap: 10px; }
-    form input { flex: 1; border: 0; border-radius: 999px; padding: 16px 22px; font: 16px "Inter", sans-serif; box-shadow: var(--shadow); outline: none; }
-    .typing { color: var(--muted); font-size: 14px; margin-left: 44px; }
-    .banner { background: var(--sun); text-align: center; font-size: 14px; padding: 8px; }
+    .chip { border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.7); padding: 10px 16px; border-radius: 999px; box-shadow: 0 10px 26px -16px rgba(20,60,140,.4); cursor: pointer; font: 500 15px "Outfit", sans-serif; color: var(--ink); }
+    .chip:hover { background: white; }
+
+    form { flex: none; padding: 10px 0 22px; }
+    form .wrap { max-width: 790px; display: flex; gap: 10px; }
+    form input { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.9); border-radius: 999px; padding: 15px 22px; font: 16px "Inter", sans-serif; background: rgba(255,255,255,.85); box-shadow: 0 12px 32px -14px rgba(20,60,140,.35); outline: none; }
+    form input:focus { background: white; }
   </style>
 </head>
 <body>
   <header class="nav">
     <div class="wrap">
-      <a class="brand" href="/"><img src="img/yada-small.png" alt="">Yada</a>
+      <a class="brand" href="/"><img src="img/head.png" alt="">Yada</a>
       <span class="net" id="net">Cardano preprod · test ADA</span>
+      <button class="btn small" id="connect">Connect wallet</button>
     </div>
   </header>
-  <div class="banner" id="banner" hidden></div>
+  <div class="picker" id="picker" hidden></div>
+  <div class="top">
+    <div class="banner" id="banner" hidden></div>
+    <div class="vault" id="vault" hidden></div>
+  </div>
 
   <div id="log">
     <div class="wrap" id="msgs">
       <div class="hello">
-        <img src="img/yada.png" alt="">
+        <img class="mascot" src="img/wave.jpg" alt="">
         <h1>Hi, I'm Yada!</h1>
         <p>Tell me what you'd like to do with your ADA.</p>
         <div class="chips">

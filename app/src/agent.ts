@@ -1,12 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-import { balances, type Chain, getChain, type Proposal, proposeStake, proposeSwap } from "./chain.js";
+import { balances, getChain, type Proposal, proposeStake, proposeSwap, type Session, type User } from "./chain.js";
 import { bestStakingPools, type Network } from "./data.js";
 import { swapQuote } from "./quote.js";
 
 // Yada's brain: Claude with a handful of tools. Claude only reads data and
-// *prepares* actions; nothing moves until the person presses Confirm (see
-// /api/confirm), and even then the Yada guard checks it on-chain.
+// *prepares* actions; nothing moves until the person confirms (in wallet
+// mode: signs in their own wallet), and even then the Yada guard checks it
+// on-chain.
 
 const MODEL = process.env.YADA_MODEL ?? "claude-opus-5-5";
 const MAX_TOOL_ROUNDS = 6;
@@ -17,8 +18,10 @@ You can check balances, swap ADA to tokens on Minswap, find staking pools and st
 How you work:
 - Use the tools to get real data. Never invent numbers, prices or pool ids.
 - To swap or stake, call the prepare tool. It does NOT send anything: the app shows the person a card
-  with the details and a Confirm button. Say so briefly ("Here's the offer, tap Confirm if it looks right.").
-  Never claim a transaction happened.
+  with the details and a Confirm button, and they sign it in their own wallet. Say so briefly
+  ("Here's the offer, tap Confirm and sign if it looks right."). Never claim a transaction happened.
+- Swaps use the ADA in the person's Yada smart wallet. If they have none there yet, tell them to set it up
+  or add ADA with the buttons at the top of the app. Swapped tokens arrive in their own wallet.
 - The person's money sits in their own Yada smart wallet. On-chain rules check every move:
   swaps only pay the owner, at most 1% below the live pool price, Yada's fee is capped at 0.3%,
   and at most 50 ADA leaves per transaction. Mention this only if asked or relevant.
@@ -69,7 +72,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
 
 type ToolResult = { content: string; proposal?: Proposal };
 
-async function runTool(c: Chain, name: string, input: Record<string, unknown>): Promise<ToolResult> {
+async function runTool(c: Session, name: string, input: Record<string, unknown>): Promise<ToolResult> {
   switch (name) {
     case "get_balances":
       return { content: JSON.stringify(await balances(c)) };
@@ -105,13 +108,17 @@ export function chatAvailable(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
-/** One chat turn: the visible history in, Yada's reply and any prepared actions out. */
-export async function chat(history: ChatTurn[]): Promise<ChatReply> {
+/**
+ * One chat turn: the visible history in, Yada's reply and any prepared
+ * actions out. `user` is the connected wallet; without one, the demo wallet.
+ */
+export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply> {
   const pending = getChain();
-  if (!pending) {
-    return { reply: "Yada's wallet isn't set up on this server yet (MNEMONIC and a deployment are needed).", proposals: [] };
-  }
-  const c = await pending;
+  if (!pending) return { reply: "This server can't reach Cardano right now.", proposals: [] };
+  const base = await pending;
+  const who = user ?? base.demo?.user;
+  if (!who) return { reply: "Connect your wallet (top right) and I'll help you with your ADA.", proposals: [] };
+  const c: Session = { ...base, user: who };
   const messages: Anthropic.Beta.BetaMessageParam[] = history
     .filter((t) => t.content.trim() !== "")
     .slice(-12)

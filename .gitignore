@@ -38,3 +38,6 @@ blueprint/plutus.json
 # App secrets
 app/.env.local
 app/.env
+
+# Wallet-mode records the app keeps (public descriptors, per owner)
+app/data/
