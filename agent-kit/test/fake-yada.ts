@@ -1,0 +1,77 @@
+// A stand-in for Yada's agent API: answers 402 until it sees a payment
+// header, then 200 with the data and a settlement receipt.
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
+import type { SchemeNetworkClient } from "@x402/core/types";
+
+export const TX = "69ff91ddfbd3712fb27d4af33c65021f9434e79cf721b4280712d2169479703b";
+
+export type Fake = {
+  base: string;
+  server: Server;
+  paid: unknown[];
+  requests: string[];
+  price: { amount: string };
+  /** Refuse this many signed payments at the check (like a stale coin). */
+  refuse: number;
+};
+
+export async function startFakeYada(): Promise<Fake> {
+  const fake: Fake = { base: "", server: null as never, paid: [], requests: [], price: { amount: "1000000" }, refuse: 0 };
+  fake.server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    fake.requests.push(url.pathname + url.search);
+    const json = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+      res.writeHead(status, { "content-type": "application/json", ...headers });
+      res.end(JSON.stringify(body));
+    };
+    if (url.pathname === "/api/agent") {
+      return json(200, { service: "Yada agent API", payment: {}, routes: { "GET /api/agent/staking": "pools" } });
+    }
+    if (url.pathname === "/api/agent/ask" && !url.searchParams.get("q")) return json(400, { error: "Add your question" });
+    let sig = req.headers["payment-signature"] as string | undefined;
+    if (sig && fake.refuse > 0) {
+      fake.refuse -= 1;
+      sig = undefined;
+    }
+    if (!sig) {
+      const required = {
+        x402Version: 2,
+        error: "Payment required",
+        resource: { url: url.toString(), description: "test", mimeType: "application/json" },
+        accepts: [
+          {
+            scheme: "exact",
+            network: "cardano:preprod",
+            asset: "lovelace",
+            amount: fake.price.amount,
+            payTo: "addr_test1treasury",
+            maxTimeoutSeconds: 600,
+            extra: {},
+          },
+        ],
+      };
+      return json(402, {}, { "payment-required": encodePaymentRequiredHeader(required as never) });
+    }
+    fake.paid.push(decodePaymentSignatureHeader(sig));
+    const data =
+      url.pathname === "/api/agent/staking"
+        ? { network: "preprod", source: "koios", pools: Array.from({ length: Number(url.searchParams.get("count")) }, (_, i) => ({ rank: i + 1 })) }
+        : url.pathname === "/api/agent/quote"
+          ? { network: "preprod", adaIn: Number(url.searchParams.get("ada")), expectedOut: 4.2 }
+          : { network: "preprod", answer: `You asked: ${url.searchParams.get("q")}`, model: "test" };
+    const receipt = encodePaymentResponseHeader({ success: true, transaction: TX, network: "cardano:preprod", payer: "addr_test1agent" } as never);
+    json(200, data, { "payment-response": receipt });
+  });
+  await new Promise<void>((r) => fake.server.listen(0, r));
+  fake.base = `http://localhost:${(fake.server.address() as AddressInfo).port}`;
+  return fake;
+}
+
+/** Signs nothing: returns a recognisable payload instead of a Cardano transaction. */
+export const fakeScheme: SchemeNetworkClient = {
+  scheme: "exact",
+  createPaymentPayload: async (x402Version) => ({ x402Version, payload: { transaction: "signed-by-test" } }),
+} as SchemeNetworkClient;

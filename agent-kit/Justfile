@@ -1,0 +1,31 @@
+# Agent kit — SDK, CLI (yada) and MCP server (yada-mcp) for AI agents that pay
+# Yada per request with x402. Part of yada. Talks to Yada only over HTTP
+# (the app's /api/agent routes), never by importing another component.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# Typecheck (with the tests) and compile to dist/.
+build: _install
+    @npm run --silent typecheck
+    @npm run --silent build
+
+# Against a stand-in Yada server: no network, no wallet needed.
+test: _install
+    @npm run --silent test
+
+# Use the CLI from source, e.g. just -f agent-kit/Justfile cli staking 3
+cli *args: _install
+    @npx tsx src/cli.ts {{args}}
+
+# Run the MCP server on stdio (for an MCP client config).
+mcp: _install
+    @npx tsx src/mcp.ts
+
+clean:
+    rm -rf node_modules dist
+
+# Real end-to-end check on preprod: SDK, CLI and MCP each pay every route of a
+# running Yada (just frontend). About 1 test ADA per paid call.
+e2e url="http://localhost:5173": build
+    YADA_URL={{url}} npx tsx scripts/e2e.ts

@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { balances, type Chain, getChain, type Proposal, proposeStake, proposeSwap } from "./chain.js";
 import { bestStakingPools, type Network } from "./data.js";
+import { swapQuote } from "./quote.js";
 
 // Yada's brain: Claude with a handful of tools. Claude only reads data and
 // *prepares* actions; nothing moves until the person presses Confirm (see
@@ -111,20 +112,72 @@ export async function chat(history: ChatTurn[]): Promise<ChatReply> {
     return { reply: "Yada's wallet isn't set up on this server yet (MNEMONIC and a deployment are needed).", proposals: [] };
   }
   const c = await pending;
-  client ??= new Anthropic();
-
   const messages: Anthropic.Beta.BetaMessageParam[] = history
     .filter((t) => t.content.trim() !== "")
     .slice(-12)
     .map((t) => ({ role: t.role, content: t.content.slice(0, 2000) }));
   const proposals: Proposal[] = [];
+  const reply = await toolLoop(SYSTEM, TOOLS, messages, async (name, input) => {
+    const r = await runTool(c, name, input);
+    if (r.proposal) proposals.push(r.proposal);
+    return r.content;
+  });
+  return { reply, proposals };
+}
 
+// --- Paid inference for other AI agents (GET /api/agent/ask) ---------------
+// Read-only on purpose: an agent that pays gets an answer, never a prepared
+// action on Yada's wallet.
+
+const ASK_SYSTEM = `You are Yada, a Cardano assistant answering a question from another AI agent that paid for this answer.
+- Use the tools for live data (staking pools from Koios, swap quotes from Minswap). Never invent numbers, prices or pool ids.
+- Answer in a few short, plain sentences, then the key numbers. Give facts, not financial advice.
+- Data is from the Cardano preprod test network (test ADA, ADA to tUSDM on Minswap V2).
+- You cannot move funds or prepare transactions here. Reply in the question's language.`;
+
+const ASK_TOOLS: Anthropic.Beta.BetaTool[] = [
+  TOOLS.find((t) => t.name === "find_staking_pools")!,
+  {
+    name: "get_swap_quote",
+    description: "Live Minswap V2 quote for swapping ADA to tUSDM on preprod: expected output and the minimum at 1% slippage.",
+    input_schema: {
+      type: "object",
+      properties: { ada_amount: { type: "number", description: "ADA to swap, e.g. 10" } },
+      required: ["ada_amount"],
+    },
+  },
+];
+
+export type AskReply = { answer: string; model: string };
+
+/** Paid, read-only inference: one question in, Yada's answer out. */
+export async function ask(question: string): Promise<AskReply> {
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: question.slice(0, 2000) }];
+  const answer = await toolLoop(ASK_SYSTEM, ASK_TOOLS, messages, async (name, input) => {
+    if (name === "find_staking_pools") {
+      const count = Math.min(5, Math.max(1, Number(input.count ?? 3)));
+      return JSON.stringify({ source: "Koios, last completed epochs", pools: await bestStakingPools("preprod", count) });
+    }
+    if (name === "get_swap_quote") return JSON.stringify(await swapQuote(Number(input.ada_amount)));
+    return `Unknown tool ${name}`;
+  });
+  return { answer, model: MODEL };
+}
+
+/** Claude with tools until it answers in text. */
+async function toolLoop(
+  system: string,
+  tools: Anthropic.Beta.BetaTool[],
+  messages: Anthropic.Beta.BetaMessageParam[],
+  exec: (name: string, input: Record<string, unknown>) => Promise<string>,
+): Promise<string> {
+  client ??= new Anthropic();
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 2048,
-      system: SYSTEM,
-      tools: TOOLS,
+      system,
+      tools,
       messages,
       thinking: { type: "adaptive" },
       output_config: { effort: "low" },
@@ -132,9 +185,7 @@ export async function chat(history: ChatTurn[]): Promise<ChatReply> {
       fallbacks: "default",
     });
 
-    if (response.stop_reason === "refusal") {
-      return { reply: "Sorry, I can't help with that one.", proposals };
-    }
+    if (response.stop_reason === "refusal") return "Sorry, I can't help with that one.";
     // Keep every block (thinking included) exactly as returned.
     messages.push({ role: "assistant", content: response.content });
 
@@ -144,16 +195,15 @@ export async function chat(history: ChatTurn[]): Promise<ChatReply> {
         .map((b) => b.text)
         .join("\n")
         .trim();
-      return { reply: text || "…", proposals };
+      return text || "…";
     }
 
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const block of response.content) {
       if (block.type !== "tool_use") continue;
       try {
-        const r = await runTool(c, block.name, (block.input ?? {}) as Record<string, unknown>);
-        if (r.proposal) proposals.push(r.proposal);
-        results.push({ type: "tool_result", tool_use_id: block.id, content: r.content });
+        const content = await exec(block.name, (block.input ?? {}) as Record<string, unknown>);
+        results.push({ type: "tool_result", tool_use_id: block.id, content });
       } catch (e) {
         results.push({
           type: "tool_result",
@@ -165,5 +215,5 @@ export async function chat(history: ChatTurn[]): Promise<ChatReply> {
     }
     messages.push({ role: "user", content: results });
   }
-  return { reply: "That took too many steps. Could you ask again more simply?", proposals };
+  return "That took too many steps. Could you ask again more simply?";
 }

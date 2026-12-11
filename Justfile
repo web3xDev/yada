@@ -42,18 +42,27 @@ test-app:
     @echo '{{BOLD + CYAN}}▶ app · testing{{NORMAL}}'
     @just -f app/Justfile test
 
+# --- Agent kit (SDK, CLI, MCP for other AI agents) ---
+build-agent-kit:
+    @echo '{{BOLD + CYAN}}▶ agent-kit · building · SDK, CLI, MCP{{NORMAL}}'
+    @just -f agent-kit/Justfile build
+
+test-agent-kit:
+    @echo '{{BOLD + CYAN}}▶ agent-kit · testing · SDK, CLI, MCP{{NORMAL}}'
+    @just -f agent-kit/Justfile test
+
 # Run the web app: landing page, chat app and agent API on http://localhost:5173
 frontend:
     @just -f app/Justfile dev
 
 # --- Aggregate tasks ---
-build: build-on-chain build-off-chain build-app
+build: build-on-chain build-off-chain build-app build-agent-kit
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-app test-integration
+test: build-on-chain test-on-chain test-off-chain test-app test-agent-kit test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:
@@ -61,5 +70,6 @@ clean:
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
     just -f app/Justfile clean
+    just -f agent-kit/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

@@ -31,6 +31,7 @@ jobs:
           cache-dependency-path: |
             off-chain/package-lock.json
             app/package-lock.json
+            agent-kit/package-lock.json
 
       - name: Install Aiken ${{ env.AIKEN_VERSION }} and just ${{ env.JUST_VERSION }}
         run: |
