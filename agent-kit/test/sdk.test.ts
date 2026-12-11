@@ -32,6 +32,23 @@ describe("SDK", () => {
     expect((await yada.ask("best pool?")).data.answer).toBe("You asked: best pool?");
   });
 
+  it("signs once more when Yada refuses a payment at its check", async () => {
+    const yada = new Yada({ baseUrl: fake.base, scheme: fakeScheme, retryDelayMs: 1 });
+    fake.refuse = 1;
+    const r = await yada.staking(1);
+    expect(r.payment?.transaction).toBe(TX);
+  });
+
+  it("gives up after one retry", async () => {
+    const yada = new Yada({ baseUrl: fake.base, scheme: fakeScheme, retryDelayMs: 1 });
+    fake.refuse = 5;
+    try {
+      await expect(yada.staking(1)).rejects.toThrow(/402: Payment was not accepted/);
+    } finally {
+      fake.refuse = 0;
+    }
+  });
+
   it("refuses to pay more than the cap", async () => {
     fake.price.amount = "2000000";
     try {

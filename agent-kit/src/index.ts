@@ -22,6 +22,8 @@ export type YadaOptions = {
   maxAdaPerRequest?: number;
   /** Chain data source for building the payment. Default: Koios preprod. */
   koiosUrl?: string;
+  /** Wait before signing again when Yada refused a payment at its check. Default 15 s. */
+  retryDelayMs?: number;
   /** For tests or custom transports. */
   fetch?: typeof fetch;
   /** Replaces the Cardano signer (tests). */
@@ -128,6 +130,17 @@ export class Yada {
       spendControls: { allowedAssets: [{ network: NETWORK, asset: "lovelace", maxAmountPerPayment: maxLovelace }] },
       policies: [(_v, reqs) => reqs.filter((r) => r.asset === "lovelace" && BigInt(r.amount) <= BigInt(maxLovelace))],
     });
+    // Koios can lag a few seconds behind the chain, so right after an earlier
+    // payment the wallet may still see a coin that is already spent and Yada
+    // refuses the payment at its check (nothing is broadcast, nothing is paid).
+    // Then wait a little and sign once more; x402 retries at most once.
+    const retryDelay = this.opts.retryDelayMs ?? 15_000;
+    client.onPaymentResponse(async (ctx) => {
+      if (ctx.paymentRequired && !ctx.settleResponse && !ctx.error) {
+        await new Promise((r) => setTimeout(r, retryDelay));
+        return { recovered: true };
+      }
+    });
     this.paying = wrapFetchWithPayment(this.plainFetch, client);
     return this.paying;
   }
@@ -157,10 +170,22 @@ export class Yada {
     if (!res.ok) {
       const msg =
         (body && typeof body === "object" && "error" in body && String((body as { error: unknown }).error)) ||
-        (res.status === 402 ? "Payment was not accepted" : `HTTP ${res.status}`);
+        (res.status === 402 ? `Payment was not accepted${reasonOf(res)}` : `HTTP ${res.status}`);
       throw new YadaError(`Yada answered ${res.status}: ${msg}`, res.status, body);
     }
     return body;
+  }
+}
+
+/** Why a payment was refused, from the 402's PAYMENT-REQUIRED header. */
+function reasonOf(res: Response): string {
+  const header = res.headers.get("payment-required");
+  if (!header) return "";
+  try {
+    const r = JSON.parse(Buffer.from(header, "base64").toString("utf-8")) as { error?: string };
+    return r.error ? ` (${r.error})` : "";
+  } catch {
+    return "";
   }
 }
 

@@ -24,3 +24,8 @@ mcp: _install
 
 clean:
     rm -rf node_modules dist
+
+# Real end-to-end check on preprod: SDK, CLI and MCP each pay every route of a
+# running Yada (just frontend). About 1 test ADA per paid call.
+e2e url="http://localhost:5173": build
+    YADA_URL={{url}} npx tsx scripts/e2e.ts

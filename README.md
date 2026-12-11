@@ -99,6 +99,11 @@ MCP server (tools `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_
 Claude Code: `claude mcp add yada -e YADA_URL=http://localhost:5173 -e AGENT_MNEMONIC="..." -- node agent-kit/dist/mcp.js`
 (after `just build`). A paid call takes about 20 to 60 seconds while the payment lands in a block.
 
+`just -f agent-kit/Justfile e2e` is the real end-to-end check: with Yada running (`just frontend`), the
+SDK, the CLI and the MCP server each buy every paid route with a real preprod payment, and each payment
+is looked up on-chain. If Yada refuses a payment at its check (Koios can lag right after an earlier
+payment, so the wallet may pick a coin that is already spent), the kit waits 15 seconds and signs once more.
+
 Checked on preprod: the CLI bought pool rankings in
 [b4c916a9…f239](https://preprod.cardanoscan.io/transaction/b4c916a98b3bf4ad599898af3e35912448dfe47199c73a6c71ae898822daf239)
 and the MCP server in

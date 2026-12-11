@@ -8,10 +8,18 @@ import type { SchemeNetworkClient } from "@x402/core/types";
 
 export const TX = "69ff91ddfbd3712fb27d4af33c65021f9434e79cf721b4280712d2169479703b";
 
-export type Fake = { base: string; server: Server; paid: unknown[]; requests: string[]; price: { amount: string } };
+export type Fake = {
+  base: string;
+  server: Server;
+  paid: unknown[];
+  requests: string[];
+  price: { amount: string };
+  /** Refuse this many signed payments at the check (like a stale coin). */
+  refuse: number;
+};
 
 export async function startFakeYada(): Promise<Fake> {
-  const fake: Fake = { base: "", server: null as never, paid: [], requests: [], price: { amount: "1000000" } };
+  const fake: Fake = { base: "", server: null as never, paid: [], requests: [], price: { amount: "1000000" }, refuse: 0 };
   fake.server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     fake.requests.push(url.pathname + url.search);
@@ -23,7 +31,11 @@ export async function startFakeYada(): Promise<Fake> {
       return json(200, { service: "Yada agent API", payment: {}, routes: { "GET /api/agent/staking": "pools" } });
     }
     if (url.pathname === "/api/agent/ask" && !url.searchParams.get("q")) return json(400, { error: "Add your question" });
-    const sig = req.headers["payment-signature"] as string | undefined;
+    let sig = req.headers["payment-signature"] as string | undefined;
+    if (sig && fake.refuse > 0) {
+      fake.refuse -= 1;
+      sig = undefined;
+    }
     if (!sig) {
       const required = {
         x402Version: 2,
