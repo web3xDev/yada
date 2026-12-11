@@ -2,6 +2,7 @@
   "name": "yada-agent",
   "version": "0.1.0",
   "description": "Pay Yada with x402 on Cardano and get its data: SDK, CLI (yada) and MCP server (yada-mcp) for AI agents",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -16,7 +17,8 @@
     "yada-mcp": "./dist/mcp.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE"
   ],
   "scripts": {
     "build": "tsc",
