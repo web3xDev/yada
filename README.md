@@ -281,11 +281,19 @@ Yada builds on open-source work:
 - [Aiken](https://aiken-lang.org), its standard library and [aiken-lang/fuzz](https://github.com/aiken-lang/fuzz)
 - [MeshJS](https://meshjs.dev) for transaction building
 - [Minswap V2](https://github.com/minswap/minswap-dex-v2): order and pool datum layouts and swap math
+  (Yada mirrors only the public on-chain data layouts and the constant-product formula; no Minswap
+  code is copied)
 - [Koios](https://koios.rest): chain data and pool statistics
 - [Yaci DevKit](https://devkit.yaci.xyz): local devnet
 - [x402](https://github.com/x402-foundation/x402) (`@x402/core`, `@x402/cardano`): agent payments
 - [Claude](https://docs.anthropic.com) via the Anthropic TypeScript SDK: the chat agent
 - [cardano-init](https://github.com/input-output-hk/cardano-init): project scaffold
+
+## License
+
+Yada is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Muhammed Alparslan Emanet;
+see [NOTICE](NOTICE). This covers every part of the repository, including the `yada-agent` SDK, CLI
+and MCP server in `agent-kit/`. The open-source projects listed under *Credits* keep their own licenses.
 
 ## Disclaimer
 

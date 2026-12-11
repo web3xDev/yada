@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Yada: the chat agent (Claude + tools), the web app and the paid agent API",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "start": "tsx src/server.ts",

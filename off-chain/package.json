@@ -2,6 +2,7 @@
   "name": "yada-off-chain",
   "version": "0.0.0",
   "description": "Off-chain bindings for the Yada wallet and guard — importable as a library",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
