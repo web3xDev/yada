@@ -1,0 +1,58 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("../src/chain.js", () => ({ getChain: () => null }));
+vi.mock("../src/data.js", () => ({
+  KOIOS: { preprod: "https://preprod.koios.rest/api/v1" },
+  bestStakingPools: vi.fn(async () => []),
+}));
+
+const TREASURY =
+  "addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t";
+process.env.YADA_TREASURY = TREASURY;
+const { agentApi } = await import("../src/x402.js");
+
+let server: Server;
+let base: string;
+beforeAll(async () => {
+  server = createServer((req, res) => agentApi(req, res, new URL(req.url ?? "/", "http://localhost")));
+  await new Promise<void>((r) => server.listen(0, r));
+  base = `http://localhost:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => server.close());
+
+describe("agent API (x402)", () => {
+  it("lists its paid routes for free", async () => {
+    const res = await fetch(`${base}/api/agent`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body.routes)).toContain("GET /api/agent/staking");
+  });
+
+  it("asks for payment to the treasury before answering", async () => {
+    const res = await fetch(`${base}/api/agent/staking`);
+    expect(res.status).toBe(402);
+    const header = res.headers.get("payment-required");
+    expect(header).toBeTruthy();
+    const required = JSON.parse(Buffer.from(header!, "base64").toString("utf-8"));
+    expect(required.accepts.length).toBe(2);
+    for (const a of required.accepts) {
+      expect(a.network).toBe("cardano:preprod");
+      expect(a.payTo).toBe(TREASURY);
+      expect(a.extra.confirmationPolicy.l1Confirmations).toBe(0);
+    }
+    expect(required.accepts.map((a: { asset: string }) => a.asset)).toContain("lovelace");
+  });
+
+  it("rejects a forged payment", async () => {
+    const fake = Buffer.from(JSON.stringify({ x402Version: 2, payload: {}, accepted: {} })).toString("base64");
+    const res = await fetch(`${base}/api/agent/staking`, { headers: { "payment-signature": fake } });
+    expect(res.status).not.toBe(200);
+  });
+
+  it("404s unknown routes", async () => {
+    expect((await fetch(`${base}/api/agent/nope`)).status).toBe(404);
+  });
+});

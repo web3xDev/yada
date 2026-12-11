@@ -1,0 +1,27 @@
+{
+  "name": "yada-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yada: the chat agent (Claude + tools), the web app and the paid agent API",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.20.0",
+    "@contracts-library/meshjs": "0.2.0",
+    "@meshsdk/core": "2.0.1",
+    "@x402/cardano": "2.34.0",
+    "@x402/core": "2.34.0",
+    "dotenv": "^16.4.0",
+    "yada-off-chain": "file:../off-chain"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^2.0.0"
+  }
+}

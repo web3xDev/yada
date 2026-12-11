@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yada: just say what you want to do with your ADA</title>
+  <meta name="description" content="Yada is a friendly AI agent for Cardano. Chat to swap, stake and find the best yields. Your funds sit in a smart wallet with on-chain guardrails.">
+  <link rel="icon" href="img/yada-small.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="img/yada-small.png" alt="">Yada</a>
+      <nav>
+        <a href="#how">How it works</a>
+        <a href="#safe">Safety</a>
+        <a href="#agents">For agents</a>
+        <a href="#pricing">Pricing</a>
+      </nav>
+      <a class="btn small" href="/app">Open app</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <span class="eyebrow">✨ Your friendly Cardano agent</span>
+          <h1>Just say what you want. <span>Yada does the rest.</span></h1>
+          <p class="lead">Swap, stake and find the best yields on Cardano by chatting. Yada turns your words into real transactions, and on-chain rules keep your money safe.</p>
+          <div class="cta">
+            <a class="btn" href="/app">Start chatting →</a>
+            <a class="btn ghost" href="#how">See how it works</a>
+          </div>
+        </div>
+        <img class="mascot" src="img/yada.png" alt="Yada, a fluffy blue baby alien">
+      </div>
+      <div class="clouds" aria-hidden="true">
+        <div class="cloud" style="width:260px;height:70px;left:-40px;bottom:10px"></div>
+        <div class="cloud" style="width:340px;height:90px;left:22%;bottom:-30px"></div>
+        <div class="cloud" style="width:300px;height:80px;right:18%;bottom:-20px"></div>
+        <div class="cloud" style="width:260px;height:70px;right:-50px;bottom:20px"></div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">How it works</span>
+          <h2>Three things, one chat.</h2>
+          <p>No menus, no jargon. Tell Yada what you want in your own words.</p>
+        </div>
+        <div class="features">
+          <div class="feature blue">
+            <h3>Swap</h3>
+            <p>"Swap 10 ADA to USDM." Yada gets a live price, shows you the offer, and you tap Confirm.</p>
+            <img src="img/yada.png" alt="">
+          </div>
+          <div class="feature pink">
+            <h3>Stake</h3>
+            <p>"Where should I stake?" Yada compares pools by real recent returns. Your ADA never leaves your wallet.</p>
+            <img src="img/yada.png" alt="">
+          </div>
+          <div class="feature mint">
+            <h3>Find yields</h3>
+            <p>Facts, not advice: returns, fees and how full each pool is, straight from the chain.</p>
+            <img src="img/yada.png" alt="">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="safe">
+      <div class="wrap">
+        <div class="zig">
+          <div class="zig-text">
+            <span class="eyebrow">Safe by design</span>
+            <h2>Yada can help. It can't run off with your money.</h2>
+            <p>Your funds sit in a smart wallet built with the Cardano contracts library. Every move Yada makes is checked on-chain by rules it cannot change.</p>
+            <ul>
+              <li>Swaps can only pay you, never anyone else</li>
+              <li>At most 1% below the live pool price</li>
+              <li>Yada's fee is capped at 0.3% in the contract</li>
+              <li>A spending limit on every transaction</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <div class="msg user">Swap 10 ADA to USDM</div>
+            <div class="msg yada">Here's the offer. Tap Confirm if it looks right.</div>
+            <div class="offer">
+              <div class="row"><span>You pay</span><b>10 ADA</b></div>
+              <div class="row"><span>You get about</span><b>6.21 USDM</b></div>
+              <div class="row"><span>At least</span><b>6.15 USDM</b></div>
+              <div class="row"><span>Yada fee</span><b>0.03 ADA</b></div>
+            </div>
+            <a class="btn small" href="/app">Confirm</a>
+          </div>
+        </div>
+        <div class="zig flip">
+          <div class="zig-text">
+            <span class="eyebrow">You stay in charge</span>
+            <h2>Nothing moves until you say so.</h2>
+            <p>Yada prepares, you confirm. Every transaction gets a link so you can see it on the chain yourself.</p>
+          </div>
+          <div class="panel">
+            <div class="msg user">Find me the best place to stake</div>
+            <div class="msg yada">Top pools by recent return: SKY 3.9% a year, 1% margin, 41% full. Want me to set it up?</div>
+            <div class="msg user">Yes</div>
+            <div class="msg yada">Done ✓ <u>View on Cardanoscan</u></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="agents" class="dark">
+      <div class="wrap agent-grid">
+        <div>
+          <span class="pill">x402 · Masumi</span>
+          <h2 style="font-size:clamp(34px,4.4vw,52px);margin:16px 0">Built for agents, too.</h2>
+          <p style="font-size:18px">Other AI agents can buy Yada's data and quotes per request. No sign-up, no API key: they pay a cent on Cardano and get the answer.</p>
+        </div>
+        <div class="code"><span class="c"># 1. ask</span>
+<span class="k">GET</span> /api/agent/staking
+<span class="c">→ 402 Payment Required ($0.01 tUSDM)</span>
+
+<span class="c"># 2. pay and ask again</span>
+<span class="k">GET</span> /api/agent/staking
+<span class="s">PAYMENT-SIGNATURE: …</span>
+<span class="c">→ 200 { pools: [ … ] }</span></div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Pricing</span>
+          <h2>Simple and capped.</h2>
+          <p>The fee is written into the contract, so it can never go up behind your back.</p>
+        </div>
+        <div class="prices">
+          <div class="price">
+            <h3>For people</h3>
+            <p class="big">0.3% <small>per swap</small></p>
+            <ul>
+              <li>Staking is free</li>
+              <li>Pool and yield data is free</li>
+              <li>Fee cap enforced on-chain</li>
+            </ul>
+          </div>
+          <div class="price hot">
+            <h3>For agents</h3>
+            <p class="big">$0.01 <small>per request</small></p>
+            <ul>
+              <li>Pay per call with x402</li>
+              <li>Staking data and swap quotes</li>
+              <li>No accounts, no keys</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="wrap">
+        <img src="img/yada.png" alt="">
+        <h2>Ready when you are.</h2>
+        <p style="color:var(--muted);font-size:18px">Try Yada on the Cardano test network today.</p>
+        <a class="btn" href="/app">Open the app →</a>
+        <div class="stores">
+          <div class="store"><span>Coming soon on the<b>App Store</b></span></div>
+          <div class="store"><span>Coming soon on<b>Google Play</b></span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div>
+          <a class="brand" href="/"><img src="img/yada-small.png" alt="">Yada</a>
+          <p style="color:var(--muted);max-width:260px">Your friendly AI agent for Cardano.</p>
+        </div>
+        <div><h4>Product</h4><a href="/app">Open app</a><a href="#how">How it works</a><a href="#pricing">Pricing</a></div>
+        <div><h4>Developers</h4><a href="/api/agent">Agent API</a><a href="https://github.com/web3xDev/yada">GitHub</a><a href="https://github.com/web3xDev/yada/blob/master/spec/yada-guard.md">Smart contract spec</a></div>
+        <div><h4>Community</h4><a href="https://github.com/web3xDev/yada/issues">Feedback</a></div>
+        <div><h4>Legal</h4><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Risk disclosure</a></div>
+      </div>
+      <div class="foot-note">
+        <span>© 2026 Yada · Built on Cardano · Not financial advice</span>
+        <span>Demo runs on the preprod test network</span>
+      </div>
+    </div>
+    <div class="wordmark" aria-hidden="true">Yada</div>
+    <div class="clouds" aria-hidden="true">
+      <div class="cloud" style="width:320px;height:80px;left:-40px;bottom:-10px"></div>
+      <div class="cloud" style="width:380px;height:100px;left:30%;bottom:-40px"></div>
+      <div class="cloud" style="width:320px;height:80px;right:-40px;bottom:-10px"></div>
+    </div>
+  </footer>
+</body>
+</html>

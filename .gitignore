@@ -34,3 +34,7 @@ devnet/yaci-cli.history
 
 # Build artifact (regenerate with `just build`)
 blueprint/plutus.json
+
+# App secrets
+app/.env.local
+app/.env

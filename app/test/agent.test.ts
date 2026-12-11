@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const create = vi.fn();
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class {
+    beta = { messages: { create } };
+  },
+}));
+vi.mock("../src/chain.js", () => ({
+  getChain: () => Promise.resolve({ env: { network: "preprod" } }),
+  balances: vi.fn(),
+  proposeSwap: vi.fn(async (_c: unknown, ada: number) => ({ id: "s1", kind: "swap", adaIn: ada })),
+  proposeStake: vi.fn(),
+}));
+vi.mock("../src/data.js", () => ({ bestStakingPools: vi.fn(async () => []) }));
+
+process.env.ANTHROPIC_API_KEY = "test";
+const { chat } = await import("../src/agent.js");
+
+describe("Claude tool loop", () => {
+  beforeEach(() => create.mockReset());
+
+  it("runs a prepare tool and returns the proposal with the reply", async () => {
+    create
+      .mockResolvedValueOnce({
+        stop_reason: "tool_use",
+        content: [{ type: "tool_use", id: "t1", name: "prepare_swap", input: { ada_amount: 10 } }],
+      })
+      .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "Here's the offer." }] });
+    const r = await chat([{ role: "user", content: "swap 10 ada" }]);
+    expect(r.reply).toBe("Here's the offer.");
+    expect(r.proposals).toEqual([{ id: "s1", kind: "swap", adaIn: 10 }]);
+    // The tool result goes back to Claude (the array is shared, so the final reply follows it).
+    const second = create.mock.calls[1][0];
+    expect(second.messages.at(-2).content[0]).toMatchObject({ type: "tool_result", tool_use_id: "t1" });
+    expect(second.model).toBe("claude-opus-5-5");
+  });
+
+  it("turns a refusal into a polite answer", async () => {
+    create.mockResolvedValueOnce({ stop_reason: "refusal", content: [] });
+    const r = await chat([{ role: "user", content: "…" }]);
+    expect(r.reply).toMatch(/can't help/);
+    expect(r.proposals).toEqual([]);
+  });
+
+  it("reports tool errors to Claude instead of crashing", async () => {
+    create
+      .mockResolvedValueOnce({
+        stop_reason: "tool_use",
+        content: [{ type: "tool_use", id: "t2", name: "prepare_stake", input: { pool_id: "nope" } }],
+      })
+      .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "That pool id looks wrong." }] });
+    const { proposeStake } = await import("../src/chain.js");
+    vi.mocked(proposeStake).mockRejectedValueOnce(new Error("Not a pool id."));
+    const r = await chat([{ role: "user", content: "stake to nope" }]);
+    expect(r.reply).toMatch(/wrong/);
+    const result = create.mock.calls[1][0].messages.at(-2).content[0];
+    expect(result).toMatchObject({ is_error: true, content: "Error: Not a pool id." });
+  });
+});

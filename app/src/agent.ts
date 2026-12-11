@@ -1,0 +1,169 @@
+import Anthropic from "@anthropic-ai/sdk";
+
+import { balances, type Chain, getChain, type Proposal, proposeStake, proposeSwap } from "./chain.js";
+import { bestStakingPools, type Network } from "./data.js";
+
+// Yada's brain: Claude with a handful of tools. Claude only reads data and
+// *prepares* actions; nothing moves until the person presses Confirm (see
+// /api/confirm), and even then the Yada guard checks it on-chain.
+
+const MODEL = process.env.YADA_MODEL ?? "claude-opus-5-5";
+const MAX_TOOL_ROUNDS = 6;
+
+const SYSTEM = `You are Yada, a friendly little blue alien who helps people use Cardano by chatting.
+You can check balances, swap ADA to tokens on Minswap, find staking pools and stake.
+
+How you work:
+- Use the tools to get real data. Never invent numbers, prices or pool ids.
+- To swap or stake, call the prepare tool. It does NOT send anything: the app shows the person a card
+  with the details and a Confirm button. Say so briefly ("Here's the offer, tap Confirm if it looks right.").
+  Never claim a transaction happened.
+- The person's money sits in their own Yada smart wallet. On-chain rules check every move:
+  swaps only pay the owner, at most 1% below the live pool price, Yada's fee is capped at 0.3%,
+  and at most 50 ADA leaves per transaction. Mention this only if asked or relevant.
+- Give facts, not financial advice. When comparing pools, say what the numbers are and where they come from (Koios, recent epochs).
+- This demo runs on the Cardano preprod test network (test ADA, no real value), trading ADA to tUSDM.
+- Keep replies short, warm and plain: two or three sentences, no jargon. Reply in the person's language.`;
+
+const TOOLS: Anthropic.Beta.BetaTool[] = [
+  {
+    name: "get_balances",
+    description:
+      "Read the person's balances: their Yada smart wallet (ADA available to Yada, per-transaction limit), their own wallet (ADA, tUSDM) and where they stake. Use before swaps to check funds, or when asked about balances.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "prepare_swap",
+    description:
+      "Prepare a swap of ADA from the Yada wallet to tUSDM on Minswap, paid to the person's own address. Returns the live quote, the minimum they will get and Yada's fee. Does not send anything: the person confirms in the app.",
+    input_schema: {
+      type: "object",
+      properties: { ada_amount: { type: "number", description: "ADA to swap, e.g. 10" } },
+      required: ["ada_amount"],
+    },
+  },
+  {
+    name: "find_staking_pools",
+    description:
+      "Find staking pools with the best recent return on stake (Koios data: average return over the last epochs, margin, fixed fee, saturation, blocks made). Facts only.",
+    input_schema: {
+      type: "object",
+      properties: { count: { type: "integer", description: "How many pools, 1-5", minimum: 1, maximum: 5 } },
+    },
+  },
+  {
+    name: "prepare_stake",
+    description:
+      "Prepare delegating the person's own wallet to a staking pool (their ADA never moves). Use a pool id from find_staking_pools or one the person gave. Does not send anything: the person confirms in the app.",
+    input_schema: {
+      type: "object",
+      properties: {
+        pool_id: { type: "string", description: "Pool id in bech32, starting with pool1" },
+        ticker: { type: "string", description: "The pool's ticker, if known" },
+      },
+      required: ["pool_id"],
+    },
+  },
+];
+
+type ToolResult = { content: string; proposal?: Proposal };
+
+async function runTool(c: Chain, name: string, input: Record<string, unknown>): Promise<ToolResult> {
+  switch (name) {
+    case "get_balances":
+      return { content: JSON.stringify(await balances(c)) };
+    case "prepare_swap": {
+      const proposal = await proposeSwap(c, Number(input.ada_amount));
+      return { content: JSON.stringify({ prepared: true, ...proposal }), proposal };
+    }
+    case "find_staking_pools": {
+      const count = Math.min(5, Math.max(1, Number(input.count ?? 3)));
+      const pools = await bestStakingPools(c.env.network as Network, count);
+      return { content: JSON.stringify({ source: "Koios, last completed epochs", pools }) };
+    }
+    case "prepare_stake": {
+      const proposal = await proposeStake(
+        c,
+        String(input.pool_id ?? ""),
+        typeof input.ticker === "string" ? input.ticker : null,
+      );
+      return { content: JSON.stringify({ prepared: true, ...proposal }), proposal };
+    }
+    default:
+      return { content: `Unknown tool ${name}` };
+  }
+}
+
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+export type ChatReply = { reply: string; proposals: Proposal[] };
+
+let client: Anthropic | null = null;
+
+export function chatAvailable(): boolean {
+  return Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
+/** One chat turn: the visible history in, Yada's reply and any prepared actions out. */
+export async function chat(history: ChatTurn[]): Promise<ChatReply> {
+  const pending = getChain();
+  if (!pending) {
+    return { reply: "Yada's wallet isn't set up on this server yet (MNEMONIC and a deployment are needed).", proposals: [] };
+  }
+  const c = await pending;
+  client ??= new Anthropic();
+
+  const messages: Anthropic.Beta.BetaMessageParam[] = history
+    .filter((t) => t.content.trim() !== "")
+    .slice(-12)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, 2000) }));
+  const proposals: Proposal[] = [];
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    const response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 2048,
+      system: SYSTEM,
+      tools: TOOLS,
+      messages,
+      thinking: { type: "adaptive" },
+      output_config: { effort: "low" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    });
+
+    if (response.stop_reason === "refusal") {
+      return { reply: "Sorry, I can't help with that one.", proposals };
+    }
+    // Keep every block (thinking included) exactly as returned.
+    messages.push({ role: "assistant", content: response.content });
+
+    if (response.stop_reason !== "tool_use") {
+      const text = response.content
+        .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+        .map((b) => b.text)
+        .join("\n")
+        .trim();
+      return { reply: text || "…", proposals };
+    }
+
+    const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+    for (const block of response.content) {
+      if (block.type !== "tool_use") continue;
+      try {
+        const r = await runTool(c, block.name, (block.input ?? {}) as Record<string, unknown>);
+        if (r.proposal) proposals.push(r.proposal);
+        results.push({ type: "tool_result", tool_use_id: block.id, content: r.content });
+      } catch (e) {
+        results.push({
+          type: "tool_result",
+          tool_use_id: block.id,
+          content: `Error: ${e instanceof Error ? e.message : String(e)}`,
+          is_error: true,
+        });
+      }
+    }
+    messages.push({ role: "user", content: results });
+  }
+  return { reply: "That took too many steps. Could you ask again more simply?", proposals };
+}

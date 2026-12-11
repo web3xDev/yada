@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yada</title>
+  <link rel="icon" href="img/yada-small.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    .nav .net { margin-left: auto; font-size: 14px; color: var(--muted); }
+    #log { flex: 1; overflow-y: auto; padding: 24px 0; }
+    #log .wrap { max-width: 760px; }
+    .msg { white-space: pre-wrap; }
+    .msg.yada { background: white; box-shadow: var(--shadow); }
+    .who { display: flex; gap: 10px; align-items: flex-end; }
+    .who img { width: 34px; flex: none; }
+    .offer { background: white; max-width: 420px; margin-left: 44px; box-shadow: var(--shadow); border: 0; }
+    .offer h4 { margin: 0 0 8px; font: 800 16px "Nunito", sans-serif; }
+    .offer .actions { margin-top: 12px; display: flex; gap: 10px; align-items: center; font-size: 14px; }
+    .hello { text-align: center; padding: 40px 0 10px; }
+    .hello img { width: 150px; margin: 0 auto; }
+    .hello h1 { font-size: 34px; margin: 12px 0 6px; }
+    .hello p { color: var(--muted); margin: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 22px; }
+    .chip { border: 0; background: white; padding: 10px 16px; border-radius: 999px; box-shadow: var(--shadow); cursor: pointer; font: 500 15px "Inter", sans-serif; color: var(--ink); }
+    form { padding: 14px 0 22px; }
+    form .wrap { max-width: 760px; display: flex; gap: 10px; }
+    form input { flex: 1; border: 0; border-radius: 999px; padding: 16px 22px; font: 16px "Inter", sans-serif; box-shadow: var(--shadow); outline: none; }
+    .typing { color: var(--muted); font-size: 14px; margin-left: 44px; }
+    .banner { background: var(--sun); text-align: center; font-size: 14px; padding: 8px; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="img/yada-small.png" alt="">Yada</a>
+      <span class="net" id="net">Cardano preprod · test ADA</span>
+    </div>
+  </header>
+  <div class="banner" id="banner" hidden></div>
+
+  <div id="log">
+    <div class="wrap" id="msgs">
+      <div class="hello">
+        <img src="img/yada.png" alt="">
+        <h1>Hi, I'm Yada!</h1>
+        <p>Tell me what you'd like to do with your ADA.</p>
+        <div class="chips">
+          <button class="chip">Swap 10 ADA to USDM</button>
+          <button class="chip">Find me the best place to stake</button>
+          <button class="chip">What's my balance?</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <form id="form" autocomplete="off">
+    <div class="wrap">
+      <input id="input" placeholder="Message Yada…" maxlength="1000">
+      <button class="btn" id="send">Send</button>
+    </div>
+  </form>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
