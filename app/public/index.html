@@ -316,7 +316,7 @@
         i=(i+1)%msgs.length;
         txt.classList.add('out');await wait(300);
         txt.innerHTML='<span class="dots"><b></b><b></b><b></b></span>';txt.classList.remove('out');draw();
-        await wait(1100);
+        await wait(880);
         const m=msgs[i];
         txt.innerHTML=[...m].map(c=>'<i class="c">'+c.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</i>').join('');draw();
         const cs=txt.querySelectorAll('i.c');
