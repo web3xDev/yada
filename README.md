@@ -118,32 +118,34 @@ just -f app/Justfile agent-pays           # another agent buys data from the run
 
 ## Preprod deployment
 
-Full record: [`off-chain/deployments/preprod.json`](off-chain/deployments/preprod.json).
+Full record: [`off-chain/deployments/preprod.json`](off-chain/deployments/preprod.json). This wallet
+was set up on 2026-12-11 with the guard that checks each order holds what it swaps. The first wallet,
+whose guard lacked that check, is kept for reference in
+[`preprod-v1-retired.json`](off-chain/deployments/preprod-v1-retired.json) and is no longer used.
 
 | Script | Hash |
 |---|---|
-| `yada_guard` (spender) | `6bd609dcd90302a51acbc89e68b9eb65e81566ce1c207f4ad82b31ed` |
-| `lovelace_spending_limit` (contracts library) | `c67d188edb4d70f009b864049ff8f03bd839cb9e1f735142a9673785` |
-| Smart wallet (contracts library) | `03123ea257e2fb736f1794659d9b2e8b075eae478e660cc82f46eeb1` |
-| Settings policy (contracts library) | `5a7653573837dad9fd1fb99b0f622fa04943a96a87a7ce0ef27422e5` |
+| `yada_guard` (spender) | `d7d3d27e0b741b7ea1993db68111bfbc26967e82bae488aad8c1c76d` |
+| `lovelace_spending_limit` (contracts library) | `ec4f5ce53861c60c420cc8285e5a0aac9e8602e81dce4ba29339b334` |
+| Smart wallet (contracts library) | `13dedf600c9875ecb2b9cf836ef5e9fbe5e707fbd7071c5e3c6eeb64` |
+| Settings policy (contracts library) | `bf9bd06d6f67d323c32a951fe48144c28c16f32e557b78f4c1ad1b10` |
 
 | Address | |
 |---|---|
-| Smart wallet | `addr_test1wqp3y04z2l30kum0z72xt8vm969swh4wg78xvrxg9arwavgqfdlfs` |
-| Settings | `addr_test1wpd8v56h8qma4k0ar7uekrmz97syjsafd2r60nsw7f6z9egjvzepx` |
-| Treasury | `addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t` |
+| Smart wallet | `addr_test1wqfaahmqpjv8tm9jh88cxmh4a8a7tec8l0tsw8z783hwkeq60j75m` |
+| Settings | `addr_test1wzleh5rddanaxg7r9223leypgnpgc9hn9e2hk785cxk3kyq6czwer` |
+| Treasury | `addr_test1qrwzx8cq2cv9fpcz3lwxg74ms8krds2l3maurnd8qmtc4ms9txxsc2x5t35utu62jv7cz2flk5t3sqyq47mung32gvrskccfrh` |
 
 Transactions:
 
 | What | Transaction |
 |---|---|
-| Settings launched | [6dd7ff0c…43aa](https://preprod.cardanoscan.io/transaction/6dd7ff0c8ffc526b9a8acd4cb0960fd99a4b165a08feb4d804310e2aa3ca43aa) |
-| Wallet minted | [5d4a3e42…fb0a](https://preprod.cardanoscan.io/transaction/5d4a3e4247ef319309b82045f07ba5c5c01e1fcbcd4e89a8e1f8033546b9fb0a) |
-| 60 ADA deposited | [2ae60c29…dbed](https://preprod.cardanoscan.io/transaction/2ae60c297cb07a5ec69e58dd6a2eb7f56298f81876b8eb8a7ee666894258dbed) |
-| Agent swaps 10 ADA (guard checked) | [dee1fb95…b38d](https://preprod.cardanoscan.io/transaction/dee1fb954d3e068bd791269902b74f2ab8da8d88670b1426f632b0d95cc7b38d) |
-| Minswap batcher fills it, owner gets 6.209290 tUSDM | [1bcac17a…40ce](https://preprod.cardanoscan.io/transaction/1bcac17a56a93976c937ece1c91d9019c7ed769b7d0940817877a2118d8540ce) |
-| Agent sends 3 ADA back to the owner | [0ccb2c53…7f3f](https://preprod.cardanoscan.io/transaction/0ccb2c536ac04cdb59656d2296ad24ab49e5306fe711f40e923cf205c7357f3f) |
-| Another agent pays 1 ADA via x402 for staking data | [56859127…72ed](https://preprod.cardanoscan.io/transaction/56859127ab16997f0ec57d402e3a2e752490f0df2600fdb0e48bc6f7245772ed) |
+| Settings launched | [46d77efc…1839](https://preprod.cardanoscan.io/transaction/46d77efc82ae46e5061f4b081cbafeb6c6c9299b549f9a6b6e9b7e5026361839) |
+| Wallet minted | [f8f8d235…20c0](https://preprod.cardanoscan.io/transaction/f8f8d235a34caa5a24f37d7dc9fe6caed86dc8caa2f07675f33c97f03f6120c0) |
+| 50 ADA deposited | [81439487…48a6](https://preprod.cardanoscan.io/transaction/81439487346e3d92803e2bab35b1cf216c9d0e18967b1c580138d4aeeb0e48a6) |
+| Agent sends 2 ADA back to the owner | [31539cfe…9fad](https://preprod.cardanoscan.io/transaction/31539cfe77783284a90e3a64ec5e669e48514946577f79b0e3087105d5259fad) |
+| Agent tries to pay a stranger 2 ADA | rejected by `yada_guard` (`d7d3d27e…`), not submitted |
+| Agent swaps 10 ADA for tUSDM (guard checked) | [5aecce08…7773](https://preprod.cardanoscan.io/transaction/5aecce0899b83cd3bb37dc739842875c6e92bbf2325a60039666bec356917773) |
 
 Minswap V2 on preprod (used by the guard's parameters): order script
 `da9525463841173ad1230b1d5a1b5d0a3116bbdeb4412327148a1b7a`, pool script
