@@ -7,14 +7,16 @@
 **A friendly AI agent for Cardano. Chat to swap, stake and find the best yields.**
 
 Yada turns plain words ("swap 10 ADA to USDM", "where should I stake?") into real Cardano
-transactions. The money Yada works with sits in a smart wallet built with the
+transactions. The money Yada works with sits in the person's own smart wallet, built with the
 [Cardano contracts library](https://github.com/cardano-foundation/contracts-library), and an on-chain
-guard script decides what Yada's agent key may do with it. Yada can help, but it cannot run off with the funds.
+guard script decides what may leave it. The person signs every move in their own browser wallet, and even
+a signed move must pass the guard. Yada can help, but it cannot run off with the funds.
 
 Yada has two doors:
 
-- **For people:** a web app with a chat. Yada prepares each action and shows an offer card; nothing
-  moves until the person taps Confirm.
+- **For people:** a web app with a chat. The person connects their own Cardano wallet (Eternl, Lace or
+  any CIP-30 wallet). Yada prepares each action and shows an offer card; nothing moves until the person
+  taps "Confirm and sign" and signs it in their wallet.
 - **For other AI agents:** paid data endpoints (staking pool rankings, live swap quotes) that agents buy
   with [x402](https://github.com/x402-foundation/x402) payments on Cardano: 1 ADA buys 10 requests.
 
@@ -27,9 +29,9 @@ Built for the Cardano DevX Hackathon. The demo runs on the **preprod** test netw
 ## How it works
 
 ```
-person ──chat──▶ Yada app ──Claude + tools──▶ offer card ──Confirm──▶ transaction
-                                                                     │
-                     agent key signs ◀───────────────────────────────┘
+person ──chat──▶ Yada app ──Claude + tools──▶ offer card ──Confirm and sign──▶ unsigned transaction
+                                                                              │
+              person's own browser wallet signs ◀─────────────────────────────┘
                             │
              contracts-library smart wallet (holds the funds)
                             │  every spend must pass, on-chain:
@@ -37,8 +39,13 @@ person ──chat──▶ Yada app ──Claude + tools──▶ offer card ─
                             └─ lovelace_spending_limit (contracts library)
 ```
 
-The smart wallet's only member is Yada's agent key. On top of the library's multisig check, the wallet
-runs two spender scripts on every spend (withdraw-zero pattern):
+Each person gets their own Yada wallet. Its owner and only member is the person's own key, so every move
+needs their signature: Yada's server only builds unsigned transactions and holds no key of theirs.
+Setting the wallet up takes two signatures (its settings, then the wallet itself) and about 12 test ADA
+for fees and deposits. The same scripts can instead have Yada's agent key as the member, so Yada acts
+without asking: that is the shared demo wallet below, and "let Yada act on its own" is shown in the app
+as coming soon. On top of the library's multisig check, the wallet runs two spender scripts on every
+spend (withdraw-zero pattern):
 
 1. **`yada_guard`** (`on-chain/validators/yada_guard.ak`) lets value leave the wallet only
    - to the owner, or
@@ -47,17 +54,32 @@ runs two spender scripts on every spend (withdraw-zero pattern):
    - to Yada's treasury, at most 0.3% of the swap.
 2. **`lovelace_spending_limit`** (contracts library) caps how much ADA can leave per transaction (50 ADA).
 
-So a compromised or confused agent can at worst make a fair swap that pays the owner. Paying a stranger,
+So even a compromised or confused signer can at worst make a fair swap that pays the owner. Paying a stranger,
 swapping at a bad price, overcharging the fee or draining the wallet all fail on-chain. The full rules are
 in [`spec/yada-guard.md`](spec/yada-guard.md).
 
 Staking does not touch the smart wallet: Yada delegates the owner's own wallet, so their ADA never moves.
 
+### The app
+
+The app (`/app`) has a left menu with four pages, and on phones the menu opens from a button:
+
+- **Chat:** the opening shows Yada, a big question and the message box in the middle, with suggestions
+  under it. Swap offers show "You give" and "You get" side by side; staking offers show the pool.
+- **Wallet:** set up the Yada wallet, add ADA to it or take ADA back. A balance card sits on top of the
+  menu once the wallet is ready.
+- **Activity:** the moves confirmed in this browser, with links to the explorer.
+- **Rules:** the wallet's limits. Changing them and letting Yada act on its own are marked "Coming soon".
+
+The connected account sits at the bottom of the menu. The server routes behind it are `/api/me`
+(status), `/api/me/setup`, `/api/me/deposit`, `/api/me/withdraw` and `/api/me/confirm`, which return
+unsigned transactions, and `/api/me/submit`, which takes the person's signature and sends the transaction.
+
 ### The chat agent
 
 `app/src/agent.ts` runs Claude with four tools: `get_balances`, `prepare_swap`, `find_staking_pools`,
-`prepare_stake`. The prepare tools only create an offer; the app shows it and the person confirms
-(`POST /api/confirm`). Pool rankings come from Koios (average return on stake over the last epochs,
+`prepare_stake`. The prepare tools only create an offer; the app shows it and the person confirms and
+signs it in their wallet. Pool rankings come from Koios (average return on stake over the last epochs,
 margin, fixed cost, saturation, blocks made). Yada gives facts, not financial advice.
 
 Without an `ANTHROPIC_API_KEY` the app falls back to a simple keyless mode that understands swaps,
@@ -142,13 +164,22 @@ just frontend   # web app on http://localhost:5173 (landing page /, app /app, ag
 just clean
 ```
 
-`just frontend` needs a deployed Yada wallet to do real transactions:
+To try it, open http://localhost:5173/app, connect a preprod wallet with some test ADA (from the
+[preprod faucet](https://docs.cardano.org/cardano-testnets/tools/faucet)) and set up a Yada wallet from
+the Wallet page. Settings, all optional:
+
+```bash
+cp app/.env.example app/.env.local   # ANTHROPIC_API_KEY for the full chat (without it: a simple keyless mode)
+                                     # DEMETER_API_KEY for a preprod provider (without it: public Koios)
+just frontend
+```
+
+The shared demo wallet, where Yada's agent key signs (used by the CLI targets below and by the app when no
+browser wallet is connected), needs a funded test mnemonic:
 
 ```bash
 cp off-chain/.env.example off-chain/.env.local     # set MNEMONIC (a preprod test wallet)
 just -f off-chain/Justfile setup 60                # deploy settings + wallet, deposit 60 test ADA
-cp app/.env.example app/.env.local                 # optional: ANTHROPIC_API_KEY for the full chat
-just frontend
 ```
 
 Other useful targets:
@@ -236,7 +267,9 @@ The project was generated with [cardano-init](https://github.com/input-output-hk
 
 ## Business model
 
-- 0.3% per swap, capped in the contract. Staking and data are free for people.
+- Up to 0.3% per swap, capped in the contract. For now Yada charges it only on the demo wallet: when a
+  person signs with their own wallet, the fee's output would need about 1 ADA, more than the fee itself,
+  so it is left out. Staking and data are free for people.
 - Other agents pay through x402: 1 ADA buys 10 requests (about 0.1 ADA each).
 
 ## Credits
