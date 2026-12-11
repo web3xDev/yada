@@ -29,6 +29,7 @@ describe("agent API (x402)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(Object.keys(body.routes)).toContain("GET /api/agent/staking");
+    expect(Object.keys(body.routes)).toContain("GET /api/agent/ask");
   });
 
   it("asks for payment to the treasury before answering", async () => {
@@ -50,6 +51,16 @@ describe("agent API (x402)", () => {
     const fake = Buffer.from(JSON.stringify({ x402Version: 2, payload: {}, accepted: {} })).toString("base64");
     const res = await fetch(`${base}/api/agent/staking`, { headers: { "payment-signature": fake } });
     expect(res.status).not.toBe(200);
+  });
+
+  it("checks the question before asking for payment", async () => {
+    expect((await fetch(`${base}/api/agent/ask`)).status).toBe(400);
+    expect((await fetch(`${base}/api/agent/ask?q=${"x".repeat(1001)}`)).status).toBe(400);
+    delete process.env.ANTHROPIC_API_KEY;
+    expect((await fetch(`${base}/api/agent/ask?q=hi`)).status).toBe(503);
+    process.env.ANTHROPIC_API_KEY = "test";
+    expect((await fetch(`${base}/api/agent/ask?q=hi`)).status).toBe(402);
+    expect((await fetch(`${base}/api/agent/quote?ada=-1`)).status).toBe(400);
   });
 
   it("404s unknown routes", async () => {

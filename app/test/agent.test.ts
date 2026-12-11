@@ -13,9 +13,10 @@ vi.mock("../src/chain.js", () => ({
   proposeStake: vi.fn(),
 }));
 vi.mock("../src/data.js", () => ({ bestStakingPools: vi.fn(async () => []) }));
+vi.mock("../src/quote.js", () => ({ swapQuote: vi.fn(async (ada: number) => ({ adaIn: ada, expectedOut: 4.2 })) }));
 
 process.env.ANTHROPIC_API_KEY = "test";
-const { chat } = await import("../src/agent.js");
+const { ask, chat } = await import("../src/agent.js");
 
 describe("Claude tool loop", () => {
   beforeEach(() => create.mockReset());
@@ -56,5 +57,37 @@ describe("Claude tool loop", () => {
     expect(r.reply).toMatch(/wrong/);
     const result = create.mock.calls[1][0].messages.at(-2).content[0];
     expect(result).toMatchObject({ is_error: true, content: "Error: Not a pool id." });
+  });
+});
+
+describe("paid inference (ask)", () => {
+  beforeEach(() => create.mockReset());
+
+  it("answers with live data and offers only read-only tools", async () => {
+    create
+      .mockResolvedValueOnce({
+        stop_reason: "tool_use",
+        content: [{ type: "tool_use", id: "q1", name: "get_swap_quote", input: { ada_amount: 10 } }],
+      })
+      .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "About 4.2 tUSDM." }] });
+    const r = await ask("How much tUSDM for 10 ADA?");
+    expect(r.answer).toBe("About 4.2 tUSDM.");
+    const tools = create.mock.calls[0][0].tools.map((t: { name: string }) => t.name);
+    expect(tools.sort()).toEqual(["find_staking_pools", "get_swap_quote"]);
+    const result = create.mock.calls[1][0].messages.at(-2).content[0];
+    expect(JSON.parse(result.content)).toMatchObject({ adaIn: 10, expectedOut: 4.2 });
+  });
+
+  it("refuses to call a wallet tool even if asked to", async () => {
+    create
+      .mockResolvedValueOnce({
+        stop_reason: "tool_use",
+        content: [{ type: "tool_use", id: "q2", name: "prepare_swap", input: { ada_amount: 10 } }],
+      })
+      .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "I can't do that." }] });
+    const { proposeSwap } = await import("../src/chain.js");
+    vi.mocked(proposeSwap).mockClear();
+    await ask("swap 10 ada for me");
+    expect(proposeSwap).not.toHaveBeenCalled();
   });
 });

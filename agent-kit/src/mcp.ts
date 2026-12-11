@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// yada-mcp: Yada as MCP tools, so an AI agent (Claude Desktop, Claude Code, ...)
+// can buy Yada's data and answers itself. Each paid tool pays one x402 request
+// on Cardano preprod from the configured wallet and returns the transaction id.
+import { existsSync } from "node:fs";
+
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
+import type { ServerNotification, ServerRequest } from "@modelcontextprotocol/sdk/types.js";
+import { config } from "dotenv";
+import { z } from "zod";
+
+import { type Paid, Yada } from "./index.js";
+import { isMain } from "./main.js";
+
+type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+const text = (value: unknown): ToolResult => ({
+  content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }],
+});
+
+type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+
+/**
+ * Runs a tool. A paid call waits for its payment to land in a block (about
+ * 20-60 s), so while it runs we send a progress note every 5 s: clients that
+ * reset their timeout on progress then don't give up early.
+ */
+async function guarded(run: () => Promise<unknown>, extra?: Extra): Promise<ToolResult> {
+  const token = extra?._meta?.progressToken;
+  let ticks = 0;
+  const timer =
+    token === undefined
+      ? undefined
+      : setInterval(() => {
+          ticks += 1;
+          extra!
+            .sendNotification({
+              method: "notifications/progress",
+              params: { progressToken: token, progress: ticks, message: "Paying Yada on Cardano, waiting for the block…" },
+            })
+            .catch(() => {});
+        }, 5_000);
+  try {
+    return text(await run());
+  } catch (e) {
+    return { ...text(e instanceof Error ? e.message : String(e)), isError: true };
+  } finally {
+    if (timer) clearInterval(timer);
+  }
+}
+
+const withReceipt = (p: Paid<unknown>) => ({ ...p, note: p.payment ? "Paid on Cardano preprod, see payment.explorer." : undefined });
+
+export function createServer(yada = new Yada()): McpServer {
+  const server = new McpServer({ name: "yada", version: "0.1.0" });
+  const paidNote = " Costs 1 test ADA per call (x402 on Cardano preprod), paid automatically from the configured wallet.";
+
+  server.registerTool(
+    "yada_routes",
+    {
+      title: "What Yada sells",
+      description: "Free. Lists Yada's paid endpoints and prices.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    () => guarded(() => yada.routes()),
+  );
+
+  server.registerTool(
+    "yada_staking_pools",
+    {
+      title: "Best staking pools",
+      description: "Cardano staking pools ranked by recent return on stake (Koios data)." + paidNote,
+      inputSchema: { count: z.number().int().min(1).max(10).default(5).describe("How many pools, 1-10") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ count }, extra) => guarded(async () => withReceipt(await yada.staking(count)), extra),
+  );
+
+  server.registerTool(
+    "yada_swap_quote",
+    {
+      title: "Swap quote ADA to tUSDM",
+      description: "Live Minswap V2 quote for swapping ADA to tUSDM: expected output and minimum at 1% slippage." + paidNote,
+      inputSchema: { ada: z.number().positive().max(1_000_000).default(10).describe("ADA to swap") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ ada }, extra) => guarded(async () => withReceipt(await yada.quote(ada)), extra),
+  );
+
+  server.registerTool(
+    "yada_ask",
+    {
+      title: "Ask Yada's AI",
+      description:
+        "Ask Yada's AI a Cardano question (staking, swaps). It looks up live data and answers in plain words. Read-only." +
+        paidNote,
+      inputSchema: { question: z.string().min(1).max(1000).describe("Your question") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ question }, extra) => guarded(async () => withReceipt(await yada.ask(question)), extra),
+  );
+
+  return server;
+}
+
+if (isMain(import.meta.url)) {
+  for (const p of [".env", ".env.local"]) if (existsSync(p)) config({ path: p, override: false });
+  await createServer().connect(new StdioServerTransport());
+}

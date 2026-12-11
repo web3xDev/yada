@@ -12,11 +12,10 @@ import {
   x402HTTPResourceServer,
   x402ResourceServer,
 } from "@x402/core/server";
-import { ADA_TUSDM_PREPROD, MINSWAP_PREPROD, minimumReceive, quote } from "yada-off-chain";
-import { fetchPool } from "yada-off-chain/node";
-
+import { ask, chatAvailable } from "./agent.js";
 import { getChain } from "./chain.js";
-import { bestStakingPools, KOIOS, type Network } from "./data.js";
+import { bestStakingPools, KOIOS } from "./data.js";
+import { swapQuote } from "./quote.js";
 
 // The agent door: other AI agents buy Yada's data per request with x402.
 // Each paid route answers 402 with the price; the agent signs a small Cardano
@@ -32,8 +31,12 @@ const PRICE_LOVELACE = { amount: "1000000", asset: "lovelace" };
 
 type PaidRoute = {
   description: string;
+  /** Checked before asking for payment, so a bad request or a missing service never costs the agent. */
+  precheck?: (url: URL) => string | null;
   handler: (url: URL) => Promise<unknown>;
 };
+
+const MAX_QUESTION = 1000;
 
 const PAID: Record<string, PaidRoute> = {
   "/api/agent/staking": {
@@ -45,24 +48,22 @@ const PAID: Record<string, PaidRoute> = {
   },
   "/api/agent/quote": {
     description: "Live Minswap V2 quote for swapping ADA to tUSDM on preprod. ?ada=amount",
-    handler: async (url) => {
+    precheck: (url) => {
       const ada = Number(url.searchParams.get("ada") ?? 10);
-      if (!(ada > 0 && ada <= 1_000_000)) throw new Error("ada must be a positive number");
-      const pending = getChain();
-      if (!pending) throw new Error("Chain access is not configured on this server.");
-      const c = await pending;
-      const { pool } = await fetchPool(c.provider, ADA_TUSDM_PREPROD, MINSWAP_PREPROD.poolPolicy);
-      const amountIn = BigInt(Math.round(ada * 1e6));
-      const out = quote(pool, "AToB", amountIn);
-      return {
-        network: "preprod",
-        pool: "Minswap V2 ADA/tUSDM",
-        adaIn: ada,
-        expectedOut: Number(out) / 1e6,
-        minimumOutAt1PctSlippage: Number(minimumReceive(out, 100n)) / 1e6,
-        symbol: ADA_TUSDM_PREPROD.symbol,
-      };
+      return ada > 0 && ada <= 1_000_000 ? null : "ada must be a positive number up to 1000000";
     },
+    handler: (url) => swapQuote(Number(url.searchParams.get("ada") ?? 10)),
+  },
+  "/api/agent/ask": {
+    description:
+      "Ask Yada's AI (Claude, with live Koios and Minswap data) a Cardano question; it answers in plain words. ?q=question (max 1000 chars). Read-only: it never moves funds.",
+    precheck: (url) => {
+      const q = (url.searchParams.get("q") ?? "").trim();
+      if (!q) return "Add your question as ?q=...";
+      if (q.length > MAX_QUESTION) return `Question too long (max ${MAX_QUESTION} characters)`;
+      return chatAvailable() ? null : "Yada's AI is not configured on this server.";
+    },
+    handler: async (url) => ({ network: "preprod", ...(await ask((url.searchParams.get("q") ?? "").trim())) }),
   },
 };
 
@@ -152,6 +153,8 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
   }
   const route = PAID[url.pathname];
   if (!route || req.method !== "GET") return json(404, { error: "Not found" });
+  const problem = route.precheck?.(url);
+  if (problem) return json(problem.includes("not configured") ? 503 : 400, { error: problem });
 
   http ??= httpServer();
   let s: x402HTTPResourceServer;

@@ -66,11 +66,43 @@ staking and balances, so it can be tried without a key.
 | `GET /api/agent` | Free: the list of paid routes and prices |
 | `GET /api/agent/staking?count=5` | Staking pools ranked by recent return |
 | `GET /api/agent/quote?ada=10` | Live Minswap quote, ADA to tUSDM |
+| `GET /api/agent/ask?q=...` | Paid inference: Yada's AI answers a Cardano question with live data (read-only, needs `ANTHROPIC_API_KEY`) |
 
 An unpaid request gets `402 Payment Required` with the price ($0.01 in tUSDM, or 1 ADA). The calling
 agent signs a payment to Yada's treasury and retries; Yada's own facilitator verifies it, broadcasts it,
-waits for it to be included in a block, then answers. `app/scripts/agent-pays.ts` is a small agent that
-does exactly this.
+waits for it to be included in a block, then answers. A bad request (no question, bad amount) or a
+missing service is refused before any payment is asked for. `app/scripts/agent-pays.ts` is a small agent
+that does exactly this by hand.
+
+### Agent kit: SDK, CLI and MCP server (`agent-kit/`)
+
+So other AI agents can buy from Yada in one step, `agent-kit/` wraps the agent API with
+[`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch): on a 402 it signs the Cardano payment,
+retries, and returns the data with the payment's transaction. It pays in ADA only and never more than
+1 ADA per request (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
+`AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default `http://localhost:5173`).
+
+```ts
+import { Yada } from "yada-agent";
+const yada = new Yada();
+const { data, payment } = await yada.staking(3);     // also: quote(10), ask("..."), routes()
+console.log(data.pools, payment?.explorer);
+```
+
+```bash
+just -f agent-kit/Justfile cli staking 3                 # or: yada staking 3 (after npm link)
+just -f agent-kit/Justfile cli quote 25
+just -f agent-kit/Justfile cli ask "Which pool has the best return?"
+```
+
+MCP server (tools `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_ask`), for example in
+Claude Code: `claude mcp add yada -e YADA_URL=http://localhost:5173 -e AGENT_MNEMONIC="..." -- node agent-kit/dist/mcp.js`
+(after `just build`). A paid call takes about 20 to 60 seconds while the payment lands in a block.
+
+Checked on preprod: the CLI bought pool rankings in
+[b4c916a9…f239](https://preprod.cardanoscan.io/transaction/b4c916a98b3bf4ad599898af3e35912448dfe47199c73a6c71ae898822daf239)
+and the MCP server in
+[4d01c74c…58e7](https://preprod.cardanoscan.io/transaction/4d01c74cb287ab0e27994603fa5909368218b26db2e2d0f3bcf5549e946c58e7).
 
 ## Run it
 
@@ -100,6 +132,7 @@ just -f off-chain/Justfile swap 10        # the agent swaps 10 ADA from the wall
 just -f off-chain/Justfile send-owner 3   # the agent sends 3 ADA back to the owner
 just -f off-chain/Justfile steal 5        # the agent tries to pay a stranger: rejected by yada_guard
 just -f app/Justfile agent-pays           # another agent buys data from the running app with x402
+just -f agent-kit/Justfile cli staking 3  # the same through the agent kit's CLI
 ```
 
 ## Tests
@@ -114,7 +147,10 @@ just -f app/Justfile agent-pays           # another agent buys data from the run
   wallet on a fresh Yaci devnet with stand-in Minswap scripts, then checks that a fair swap and a payment
   to the owner succeed, and that paying a thief (`yada_guard`), spending 60 ADA (`lovelace_spending_limit`)
   and an unfair price (`yada_guard`) are each rejected by the right script.
-- **App tests** (`app/test`): the Claude tool loop (mocked), the keyless mode, and the x402 402 response.
+- **App tests** (`app/test`): the Claude tool loop (mocked), the keyless mode, the x402 402 response, and
+  that paid inference only gets read-only tools and checks the question before asking for payment.
+- **Agent kit tests** (`agent-kit/test`): SDK, CLI and MCP server against a stand-in Yada server: pays on
+  402 and returns the receipt, refuses a price above the cap, explains a missing wallet.
 
 ## Preprod deployment
 
@@ -159,6 +195,7 @@ yada/
 ├── on-chain/     Aiken: yada_guard validator, Minswap types and math, tests
 ├── off-chain/    MeshJS: Yada wallet library, CLI, devnet end-to-end test, deployments/
 ├── app/          Chat agent (Claude), web app, x402 agent API
+├── agent-kit/    SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
 ├── devnet/       Yaci DevKit local chain for tests
 ├── blueprint/    CIP-57 blueprint (written by the on-chain build)
 └── spec/         Protocol specification
