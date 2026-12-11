@@ -37,7 +37,8 @@ it to run (as a 0-ADA withdrawal) on every `Spend`.
 
 - `wallet: Credential`, `wallet_token_name: AssetName`: pin it to one wallet.
 - `config: GuardConfig`:
-  - `owner: Address`
+  - `owner: Address` (must have a key payment credential: an order's
+    canceller is the owner's key, so with a script owner every order fails)
   - `order_script`, `pool_script: ScriptHash`: Minswap V2 order and pool validators
   - `pool_policy: PolicyId`: pool NFT (`MSP`) and LP token policy
   - `treasury: Address`
@@ -46,9 +47,11 @@ it to run (as a 0-ADA withdrawal) on every `Spend`.
 **Data** in the wallet datum: `0` (stateless).
 
 **publish** (register / unregister certificate): uses the library's
-`reference_publish`. Registration requires `config_valid` (fee ≤ 1%,
-slippage ≤ 10%, non-negative batcher fee) and data `0`. Unregistration is
-allowed only when the script leaves the wallet.
+`reference_publish`. Registration requires `config_valid` (0 ≤ fee ≤ 1%,
+0 ≤ slippage ≤ 10%, non-negative batcher fee) and data `0`. Unregistration is
+allowed only when the script leaves the wallet, or when the same transaction
+registers it again (the library's `script_reregistered`); either way a wallet
+input must be present.
 
 **withdraw** (every wallet spend): uses the library's `reference_withdraw`
 (data must still be `0` on both sides), then `guard_rule`:
@@ -63,15 +66,26 @@ allowed only when the script leaves the wallet.
      - LP asset under `pool_policy`, batcher fee ≤ `max_batcher_fee`;
      - step = `SwapExactIn` with a specific amount > 0;
      - a **reference input** at `pool_script` holding the pool NFT and the
-       order's LP token, whose datum gives reserves and fee;
-     - `minimum_receive × 10000 ≥ quote × (10000 − max_slippage_bps)`, where
+       order's LP token, whose datum gives the pair, reserves and fee;
+     - the order output really funds its swap: it holds at least the amount
+       in of the input asset (asset A for `AToB`, asset B for `BToA`) plus
+       `max_batcher_fee` lovelace. Without this an order could claim a larger
+       amount than it holds and inflate the fee base;
+     - `minimum_receive > 0` and
+       `minimum_receive × 10000 ≥ quote × (10000 − max_slippage_bps)`, where
        `quote` is the constant-product output for the amount in.
    - lovelace to `treasury`, counted only up to
      `fee_cap = Σ (ADA value of each order) × max_fee_bps / 10000`.
 3. Pass iff `spent ≤ allowed` for every asset.
 
-Outputs the agent pays with its own inputs (fee change, the treasury top-up
-to the minimum UTxO) are not counted, so they cannot hide wallet funds.
+The check is on value, not on which input funded which output. Outputs to
+other addresses (the agent's fee change, anything else) are never counted, and
+the treasury counts only up to the fee cap, so the agent's top-up to the
+minimum UTxO cannot hide wallet funds. Outputs to the owner and to orders are
+counted in full even when the agent funds them; so the agent could pay the
+owner X from its own inputs and send X of the same asset from the wallet
+elsewhere. The owner's total holdings are unchanged by such a swap of funds,
+which is why invariant 1 is stated in value terms.
 
 ### `lovelace_spending_limit` (contracts-library)
 
@@ -90,13 +104,15 @@ Also in `spenders`: net lovelace outflow per transaction < 50 ADA.
 
 ## Invariants
 
-1. **No theft.** Nothing leaves the wallet on an agent spend except to the
-   owner, to an order that pays the owner, or as a capped fee.
+1. **No theft.** On an agent spend, the value that leaves the wallet is
+   covered, asset by asset, by value paid to the owner, to orders that pay the
+   owner, or as a capped fee.
 2. **Fair price.** Every order's minimum is within `max_slippage_bps` of the
    live pool price, so a sandwich attack cannot take more than that.
 3. **Owner keeps control.** Only the owner can cancel an order; only the
    owner (admin) can change the rules or close the wallet.
-4. **Fee cap.** The wallet pays at most `max_fee_bps` of the swapped ADA value.
+4. **Fee cap.** The wallet pays at most `max_fee_bps` of the swapped ADA
+   value, where the swapped amount is one the order actually holds.
 5. **Bounded loss.** At most 50 ADA leaves per transaction.
 
 ## Out of scope (known limits)

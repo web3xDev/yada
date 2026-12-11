@@ -107,6 +107,13 @@ fn check_order(
       amount_in > 0,
     }
   let pool = find_pool(reference_inputs, config, order.lp_asset.name)
+  // The order must really hold what it claims to swap (plus the batcher
+  // fee), so the fee base and the price check rest on real funds.
+  expect
+    covered(
+      minswap.order_funding(pool, direction, amount_in, order.max_batcher_fee),
+      output.value,
+    )
   let quoted = minswap.quote(pool, direction, amount_in)
   expect minswap.fair_minimum(minimum_receive, quoted, config.max_slippage_bps)
   Checked {

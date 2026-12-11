@@ -7,7 +7,7 @@
 
 use aiken/crypto.{ScriptHash, VerificationKeyHash}
 use cardano/address.{Address}
-use cardano/assets.{AssetName, PolicyId}
+use cardano/assets.{AssetName, Assets, PolicyId}
 
 /// Who may cancel an order. The guard only accepts the owner's key.
 pub type Canceller {
@@ -132,6 +132,27 @@ pub fn is_ada(asset: MinswapAsset) -> Bool {
   asset.policy == ""
 }
 
+/// The asset an order swaps in, for a direction on a pool.
+pub fn asset_in(pool: PoolDatum, direction: Direction) -> MinswapAsset {
+  when direction is {
+    AToB -> pool.asset_a
+    BToA -> pool.asset_b
+  }
+}
+
+/// The least value an order output must hold to fund its swap:
+/// `amount_in` of the input asset plus `batcher_fee` lovelace.
+pub fn order_funding(
+  pool: PoolDatum,
+  direction: Direction,
+  amount_in: Int,
+  batcher_fee: Int,
+) -> Assets {
+  let input = asset_in(pool, direction)
+  assets.from_asset(input.policy, input.name, amount_in)
+    |> assets.add(assets.ada_policy_id, assets.ada_asset_name, batcher_fee)
+}
+
 /// The ADA value of a swap, used as the base of Yada's fee: the ADA going in
 /// for ADA → token, the quoted ADA coming out for token → ADA, zero otherwise.
 pub fn ada_value(
@@ -180,4 +201,25 @@ test fair_minimum_rejects_two_percent() {
 
 test fair_minimum_rejects_zero() {
   !fair_minimum(0, 0, 100)
+}
+
+test order_funding_ada_in() {
+  let pool = PoolDatum {
+    batching_stake_credential: 0,
+    asset_a: MinswapAsset { policy: "", name: "" },
+    asset_b: MinswapAsset { policy: #"aa", name: "t" },
+    total_liquidity: 0,
+    reserve_a: 0,
+    reserve_b: 0,
+    base_fee_a_numerator: 30,
+    base_fee_b_numerator: 30,
+    fee_sharing_numerator: 0,
+    allow_dynamic_fee: 0,
+  }
+  and {
+    order_funding(pool, AToB, 10, 2) == assets.from_lovelace(12),
+    order_funding(pool, BToA, 10, 2) == (
+      assets.from_lovelace(2) |> assets.add(#"aa", "t", 10)
+    ),
+  }
 }

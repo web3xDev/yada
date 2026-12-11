@@ -273,7 +273,30 @@ test token_to_ada_swap_passes() {
       killable: 0,
     },
   }
-  withdraw(good_swap(datum, 0))
+  // The order holds the 10 USDM it swaps plus the batcher fee and deposit.
+  let t = tx(
+    100_000_000,
+    [
+      wallet_output(100_000_000 - 4_000_000, stateless()),
+      Output {
+        ..order_output(datum),
+        value: assets.from_lovelace(4_000_000)
+          |> assets.add(usdm_policy, usdm_name, 10_000_000),
+      },
+      pay(key_address(agent_key), 29_000_000),
+    ],
+    [pool_input(True)],
+  )
+  let wallet_in = Input {
+    output_reference: out_ref(0),
+    output: Output {
+      ..wallet_output(100_000_000, stateless()),
+      value: assets.from_lovelace(100_000_000)
+        |> assets.add(wallet_hash, wallet_token, 1)
+        |> assets.add(usdm_policy, usdm_name, 10_000_000),
+    },
+  }
+  withdraw(Transaction { ..t, inputs: [wallet_in, agent_input()] })
 }
 
 test send_back_to_owner_passes() {
@@ -354,6 +377,67 @@ test missing_pool_fails() fail {
 test fake_pool_without_nft_fails() fail {
   let t = good_swap(order(owner(), quoted()), fee)
   withdraw(Transaction { ..t, reference_inputs: [pool_input(False)] })
+}
+
+test order_claiming_more_than_it_holds_fails() fail {
+  // Claims to swap 10 000 ADA while holding 14 ADA, to inflate the fee base
+  // and let the wallet pay a 30 ADA "fee".
+  let q = minswap.amount_out(1_000_000_000, 625_000_000, 10_000_000_000, 30)
+  let datum = OrderDatum {
+    ..order(owner(), q),
+    step: SwapExactIn {
+      direction: AToB,
+      amount: SpecificAmount(10_000_000_000),
+      minimum_receive: q,
+      killable: 0,
+    },
+  }
+  withdraw(
+    tx(
+      100_000_000,
+      [
+        wallet_output(100_000_000 - 14_000_000 - 30_000_000, stateless()),
+        order_output(datum),
+        pay(key_address(treasury_key), 30_000_000),
+        pay(key_address(agent_key), 30_000_000),
+      ],
+      [pool_input(True)],
+    ),
+  )
+}
+
+test token_order_without_tokens_fails() fail {
+  // Claims to swap 10 USDM but carries only ADA.
+  let datum = OrderDatum {
+    ..order(owner(), 0),
+    step: SwapExactIn {
+      direction: BToA,
+      amount: SpecificAmount(10_000_000),
+      minimum_receive: minswap.amount_out(
+        625_000_000,
+        1_000_000_000,
+        10_000_000,
+        30,
+      ),
+      killable: 0,
+    },
+  }
+  withdraw(good_swap(datum, 0))
+}
+
+test order_without_batcher_fee_fails() fail {
+  // Holds exactly the 10 ADA it swaps: nothing left for the 2 ADA batcher fee.
+  let t = good_swap(order(owner(), quoted()), 0)
+  let outputs = [
+    wallet_output(90_000_000, stateless()),
+    Output {
+      ..order_output(order(owner(), quoted())),
+      value: assets.from_lovelace(10_000_000),
+    },
+    pay(key_address(treasury_key), 1_000_000),
+    pay(key_address(agent_key), 29_000_000),
+  ]
+  withdraw(Transaction { ..t, outputs })
 }
 
 test fee_above_cap_fails() {
