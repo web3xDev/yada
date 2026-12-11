@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { hasBundledBlueprint } from "./guard.js";
+import { type Blueprint, guardCode, hasBundledBlueprint } from "./guard.js";
 import { type MinswapDeployment, POOL_NFT_NAME, type Pool, poolDatum } from "./minswap.js";
 import {
   buildSignSubmit,
@@ -31,6 +31,7 @@ import {
   sendAnywhereParts,
   sendToOwnerParts,
   swapAdaParts,
+  upgradeGuardSteps,
   yadaScripts,
 } from "./yada.js";
 
@@ -242,6 +243,109 @@ describe.skipIf(!canRun)("Yada wallet on a Yaci devnet", () => {
       const final = await findWalletUtxo(provider, s.walletAddress, s.walletNft);
       const left = BigInt(final.output.amount.find((a) => a.unit === "lovelace")!.quantity);
       expect(left).toBe(funded - 14_030_000n - 5_000_000n);
+    },
+    600_000,
+  );
+  it(
+    "the owner moves a wallet from the v1 guard to the current one",
+    async () => {
+      const v1 = guardCode(
+        JSON.parse(readFileSync("deployments/retired-guards/yada_guard-v1.plutus.json", "utf-8")) as Blueprint,
+      );
+      const provider = new YaciProvider(indexerUrl, adminUrl);
+      const words = MeshWallet.brew() as string[];
+      const env: YadaEnv = {
+        network: "preprod",
+        networkId: 0,
+        provider: { kind: "yaci", url: indexerUrl, adminUrl },
+        mnemonic: words,
+      };
+      const network = await resolveNetwork(env, provider);
+      const mk = async (accountIndex: number) => {
+        const w = new MeshWallet({
+          networkId: 0,
+          fetcher: provider,
+          submitter: provider,
+          accountIndex,
+          key: { type: "mnemonic", words },
+        });
+        await w.init();
+        return w;
+      };
+      const owner = await mk(0);
+      const agent = await mk(1);
+      const O = await walletInfo(owner);
+      const A = await walletInfo(agent);
+      const thief = await walletInfo(await mk(2));
+      for (const ada of ["2000", "20", "20"]) await provider.addressTopup(O.address, ada);
+      await provider.addressTopup(A.address, "100");
+      await wait(3000);
+
+      const seeds = (await owner.getUtxos()).filter(
+        (u) => u.output.amount.length === 1 && u.output.amount[0].quantity === "20000000",
+      );
+      expect(seeds.length).toBeGreaterThanOrEqual(2);
+      const sig: NativeScript = { type: "sig", keyHash: O.keyHash };
+      const d = planYadaWallet({
+        networkId: 0,
+        owner: O.address,
+        agentKeyHash: A.keyHash,
+        treasury: O.address,
+        minswap: {
+          orderAddress: serializeNativeScript({ type: "any", scripts: [sig] }, undefined, 0).address,
+          orderScript: resolveNativeScriptHash({ type: "any", scripts: [sig] }),
+          poolScript: resolveNativeScriptHash({ type: "all", scripts: [sig] }),
+          poolPolicy: resolveNativeScriptHash({ type: "all", scripts: [sig] }),
+          batcherFee: 2_000_000n,
+          orderDeposit: 2_000_000n,
+        },
+        settingsSeed: seeds[0].input,
+        walletSeed: seeds[1].input,
+      });
+      const s = yadaScripts(d);
+      const old = yadaScripts(d, v1);
+      expect(old.guardHash).not.toBe(s.guardHash);
+
+      // Owner: set the wallet up with the v1 guard, as on preprod.
+      const settingsTx = await buildSignSubmit(network, provider, launchSettingsParts(d, seeds[0]), owner);
+      const settingsUtxo = await outputAt(provider, settingsTx, s.settingsAddress);
+      const mintTx = await buildSignSubmit(network, provider, mintWalletParts(d, seeds[1], v1), owner);
+      let walletUtxo = await outputAt(provider, mintTx, s.walletAddress);
+      const depositTx = await buildSignSubmit(
+        network,
+        provider,
+        depositParts(d, walletUtxo, [{ unit: "lovelace", quantity: "30000000" }], v1),
+        owner,
+      );
+      walletUtxo = await outputAt(provider, depositTx, s.walletAddress);
+
+      // Owner: swap the guard. The funds and the NFT stay where they are.
+      const steps = upgradeGuardSteps(d, v1);
+      const addTx = await buildSignSubmit(network, provider, steps.add(walletUtxo), owner);
+      const both = await outputAt(provider, addTx, s.walletAddress);
+      const removeTx = await buildSignSubmit(network, provider, steps.remove(both), owner);
+      const upgraded = await outputAt(provider, removeTx, s.walletAddress);
+      expect(upgraded.output.amount).toEqual(walletUtxo.output.amount);
+      expect(upgraded.output.plutusData).toBeDefined();
+
+      // The agent can still use the wallet, now under the current guard...
+      const backTx = await buildSignSubmit(
+        network,
+        provider,
+        sendToOwnerParts(d, { walletUtxo: upgraded, settingsUtxo, lovelace: 5_000_000n }),
+        agent,
+      );
+      walletUtxo = await outputAt(provider, backTx, s.walletAddress);
+
+      // ...and the current guard is the one that rejects theft.
+      await expect(
+        buildSignSubmit(
+          network,
+          provider,
+          sendAnywhereParts(d, { walletUtxo, settingsUtxo, address: thief.address, lovelace: 5_000_000n }),
+          agent,
+        ),
+      ).rejects.toThrow(failedBy(s.guardHash));
     },
     600_000,
   );

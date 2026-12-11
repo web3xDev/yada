@@ -25,6 +25,7 @@ import {
   walletConfigToData,
   walletDatumToData,
   walletDepositParts,
+  walletUpdatePermissionsParts,
   type WalletDatum,
   walletMintParts,
   type WalletParams,
@@ -207,8 +208,12 @@ export function launchSettingsParts(
 }
 
 /** Step 2 (owner signs): mint the wallet NFT and register both spenders. */
-export function mintWalletParts(d: YadaWalletDescriptor, walletSeed: UTxO): PartEntry[] {
-  const s = yadaScripts(d);
+export function mintWalletParts(
+  d: YadaWalletDescriptor,
+  walletSeed: UTxO,
+  guardCode?: string,
+): PartEntry[] {
+  const s = yadaScripts(d, guardCode);
   return walletMintParts({
     script: s.wallet,
     walletTokenName: d.wallet.walletTokenName,
@@ -220,13 +225,59 @@ export function mintWalletParts(d: YadaWalletDescriptor, walletSeed: UTxO): Part
   });
 }
 
+/**
+ * Owner signs: move the wallet to the guard in the current blueprint, in two
+ * transactions (one carrying both guards and the wallet script is over the
+ * size limit):
+ *
+ *   1. `add`: register the current guard and list it next to the old one,
+ *      so both run on every spend in between;
+ *   2. `remove` (on the wallet UTxO `add` produced): unregister the old guard
+ *      and drop it, leaving the usual `[guard, spending limit]`.
+ *
+ * `oldGuardCode` is the unapplied `yada_guard` code the wallet was set up
+ * with: its script must run to unregister.
+ */
+export function upgradeGuardSteps(d: YadaWalletDescriptor, oldGuardCode: string) {
+  const s = yadaScripts(d);
+  const old = yadaScripts(d, oldGuardCode);
+  if (old.guardHash === s.guardHash) {
+    throw new Error("The wallet already uses the current guard.");
+  }
+  const both: WalletDatum = {
+    spenders: [...old.datum.spenders, { scriptHash: s.guardHash, data: 0 }],
+    depositors: [],
+  };
+  return {
+    oldGuardHash: old.guardHash,
+    newGuardHash: s.guardHash,
+    add: (walletUtxo: UTxO): PartEntry[] =>
+      walletUpdatePermissionsParts({
+        script: s.wallet,
+        walletUtxo,
+        newDatum: both,
+        admin: d.wallet.admin,
+        registerScripts: [s.guard],
+      }),
+    remove: (walletUtxo: UTxO): PartEntry[] =>
+      walletUpdatePermissionsParts({
+        script: s.wallet,
+        walletUtxo,
+        newDatum: s.datum,
+        admin: d.wallet.admin,
+        deregisterScripts: [old.guard],
+      }),
+  };
+}
+
 /** Add funds to the wallet (anyone may pay). */
 export function depositParts(
   d: YadaWalletDescriptor,
   walletUtxo: UTxO,
   deposit: Asset[],
+  guardCode?: string,
 ): PartEntry[] {
-  const s = yadaScripts(d);
+  const s = yadaScripts(d, guardCode);
   return walletDepositParts({ script: s.wallet, walletUtxo, datum: s.datum, deposit });
 }
 
