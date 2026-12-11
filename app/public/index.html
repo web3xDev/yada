@@ -16,8 +16,13 @@
   .feature .art{margin:auto -30px 0;aspect-ratio:4/3;overflow:hidden}
   .feature .art img{width:100%;height:100%;object-fit:cover;margin:0}
   .hero .mascot{aspect-ratio:1;object-fit:cover;filter:none;width:min(480px,100%)}
-  .agent-art{width:min(210px,100%);aspect-ratio:1;margin:-10px 0 4px -10px}
-  .agent-art img{width:100%;height:100%;object-fit:cover;-webkit-mask-image:radial-gradient(closest-side,#000 80%,transparent);mask-image:radial-gradient(closest-side,#000 80%,transparent)}
+  .agent-art{position:relative;width:min(330px,100%);aspect-ratio:6/5;margin:-14px 0 8px -14px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
+  .agent-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;will-change:opacity}
+  .agent-art img+img{opacity:0;animation:8s ease-in-out infinite}
+  .agent-art .f2{animation-name:af2}.agent-art .f3{animation-name:af3}.agent-art .f4{animation-name:af4}
+  @keyframes af2{0%,17.5%{opacity:0}25%,50%{opacity:1}50.01%,100%{opacity:0}}
+  @keyframes af3{0%,42.5%{opacity:0}50%,75%{opacity:1}75.01%,100%{opacity:0}}
+  @keyframes af4{0%,67.5%{opacity:0}75%,92.5%{opacity:1}100%{opacity:0}}
   .closing.white{background:#fff}
   .stage{position:relative;justify-self:center;width:min(440px,52svh,100%)}
   .stage .mascot{width:100%!important}
@@ -94,6 +99,8 @@
   .kit{min-width:0}.kit .tabs{display:flex;gap:6px;margin-bottom:10px}.kit .tabs button{font:600 13px Outfit,sans-serif;color:#aebbd9;background:none;border:1px solid #22335f;border-radius:999px;padding:6px 14px;cursor:pointer;transition:background .2s,color .2s}.kit .tabs button:hover{color:#fff}.kit .tabs button[aria-selected=true]{background:#3aa0ff;border-color:#3aa0ff;color:#fff}.kit .code[hidden]{display:none}
   .nav.on-dark .wrap{background:rgba(255,255,255,.9)}.nav.on-dark nav a{color:var(--ink)}
   #agents.dark{background:radial-gradient(620px 380px at 80% 35%,rgba(58,160,255,.16),rgba(58,160,255,0) 70%),radial-gradient(520px 320px at 10% 100%,rgba(124,196,255,.08),rgba(124,196,255,0) 70%),linear-gradient(160deg,#0f1d3c 0%,#0e1c3e 40%,#0a1633 100%)}
+  .offer-a{border:1px solid #e3edf8;border-radius:22px;padding:16px;margin:12px 0}.offer-a .tok{display:flex;align-items:center;gap:12px;padding:6px 0}.offer-a .tok small{display:block;color:var(--muted);font-size:13px;line-height:1.3}.offer-a .tok b{font:600 22px/1.2 Outfit,sans-serif}.offer-a .tok b span{color:var(--muted);font-size:15px;font-weight:500}.offer-a .coin{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 15px Outfit,sans-serif;flex:none}.offer-a .coin.ada{background:#fff;border:1px solid #dbe6f5}.offer-a .coin.ada img{width:24px;height:auto}.offer-a .coin.usdm{background:none;overflow:hidden}.offer-a .coin.usdm img{width:100%;height:100%}.offer-a hr{border:0;border-top:1px solid #e3edf8;margin:12px 0 8px}.offer-a .row{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;color:var(--muted)}.offer-a .row b{color:var(--ink);font-weight:600}.btn.confirm{display:flex;justify-content:center;width:100%;padding:13px 20px}
+  .who{display:flex;align-items:center;gap:6px;font:600 12px/1 Outfit,sans-serif;color:var(--muted);margin:14px 4px -4px}.who.you{justify-content:flex-end}.who img{width:22px;height:auto;flex:none}.panel>.who:first-child{margin-top:0}
   </style>
 </head>
 <body>
@@ -176,15 +183,18 @@
             <a class="spec" href="https://github.com/web3xDev/yada/blob/master/spec/yada-guard.md">Read the smart wallet rules →</a>
           </div>
           <div class="panel">
+            <div class="who you">You</div>
             <div class="msg user">Swap 10 ADA to USDM</div>
+            <div class="who"><img src="img/head.png" alt="">Yada</div>
             <div class="msg yada">Here's the offer. Tap Confirm if it looks right.</div>
-            <div class="offer">
-              <div class="row"><span>You pay</span><b>10 ADA</b></div>
-              <div class="row"><span>You get about</span><b>6.21 USDM</b></div>
+            <div class="offer-a">
+              <div class="tok"><span class="coin ada"><img src="img/ada.svg" alt="Cardano"></span><div><small>You pay</small><b>10 <span>ADA</span></b></div></div>
+              <div class="tok"><span class="coin usdm"><img src="img/usdm.png" alt="USDM"></span><div><small>You get about</small><b>6.21 <span>USDM</span></b></div></div>
+              <hr>
               <div class="row"><span>At least</span><b>6.15 USDM</b></div>
               <div class="row"><span>Yada fee</span><b>0.03 ADA</b></div>
             </div>
-            <a class="btn small" href="/app">Confirm</a>
+            <a class="btn confirm" href="/app">Confirm</a>
           </div>
         </div>
       </div>
@@ -193,7 +203,7 @@
     <section id="agents" class="dark">
       <div class="wrap agent-grid">
         <div>
-          <div class="agent-art"><img src="img/agents.jpg" alt="Yada at a counter selling data to small robot agents"></div>
+          <div class="agent-art" role="img" aria-label="A robot agent pays Yada a coin at a counter, and Yada hands it a data card"><img src="img/agents-1.webp" alt=""><img class="f2" src="img/agents-2.webp" alt=""><img class="f3" src="img/agents-3.webp" alt=""><img class="f4" src="img/agents-4.webp" alt=""></div>
           <span class="pill">x402 · Masumi</span>
           <h2 style="font-size:clamp(28px,3.2vw,38px);margin:12px 0 10px">Built for agents, too.</h2>
           <p style="font-size:16px;margin:0">Other AI agents can call Yada directly. Add it in one line, and each request pays itself with x402.</p>
@@ -248,7 +258,7 @@
       <div class="wrap">
         <img src="img/rest.jpg" alt="Yada relaxing on a cloud">
         <h2>Cardano, as easy as a chat.</h2>
-        <p style="color:var(--muted);font-size:18px">Swap, stake and earn by chatting. Try it free on the Cardano test network.</p>
+        <p style="color:var(--muted);font-size:18px">Swap, stake and earn in plain words. Try it free on testnet.</p>
         <a class="btn" href="/app">Open the app <span class="arr">→</span></a>
         <div class="stores">
           <figure class="badge"><div class="store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.040 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span>Coming soon<b>App Store</b></span></div></figure>
@@ -320,6 +330,41 @@
   onScroll();addEventListener('scroll',onScroll,{passive:true});addEventListener('load',draw);
   if(document.fonts)document.fonts.ready.then(draw);
   document.querySelectorAll('.kit').forEach(k=>k.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{k.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));k.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==b.dataset.tab);})));
+}
+</script>
+<script>
+{
+  const fs=document.querySelector('#how .features');
+  if(fs&&'IntersectionObserver' in window){
+    const cs=[...fs.querySelectorAll('.feature')];
+    const wide=()=>getComputedStyle(fs).gridTemplateColumns.trim().split(/\s+/).length>1;
+    const rot=[-1.5,3,-4],sc=[1,.97,.94];
+    let mode=wide()?'deck':'rise',left=cs.length,obs;
+    const open=c=>{
+      if(c.dataset.open)return;c.dataset.open=1;left--;
+      void c.offsetWidth;
+      const k=mode==='deck'?cs.indexOf(c):0;
+      c.style.transition=`transform 1.05s cubic-bezier(.22,.9,.25,1) ${k*110}ms`;
+      c.style.transform='';
+      const end=()=>{c.style.transition='';};
+      c.addEventListener('transitionend',end,{once:true});setTimeout(end,1400);
+      if(!left){if(obs)obs.disconnect();setTimeout(()=>cs.forEach(x=>x.style.zIndex=''),1600);}
+    };
+    if(mode==='deck'){
+      const top=cs[1]||cs[0];
+      cs.forEach((c,i)=>{
+        c.style.transition='none';c.style.zIndex=String(cs.length-i);
+        c.style.transform=`translate(${top.offsetLeft-c.offsetLeft}px,${top.offsetTop-c.offsetTop+i*8}px) rotate(${rot[i%3]}deg) scale(${sc[i%3]})`;
+      });
+      obs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))cs.forEach(open);},{threshold:.35});
+      obs.observe(fs);
+    }else{
+      cs.forEach((c,i)=>{c.style.transition='none';c.style.transform=`translateY(56px) rotate(${i%2?2.5:-2.5}deg) scale(.95)`;});
+      obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)open(e.target);}),{threshold:.15});
+      cs.forEach(c=>obs.observe(c));
+    }
+    addEventListener('resize',()=>{if(left&&wide()!==(mode==='deck'))cs.forEach(open);},{passive:true});
+  }
 }
 </script>
 </body>
