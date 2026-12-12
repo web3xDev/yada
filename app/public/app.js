@@ -472,6 +472,29 @@ document.addEventListener("keydown", (e) => {
   }
 });
 document.getElementById("menu").onclick = () => document.body.classList.toggle("menu-open");
+
+// On wide screens the sidebar folds into a narrow strip of icons with small
+// names under them, and opens again. The choice is kept in this browser.
+const fold = document.getElementById("fold");
+function setFold(folded) {
+  document.documentElement.classList.toggle("folded", folded);
+  const label = folded ? "Expand sidebar" : "Collapse sidebar";
+  fold.setAttribute("aria-label", label);
+  fold.title = label;
+  fold.setAttribute("aria-expanded", String(!folded));
+}
+setFold(document.documentElement.classList.contains("folded"));
+fold.onclick = () => {
+  const folded = !document.documentElement.classList.contains("folded");
+  // While it moves, the button under the pointer stays hidden, so it does not flash over the logo.
+  const root = document.documentElement;
+  root.classList.add("settling");
+  clearTimeout(fold.settle);
+  fold.settle = setTimeout(() => root.classList.remove("settling"), 450);
+  setFold(folded);
+  closeAcctMenu();
+  try { localStorage.setItem("yada.side", folded ? "folded" : "open"); } catch {}
+};
 document.getElementById("scrim").onclick = () => document.body.classList.remove("menu-open");
 
 function renderRules(b) {
