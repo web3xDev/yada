@@ -11,20 +11,20 @@ const DESCRIPTION =
 // because the two pages share no shell: switching between them is a full load.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: "Yada · AI money assistant for Cardano",
+  title: "Yada · Your friendly Cardano agent",
   description: DESCRIPTION,
   icons: { icon: "/img/head.png", apple: "/img/head.png" },
   openGraph: {
     type: "website",
     siteName: "Yada",
-    title: "Yada · AI money assistant for Cardano",
+    title: "Yada · Your friendly Cardano agent",
     description: DESCRIPTION,
     url: "/",
     images: [{ url: "/img/yada.png", width: 577, height: 800, alt: "Yada, a fluffy blue alien" }],
   },
   twitter: {
     card: "summary",
-    title: "Yada · AI money assistant for Cardano",
+    title: "Yada · Your friendly Cardano agent",
     description: DESCRIPTION,
     images: ["/img/yada.png"],
   },
