@@ -53,10 +53,10 @@
   .hero .wrap{width:100%}
   .hero .mascot{width:min(440px,52svh,100%)}
   @media(max-width:900px){.hero{min-height:0;padding:40px 0 200px}}
-  .cloud{animation:drift 16.4s ease-in-out infinite alternate;will-change:transform}
-  .cloud:nth-child(2){animation-duration:20s;animation-delay:-3.6s;animation-direction:alternate-reverse}
-  .cloud:nth-child(3){animation-duration:18.2s;animation-delay:-6.4s}
-  .cloud:nth-child(4){animation-duration:21.8s;animation-delay:-1.8s;animation-direction:alternate-reverse}
+  .cloud{animation:drift 14.9s ease-in-out infinite alternate;will-change:transform}
+  .cloud:nth-child(2){animation-duration:18.2s;animation-delay:-3.3s;animation-direction:alternate-reverse}
+  .cloud:nth-child(3){animation-duration:16.5s;animation-delay:-5.8s}
+  .cloud:nth-child(4){animation-duration:19.8s;animation-delay:-1.6s;animation-direction:alternate-reverse}
 
   .nav{top:0;height:59px;box-sizing:border-box;background:none;backdrop-filter:none;padding:14px 16px 0}
   .nav .wrap{max-width:882px;height:45px;padding:0 8px 0 20px;border-radius:999px;background:rgba(255,255,255,.48);-webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2);box-shadow:0 12px 32px -14px rgba(20,60,140,.35);border:1px solid rgba(255,255,255,.9)}
