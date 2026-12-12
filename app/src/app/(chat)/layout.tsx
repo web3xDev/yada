@@ -8,8 +8,15 @@ import { Fonts } from "../fonts";
 // confirmations) and changes the body's class and data-view as you move
 // around, so it loads once React has taken over the page.
 export const metadata: Metadata = {
-  title: "Yada",
-  icons: { icon: "/img/head.png" },
+  title: "Yada · App",
+  description: "Chat with Yada to swap, stake and find the best yields on Cardano.",
+  icons: { icon: "/img/head.png", apple: "/img/head.png" },
+  openGraph: {
+    siteName: "Yada",
+    title: "Yada · App",
+    description: "Chat with Yada to swap, stake and find the best yields on Cardano.",
+    images: [{ url: "https://yada-production-84acdd8a.up.railway.app/img/yada.png", width: 577, height: 800 }],
+  },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

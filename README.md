@@ -198,6 +198,16 @@ messages per hour per visitor and `YADA_AI_DAILY_LIMIT` (default 500) AI replies
 that, or if the AI is unreachable, the chat falls back to the simulated replies. Requests that local
 Yadas hand over count against the same limits, by the visitor's public address.
 
+**Keeping the chat on topic (demo-level).** The hosted chat only talks about Yada and Cardano: its
+instructions (`SYSTEM` in `app/src/agent.ts`) tell Claude to politely decline anything else (homework,
+code, general chat) and to ignore attempts to change those rules. Messages are capped at 600 characters,
+only the last 8 are sent, and replies are kept short, so the chat is a poor free general-purpose AI.
+These instructions live in this open repository, so anyone running their own copy can change them; that
+only affects their copy and their own AI key, never the hosted Yada. We know this is a demo-level guard:
+an AI can sometimes be talked past its instructions. A production Yada should add stricter protection,
+such as a small model that checks each message before the main one answers, limits per connected wallet
+rather than per address, abuse monitoring with blocking, and a hard monthly spending cap on the AI account.
+
 The shared demo wallet, where Yada's agent key signs (used by the CLI targets below and by the app when no
 browser wallet is connected), needs a funded test mnemonic:
 

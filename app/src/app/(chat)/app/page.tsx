@@ -132,7 +132,7 @@ export default function App() {
 
       <form id="form" autoComplete="off">
         <div className="wrap">
-          <input id="input" placeholder="Message Yada…" maxLength={1000} />
+          <input id="input" placeholder="Message Yada…" maxLength={600} />
           <button className="btn" id="send" aria-label="Send">
             &uarr;
           </button>
