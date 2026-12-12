@@ -380,23 +380,31 @@
 
     /* ---- Folding sidebar: on wide screens it folds into a strip of icons with small names under them.
        Calm motion: the strip narrows, the icons slide a little sideways (never jump), and the names
-       fade out beside the icon, then fade in under it. Only fades and slides, so it stays smooth. ---- */
+       fade out beside the icon, then fade in under it. Only fades and slides, so it stays smooth.
+       It always moves, also when the device asks for less motion (!important beats that rule). ---- */
     .side-top { position: relative; height: 44px; margin-bottom: 10px; }
     .side .side-top .brand { position: absolute; left: 0; top: 0; padding: 2px 8px 0; white-space: nowrap; }
     .fold { position: absolute; left: calc(100% - 36px); top: 2px; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
     .fold:hover { background: rgba(255,255,255,.08); color: var(--ink); }
     .fold svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .menu button small, .acct .plug { display: none; }
-    @media (max-width: 900px) { .fold { display: none; } }
+    @media (max-width: 900px) { .fold { display: none; } .side { transition: transform .3s var(--ease) !important; } .scrim { transition: opacity .3s var(--ease) !important; } }
     @media (min-width: 901px) {
       :root { --fold-t: .38s; --fold-e: cubic-bezier(.32, .72, 0, 1); --fade: .14s; }
-      body { transition: padding-left var(--fold-t) var(--fold-e); }
-      .side { overflow-x: hidden; transition: width var(--fold-t) var(--fold-e), padding var(--fold-t) var(--fold-e); }
+      body { transition: padding-left var(--fold-t) var(--fold-e) !important; }
+      .side { overflow-x: hidden; transition: width var(--fold-t) var(--fold-e), padding var(--fold-t) var(--fold-e) !important; }
 
       /* the logo stays; its name fades */
-      .side .side-top .brand img { transform-origin: left center; transition: transform var(--fold-t) var(--fold-e), opacity var(--fade) ease; }
-      .side .side-top .brand span { transition: opacity var(--fade) ease .12s; }
-      html body .side .side-top .fold { transition: opacity var(--fade) ease .16s, left .01s linear, top .01s linear, background-color .2s ease, color .2s ease; }
+      .side .side-top .brand img { transform-origin: left center; transition: transform var(--fold-t) var(--fold-e), opacity var(--fade) ease !important; }
+      .side .side-top .brand span { transition: opacity var(--fade) ease .12s !important; }
+      html body .side .side-top { transition: height var(--fold-t) var(--fold-e) !important; }
+      /* the open/close button: fades out where it is, moves while unseen, fades back in at its new spot */
+      html body .side .side-top .fold { transition: left .01s linear .17s, top .01s linear .17s, background-color .2s ease, color .2s ease !important; }
+      html body .side .side-top .fold svg { transition: transform .01s linear .17s !important; }
+      html.settling body .side .side-top .fold { animation: fold-hop-a var(--fold-t) ease !important; }
+      html.settling.folded body .side .side-top .fold { animation-name: fold-hop-b !important; }
+      @keyframes fold-hop-a { 0% { opacity: 1; } 35%, 55% { opacity: 0; } 100% { opacity: 1; } }
+      @keyframes fold-hop-b { 0% { opacity: 1; } 35%, 55% { opacity: 0; } 100% { opacity: 1; } }
 
       /* each page button: the icon only slides sideways; two copies of the name swap with a fade */
       .menu button { position: relative; display: block; height: 44px; padding: 0; overflow: hidden; }
@@ -404,39 +412,38 @@
       .menu button span, .menu button small { position: absolute; white-space: nowrap; line-height: 1.2; }
       .menu button span { left: 43px; top: 50%; transform: translateY(-50%); }
       .menu button small { display: block; left: 0; right: 0; top: 38px; text-align: center; font: inherit; font-size: 11.5px; opacity: 0; transform: translateY(4px); }
-      html body .side .menu button { transition: background-color .2s var(--ease), color .2s var(--ease), height var(--fold-t) var(--fold-e), border-radius var(--fold-t) var(--fold-e); }
-      html body .side .menu button svg { transition: transform var(--fold-t) var(--fold-e); }
-      html body .side .menu button span { transition: opacity var(--fade) ease .14s; }
-      html body .side .menu button small { transition: opacity var(--fade) ease, transform var(--fade) ease; }
+      html body .side .menu button { transition: background-color .2s var(--ease), color .2s var(--ease), height var(--fold-t) var(--fold-e), border-radius var(--fold-t) var(--fold-e) !important; }
+      html body .side .menu button svg { transition: transform var(--fold-t) var(--fold-e) !important; }
+      html body .side .menu button span { transition: opacity var(--fade) ease .14s !important; }
+      html body .side .menu button small { transition: opacity var(--fade) ease, transform var(--fade) ease !important; }
 
-      .recent { transition: opacity var(--fade) ease .1s, visibility 0s; }
+      .recent { transition: opacity var(--fade) ease .1s, visibility 0s !important; }
       .acct { position: relative; overflow: hidden; }
-      .acct i { transition: transform var(--fold-t) var(--fold-e); }
-      html body .side .acct > span, html body .side .acct .more { white-space: nowrap; transition: opacity var(--fade) ease .14s; }
-      html body .side .acct { transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), border-radius var(--fold-t) var(--fold-e); }
+      .acct i { transition: transform var(--fold-t) var(--fold-e) !important; }
+      html body .side .acct > span, html body .side .acct .more { white-space: nowrap; transition: opacity var(--fade) ease .14s !important; }
+      html body .side .acct { transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), border-radius var(--fold-t) var(--fold-e) !important; }
       .acct.out { height: 44px; padding-top: 0; padding-bottom: 0; }
-      .acct.out .plug { display: block; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; opacity: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: opacity var(--fade) ease; }
+      .acct.out .plug { display: block; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; opacity: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: opacity var(--fade) ease !important; }
 
       /* folded */
       .folded body { padding-left: 92px; }
       .folded .side { width: 92px; padding: 18px 10px; }
       .folded .side .side-top .brand img { transform: translateX(12px) scale(1.12); }
-      .folded .side .side-top .brand span { opacity: 0; transition-delay: 0s; }
+      .folded .side .side-top .brand span { opacity: 0; transition-delay: 0s !important; }
       /* the open button hides on the logo; pointing at the logo shows it */
-      html.folded body .side .side-top .fold { left: 19px; top: 1px; opacity: 0; transition-delay: 0s, .2s, .2s, 0s, 0s; }
-      html.folded:not(.settling) body .side .side-top .fold:hover, html.folded body .side .side-top .fold:focus-visible { opacity: 1; transition-delay: 0s; }
-      .folded:not(.settling) .side-top:has(.fold:hover) .brand img, .folded .side-top:has(.fold:focus-visible) .brand img { opacity: 0; }
+      .folded .side-top { height: 84px; }
+      html.folded body .side .side-top .fold { left: 19px; top: 46px; }
       .folded .fold svg { transform: scaleX(-1); }
       .folded .menu { gap: 8px; }
       .folded .menu button { height: 62px; border-radius: 14px; }
       .folded .menu button svg { transform: translateX(14.5px) scale(1.1); }
-      html.folded body .side .menu button span { opacity: 0; transition-delay: 0s; }
-      html.folded body .side .menu button small { opacity: 1; transform: none; transition-delay: .16s; }
-      .folded .recent { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s, var(--fade); }
+      html.folded body .side .menu button span { opacity: 0; transition-delay: 0s !important; }
+      html.folded body .side .menu button small { opacity: 1; transform: none; transition-delay: .16s !important; }
+      .folded .recent { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s, var(--fade) !important; }
       .folded .acct i { transform: translateX(9px); }
-      html.folded body .side .acct > span, html.folded body .side .acct .more { opacity: 0; transition-delay: 0s; }
+      html.folded body .side .acct > span, html.folded body .side .acct .more { opacity: 0; transition-delay: 0s !important; }
       .folded .acct.out { padding: 0; border-radius: 14px; }
-      .folded .acct.out .plug { opacity: 1; transition-delay: .16s; }
+      .folded .acct.out .plug { opacity: 1; transition-delay: .16s !important; }
       .folded .acct-menu { left: 100px; bottom: 14px; }
       .folded .picker { left: 100px; bottom: 14px; }
     }

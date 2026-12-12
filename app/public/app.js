@@ -486,7 +486,7 @@ function setFold(folded) {
 setFold(document.documentElement.classList.contains("folded"));
 fold.onclick = () => {
   const folded = !document.documentElement.classList.contains("folded");
-  // While it moves, the button under the pointer stays hidden, so it does not flash over the logo.
+  // "settling" plays the button's short fade while it moves to its new spot.
   const root = document.documentElement;
   root.classList.add("settling");
   clearTimeout(fold.settle);
