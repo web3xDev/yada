@@ -414,12 +414,12 @@ export default function Home() {
       <footer>
         <div className="wrap">
           <div className="foot-grid">
-            <div>
+            <div className="foot-brand">
               <a className="brand" href="/">
                 <img src="img/head-sm.webp" alt="" width="68" height="60" loading="lazy" decoding="async" />
                 Yada
               </a>
-              <p style={{ color: "var(--muted)", maxWidth: 260 }}>Your friendly AI agent for Cardano.</p>
+              <p className="foot-tagline">Your friendly AI agent for Cardano.</p>
             </div>
             <div>
               <h4>Product</h4>

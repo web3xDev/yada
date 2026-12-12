@@ -144,6 +144,7 @@ footer { position: relative; overflow: hidden; background: linear-gradient(#eaf6
 .foot-grid h4 { font: 600 15px "Outfit", sans-serif; margin: 0 0 14px; }
 .foot-grid a { display: block; text-decoration: none; color: var(--muted); padding: 4px 0; font-size: 15px; }
 .foot-grid a:hover { color: var(--ink); }
+.foot-tagline { color: var(--muted); max-width: 260px; }
 .foot-note { position: relative; z-index: 1; border-top: 1px solid rgba(20, 33, 66, 0.1); margin-top: 48px; padding: 22px 0; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .disclaimer { position: relative; z-index: 1; color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0; padding: 0 0 18px; max-width: 900px; }
 .disclaimer b { color: var(--ink); }
@@ -199,6 +200,11 @@ footer .clouds { height: 140px; }
 @media (max-width: 600px) {
   .hero .cta { flex-wrap: nowrap; gap: 10px; }
   .hero .cta .btn { padding: 12.6px 23.4px; font-size: 14.4px; gap: 7px; white-space: nowrap; }
+}
+/* phones: the logo and its line get their own full-width row, the link columns go below */
+@media (max-width: 600px) {
+  .foot-brand { grid-column: 1 / -1; }
+  .foot-tagline { max-width: none; }
 }
 @media (max-width: 380px) {
   .hero .cta .btn { padding-left: 18px; padding-right: 18px; }
