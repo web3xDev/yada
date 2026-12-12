@@ -6,8 +6,8 @@ import type { NextConfig } from "next";
 // The repo root: app/ uses ../off-chain as a local package, so Next must see it.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Yada on Next.js. The pages stay plain HTML in public/ and are served at their
-// old addresses; the API lives in src/app/api/[...path]/route.ts.
+// Yada on Next.js. Pages: src/app/(home) (/) and src/app/(chat)/app (/app),
+// with their styles and scripts in public/. API: src/app/api/[...path]/route.ts.
 const config: NextConfig = {
   turbopack: { root },
   outputFileTracingRoot: root,
@@ -23,23 +23,6 @@ const config: NextConfig = {
   ],
   // The agent API answers at /api/agent and /api/agent/ alike.
   skipTrailingSlashRedirect: true,
-  async rewrites() {
-    return {
-      beforeFiles: [
-        { source: "/", destination: "/index.html" },
-        { source: "/app", destination: "/app.html" },
-      ],
-      afterFiles: [],
-      fallback: [],
-    };
-  },
-  async headers() {
-    return [
-      { source: "/:file*.html", headers: [{ key: "cache-control", value: "no-cache" }] },
-      { source: "/", headers: [{ key: "cache-control", value: "no-cache" }] },
-      { source: "/app", headers: [{ key: "cache-control", value: "no-cache" }] },
-    ];
-  },
 };
 
 export default config;

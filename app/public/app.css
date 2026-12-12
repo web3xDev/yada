@@ -1,16 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Yada</title>
-  <link rel="icon" href="img/head.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="landing.css">
-  <style>
-    /* The app follows the landing page: landing.css, Outfit headings, the pill navbar, its chat and offer cards. */
+/* App styles (moved from app.html). */
+/* The app follows the landing page: landing.css, Outfit headings, the pill navbar, its chat and offer cards. */
     body { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
       background: radial-gradient(640px 380px at 6% 100%, rgba(255,241,199,.36), rgba(255,227,189,.26) 38%, rgba(255,217,197,.12) 62%, rgba(255,217,197,0) 100%),
                   radial-gradient(640px 380px at 94% 100%, rgba(255,241,199,.3), rgba(255,227,189,.2) 40%, rgba(255,217,197,0) 100%), #eaf6ff; }
@@ -182,74 +171,3 @@
     }
     @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
     .top .btn, #log .btn, form .btn { box-shadow: none; }
-  </style>
-</head>
-<body class="empty" data-view="chat">
-  <aside class="side" id="side">
-    <a class="brand" href="/"><img src="img/head.png" alt="">Yada</a>
-    <button class="bal" id="bal" hidden><small>Yada wallet</small><b id="bal-ada">0.00 ADA</b><small id="bal-own"></small><img src="img/head.png" alt=""></button>
-    <nav class="menu">
-      <button data-view="chat" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat</button>
-      <button data-view="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12h2"/></svg>Wallet</button>
-      <button data-view="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>Activity</button>
-      <button data-view="rules"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>Rules</button>
-    </nav>
-    <button class="acct" id="acct"><i></i><span><b id="acct-name">Connect wallet</b><small>Cardano preprod</small></span></button>
-  </aside>
-  <div class="scrim" id="scrim"></div>
-  <header class="nav">
-    <div class="wrap">
-      <button id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-      <a class="brand" href="/"><img src="img/head.png" alt="">Yada</a>
-      <span class="net" id="net">Cardano preprod · test ADA</span>
-      <button class="btn small" id="connect">Connect wallet</button>
-    </div>
-  </header>
-  <div class="picker" id="picker" hidden></div>
-  <div class="top">
-    <button class="newchat" id="newchat">+ New chat</button>
-    <div class="banner" id="banner" hidden></div>
-  </div>
-
-  <div id="log">
-    <div class="wrap" id="msgs">
-      <div class="hello">
-        <img class="mascot" src="img/wave.jpg" alt="">
-        <h1>What shall we do with your ADA?</h1>
-        <div id="slot"></div>
-        <div class="chips">
-          <button class="chip">Swap 10 ADA to USDM</button>
-          <button class="chip">Find me the best place to stake</button>
-          <button class="chip">What's my balance?</button>
-        </div>
-        <p class="fine">Yada asks before every move.</p>
-      </div>
-    </div>
-  </div>
-
-  <section class="page" id="page-wallet"><div class="in">
-    <h2>Your Yada wallet</h2>
-    <p class="lead">It holds the ADA Yada swaps for you. Only you can sign, and its rules only ever pay you.</p>
-    <div class="card" id="vault"></div>
-  </div></section>
-  <section class="page" id="page-activity"><div class="in">
-    <h2>Activity</h2>
-    <p class="lead">Every move you confirmed, newest first.</p>
-    <div class="card"><ul id="activity"></ul></div>
-  </div></section>
-  <section class="page" id="page-rules"><div class="in">
-    <h2>Your wallet's rules</h2>
-    <p class="lead">Yada can only move money inside these rules. The blockchain checks them on every move.</p>
-    <div class="card" id="rules"></div>
-  </div></section>
-
-  <form id="form" autocomplete="off">
-    <div class="wrap">
-      <input id="input" placeholder="Message Yada…" maxlength="1000">
-      <button class="btn" id="send" aria-label="Send">↑</button>
-    </div>
-  </form>
-
-  <script type="module" src="app.js"></script>
-</body>
-</html>

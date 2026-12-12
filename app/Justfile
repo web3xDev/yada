@@ -1,7 +1,7 @@
 # App component — Yada's chat agent, web app and paid agent API, on Next.js.
 # Part of yada. Uses the off-chain library (../off-chain) as a package and the
 # deployment record it writes (../off-chain/deployments/<network>.json).
-# The pages are plain HTML in public/; the API is src/app/api/[...path]/route.ts.
+# Pages: src/app/(home) and src/app/(chat); the API: src/app/api/[...path]/route.ts.
 
 export NEXT_TELEMETRY_DISABLED := "1"
 
@@ -9,10 +9,10 @@ _install:
     @if [ ! -d ../off-chain/dist ]; then just -f ../off-chain/Justfile build; fi
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
 
-# Typecheck, then make the Next.js production build.
+# Make the Next.js production build, then typecheck the tests and scripts too.
 build: _install
-    @npm run --silent typecheck
     @npm run --silent build
+    @npm run --silent typecheck
 
 test: _install
     @npm run --silent test

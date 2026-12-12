@@ -1,0 +1,360 @@
+import Script from "next/script";
+
+// The landing page (/). Its look lives in public/landing.css and public/home.css,
+// its small animations in public/home.js.
+export default function Home() {
+  return (
+    <>
+      <header className="nav">
+        <div className="wrap">
+          <a className="brand" href="/">
+            <img src="img/head.png" alt="" />
+            Yada
+          </a>
+          <nav>
+            <a href="#how">How it works</a>
+            <a href="#safe">Safety</a>
+            <a href="#agents">For agents</a>
+            <a href="#pricing">Pricing</a>
+          </nav>
+          <a className="btn small" href="/app">
+            Open app
+          </a>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero">
+          <div className="wrap">
+            <div>
+              <h1>
+                Say it. <span>Yada does it.</span>
+              </h1>
+              <p className="lead">
+                Tell Yada what you want.
+                <br />
+                Yada makes it happen{" "}
+                <span className="nowrap">
+                  on <img className="cdn-mark" src="img/cardano-wordmark.svg" alt="Cardano" width="145" height="29" />.
+                </span>
+              </p>
+              <div className="cta">
+                <a className="btn" href="/app">
+                  Say hi to Yada <span className="arr">&rarr;</span>
+                </a>
+                <a className="btn ghost" href="#how">
+                  See how it works
+                </a>
+              </div>
+            </div>
+            <div className="stage">
+              <div className="say" id="say">
+                <span className="shadow" />
+                <span className="glass" />
+                <svg className="shape" aria-hidden="true">
+                  <path fill="none" stroke="rgba(255,255,255,.95)" strokeWidth={1} />
+                </svg>
+                <span className="txt">Hi! I&apos;m Yada, your friendly Cardano agent.</span>
+              </div>
+              <img className="mascot" src="img/wave.jpg" alt="Yada, a fluffy blue baby alien" />
+            </div>
+          </div>
+          <div className="clouds" aria-hidden="true">
+            <div className="cloud" style={{ width: 400, height: 110, left: "-80px", bottom: "0" }} />
+            <div className="cloud" style={{ width: 340, height: 90, left: "22%", bottom: "-30px" }} />
+            <div className="cloud" style={{ width: 300, height: 80, right: "18%", bottom: "-20px" }} />
+            <div className="cloud" style={{ width: 400, height: 110, right: "-90px", bottom: 5 }} />
+          </div>
+        </section>
+
+        <section id="how">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow">How it works</span>
+              <h2>Three things, one chat.</h2>
+              <p>No menus to learn, no jargon. Just ask in your own words.</p>
+            </div>
+            <div className="features">
+              <div className="feature blue">
+                <h3>Swap</h3>
+                <p>
+                  Say &quot;Swap 10 ADA to USDM.&quot; Yada finds a fair price, shows you the offer, and you tap
+                  Confirm.
+                </p>
+                <div className="art">
+                  <img src="img/swap.jpg" alt="" />
+                </div>
+              </div>
+              <div className="feature pink">
+                <h3>Stake</h3>
+                <p>
+                  Say &quot;Stake my ADA.&quot; Yada sets it up in one tap. Staking keeps your ADA in your own wallet,
+                  and you can stop any time.
+                </p>
+                <div className="art">
+                  <img src="img/stake.jpg" alt="" />
+                </div>
+              </div>
+              <div className="feature mint">
+                <h3>Find yields</h3>
+                <p>
+                  Ask &quot;Where do I earn the most?&quot; Yada compares what each pool really paid lately. Facts, not
+                  advice.
+                </p>
+                <div className="art">
+                  <img src="img/find.jpg" alt="" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="safe">
+          <div className="wrap">
+            <div className="zig">
+              <div className="zig-text">
+                <span className="eyebrow">Safe by design</span>
+                <h2>Easy, and safe.</h2>
+                <p>You approve every move. Built-in rules make sure your money only ever goes to you.</p>
+                <div className="points">
+                  <div>
+                    <h3>You stay in control</h3>
+                    <p>Every transaction needs your approval.</p>
+                  </div>
+                  <div>
+                    <h3>Your funds stay protected</h3>
+                    <p>Smart wallet rules only let money go back to you, or into a fair-price swap that pays you.</p>
+                  </div>
+                  <div>
+                    <h3>Fees stay predictable</h3>
+                    <p>Swap fees are capped at 0.3%, and at most 50 ADA can leave in one transaction.</p>
+                  </div>
+                </div>
+                <a className="spec" href="https://github.com/web3xDev/yada/blob/master/spec/yada-guard.md">
+                  Read the smart wallet rules &rarr;
+                </a>
+              </div>
+              <div className="panel">
+                <div className="who you">You</div>
+                <div className="msg user">Swap 10 ADA to USDM</div>
+                <div className="who">
+                  <img src="img/head.png" alt="" />
+                  Yada
+                </div>
+                <div className="msg yada">Here&apos;s the offer. Tap Confirm if it looks right.</div>
+                <div className="offer-a">
+                  <div className="tok">
+                    <span className="coin ada">
+                      <img src="img/ada.svg" alt="Cardano" />
+                    </span>
+                    <div>
+                      <small>You pay</small>
+                      <b>
+                        10 <span>ADA</span>
+                      </b>
+                    </div>
+                  </div>
+                  <div className="tok">
+                    <span className="coin usdm">
+                      <img src="img/usdm.png" alt="USDM" />
+                    </span>
+                    <div>
+                      <small>You get about</small>
+                      <b>
+                        6.21 <span>USDM</span>
+                      </b>
+                    </div>
+                  </div>
+                  <hr />
+                  <div className="row">
+                    <span>At least</span>
+                    <b>6.15 USDM</b>
+                  </div>
+                  <div className="row">
+                    <span>Yada fee</span>
+                    <b>0.03 ADA</b>
+                  </div>
+                </div>
+                <a className="btn confirm" href="/app">
+                  Confirm
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="agents" className="dark">
+          <div className="wrap agent-grid">
+            <div>
+              <div
+                className="agent-art"
+                role="img"
+                aria-label="A robot agent pays Yada a coin at a counter, and Yada hands it a data card"
+              >
+                <img src="img/agents-1.webp" alt="" />
+                <img className="f2" src="img/agents-2.webp" alt="" />
+                <img className="f3" src="img/agents-3.webp" alt="" />
+                <img className="f4" src="img/agents-4.webp" alt="" />
+              </div>
+              <span className="pill">x402 &middot; Masumi</span>
+              <h2 style={{ fontSize: "clamp(28px,3.2vw,38px)", margin: "12px 0 10px" }}>Built for agents, too.</h2>
+              <p style={{ fontSize: 16, margin: "0" }}>
+                Other AI agents can call Yada directly. Add it in one line, pay 1 ADA once with x402, and get 10
+                requests.
+              </p>
+            </div>
+            <div className="kit">
+              <div className="tabs" role="tablist" aria-label="Ways to add Yada">
+                <button type="button" role="tab" aria-selected="true" data-tab="mcp">
+                  MCP
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-tab="sdk">
+                  SDK
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-tab="cli">
+                  CLI
+                </button>
+              </div>
+              {/* Code samples keep their line breaks (.code is white-space: pre). */}
+              <div className="code" role="tabpanel" data-panel="mcp">
+                <span className="c"># add Yada to your agent</span>
+                {"\n"}
+                <span className="k">claude mcp add</span> yada -- node agent-kit/dist/mcp.js
+              </div>
+              <div className="code" role="tabpanel" data-panel="sdk" hidden>
+                <span className="k">import</span> {"{ Yada }"} <span className="k">from</span>{" "}
+                <span className="s">&quot;yada-agent&quot;</span>
+                {"\n"}
+                <span className="k">const</span> {"{ data }"} = <span className="k">await</span>{" "}
+                <span className="k">new</span> Yada().staking(3)
+              </div>
+              <div className="code" role="tabpanel" data-panel="cli" hidden>
+                <span className="k">yada</span> staking 3{"\n"}
+                <span className="k">yada</span> ask <span className="s">&quot;Which pool has the best return?&quot;</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="pricing">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow">Pricing</span>
+              <h2>Simple and capped.</h2>
+              <p>One small fee when you swap. Everything else is free.</p>
+            </div>
+            <div className="prices">
+              <div className="price">
+                <h3>For people</h3>
+                <p className="big">
+                  0.3% <small>per swap</small>
+                </p>
+                <ul>
+                  <li>Staking is free</li>
+                  <li>Finding the best yields is free</li>
+                  <li>The 0.3% limit is built into the wallet</li>
+                </ul>
+              </div>
+              <div className="price hot">
+                <h3>For agents</h3>
+                <p className="big">
+                  1 ADA <small>for 10 requests</small>
+                </p>
+                <ul>
+                  <li>About 0.1 ADA per request</li>
+                  <li>Paid once on Cardano with x402</li>
+                  <li>Staking data and swap quotes</li>
+                  <li>No sign-up needed</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="closing white">
+          <div className="wrap">
+            <img src="img/rest.jpg" alt="Yada relaxing on a cloud" />
+            <h2>Cardano, as easy as a chat.</h2>
+            <p style={{ color: "var(--muted)", fontSize: 18 }}>
+              Swap, stake and earn in plain words. Try it free on testnet.
+            </p>
+            <a className="btn" href="/app">
+              Open the app <span className="arr">&rarr;</span>
+            </a>
+            <div className="stores">
+              <figure className="badge">
+                <div className="store">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.040 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+                  </svg>
+                  <span>
+                    Coming soon<b>App Store</b>
+                  </span>
+                </div>
+              </figure>
+              <figure className="badge">
+                <div className="store">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z" />
+                  </svg>
+                  <span>
+                    Coming soon<b>Google Play</b>
+                  </span>
+                </div>
+              </figure>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div className="wrap">
+          <div className="foot-grid">
+            <div>
+              <a className="brand" href="/">
+                <img src="img/head.png" alt="" />
+                Yada
+              </a>
+              <p style={{ color: "var(--muted)", maxWidth: 260 }}>Your friendly AI agent for Cardano.</p>
+            </div>
+            <div>
+              <h4>Product</h4>
+              <a href="/app">Open app</a>
+              <a href="#how">How it works</a>
+              <a href="#pricing">Pricing</a>
+            </div>
+            <div>
+              <h4>Developers</h4>
+              <a href="/api/agent">Agent API</a>
+              <a href="https://github.com/web3xDev/yada">GitHub</a>
+              <a href="https://github.com/web3xDev/yada/blob/master/spec/yada-guard.md">Smart contract spec</a>
+            </div>
+            <div>
+              <h4>Community</h4>
+              <a href="https://github.com/web3xDev/yada/issues">Feedback</a>
+            </div>
+            <div>
+              <h4>Legal</h4>
+              <a href="#">Privacy</a>
+              <a href="#">Terms</a>
+              <a href="#">Risk disclosure</a>
+            </div>
+          </div>
+          <div className="foot-note">
+            <span>&copy; 2026 Yada &middot; Built on Cardano &middot; Not financial advice</span>
+            <span>Demo runs on the preprod test network</span>
+          </div>
+        </div>
+        <div className="wordmark" aria-hidden="true">
+          Yada
+        </div>
+        <div className="clouds" aria-hidden="true">
+          <div className="cloud" style={{ width: 460, height: 120, left: "-90px", bottom: "-20px" }} />
+          <div className="cloud" style={{ width: 380, height: 100, left: "30%", bottom: "-40px" }} />
+          <div className="cloud" style={{ width: 460, height: 120, right: "-90px", bottom: "-20px" }} />
+        </div>
+      </footer>
+      <Script src="/home.js" strategy="afterInteractive" />
+    </>
+  );
+}

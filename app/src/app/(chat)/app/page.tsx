@@ -1,0 +1,133 @@
+// The app (/app): chat, wallet, activity and rules. public/app.js drives it
+// (wallet connection, chat, confirmations); loaded by (chat)/layout.tsx.
+export default function App() {
+  return (
+    <>
+      <aside className="side" id="side">
+        <a className="brand" href="/">
+          <img src="img/head.png" alt="" />
+          Yada
+        </a>
+        <button className="bal" id="bal" hidden>
+          <small>Yada wallet</small>
+          <b id="bal-ada">0.00 ADA</b>
+          <small id="bal-own" />
+          <img src="img/head.png" alt="" />
+        </button>
+        <nav className="menu">
+          <button data-view="chat" className="on">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16v11H8l-4 4z" />
+            </svg>
+            Chat
+          </button>
+          <button data-view="wallet">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="13" rx="3" />
+              <path d="M16 12h2" />
+            </svg>
+            Wallet
+          </button>
+          <button data-view="activity">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            Activity
+          </button>
+          <button data-view="rules">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />
+            </svg>
+            Rules
+          </button>
+        </nav>
+        <button className="acct" id="acct">
+          <i />
+          <span>
+            <b id="acct-name">Connect wallet</b>
+            <small>Cardano preprod</small>
+          </span>
+        </button>
+      </aside>
+      <div className="scrim" id="scrim" />
+      <header className="nav">
+        <div className="wrap">
+          <button id="menu" aria-label="Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <a className="brand" href="/">
+            <img src="img/head.png" alt="" />
+            Yada
+          </a>
+          <span className="net" id="net">
+            Cardano preprod &middot; test ADA
+          </span>
+          <button className="btn small" id="connect">
+            Connect wallet
+          </button>
+        </div>
+      </header>
+      <div className="picker" id="picker" hidden />
+      <div className="top">
+        <button className="newchat" id="newchat">
+          + New chat
+        </button>
+        <div className="banner" id="banner" hidden />
+      </div>
+
+      <div id="log">
+        <div className="wrap" id="msgs">
+          <div className="hello">
+            <img className="mascot" src="img/wave.jpg" alt="" />
+            <h1>What shall we do with your ADA?</h1>
+            <div id="slot" />
+            <div className="chips">
+              <button className="chip">Swap 10 ADA to USDM</button>
+              <button className="chip">Find me the best place to stake</button>
+              <button className="chip">What&apos;s my balance?</button>
+            </div>
+            <p className="fine">Yada asks before every move.</p>
+          </div>
+        </div>
+      </div>
+
+      <section className="page" id="page-wallet">
+        <div className="in">
+          <h2>Your Yada wallet</h2>
+          <p className="lead">
+            It holds the ADA Yada swaps for you. Only you can sign, and its rules only ever pay you.
+          </p>
+          <div className="card" id="vault" />
+        </div>
+      </section>
+      <section className="page" id="page-activity">
+        <div className="in">
+          <h2>Activity</h2>
+          <p className="lead">Every move you confirmed, newest first.</p>
+          <div className="card">
+            <ul id="activity" />
+          </div>
+        </div>
+      </section>
+      <section className="page" id="page-rules">
+        <div className="in">
+          <h2>Your wallet&apos;s rules</h2>
+          <p className="lead">Yada can only move money inside these rules. The blockchain checks them on every move.</p>
+          <div className="card" id="rules" />
+        </div>
+      </section>
+
+      <form id="form" autoComplete="off">
+        <div className="wrap">
+          <input id="input" placeholder="Message Yada…" maxLength={1000} />
+          <button className="btn" id="send" aria-label="Send">
+            &uarr;
+          </button>
+        </div>
+      </form>
+    </>
+  );
+}
