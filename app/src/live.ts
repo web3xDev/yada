@@ -5,7 +5,7 @@
 // server answers itself (simulated chat). YADA_LIVE=off turns it off.
 
 /** Read on use: .env files load after this module does. */
-export const liveUrl = () => (process.env.YADA_LIVE_URL || "https://yada.onrender.com").replace(/\/+$/, "");
+export const liveUrl = () => (process.env.YADA_LIVE_URL || "https://yada-production-84acdd8a.up.railway.app").replace(/\/+$/, "");
 
 /** Paths the hosted Yada answers in live mode: everything that needs the AI or its wallets. */
 export const livePath = (p: string) => p === "/api/chat" || p === "/api/confirm" || p === "/api/me" || p.startsWith("/api/me/");
