@@ -97,8 +97,8 @@ export default function App() {
               <button className="chip">What&apos;s my balance?</button>
             </div>
             <p className="fine">
-              Yada asks before every move. By chatting, you agree to our <a href="#">Terms</a> and{" "}
-              <a href="#">Privacy Policy</a>.
+              Yada asks before every move. By chatting, you agree to our <a href="/terms">Terms</a> and{" "}
+              <a href="/privacy">Privacy Policy</a>.
             </p>
           </div>
         </div>

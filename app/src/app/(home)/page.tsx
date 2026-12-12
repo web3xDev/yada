@@ -335,8 +335,8 @@ export default function Home() {
             </div>
             <div>
               <h4>Legal</h4>
-              <a href="#">Privacy</a>
-              <a href="#">Terms</a>
+              <a href="/privacy">Privacy</a>
+              <a href="/terms">Terms</a>
               <a href="/risk">Risk disclosure</a>
             </div>
           </div>
@@ -345,9 +345,7 @@ export default function Home() {
             <span>Demo runs on the preprod test network</span>
           </div>
           <p className="disclaimer">
-            <b>Disclaimer.</b> Hackathon demo on the Cardano preprod test network. Test tokens have no value. Not
-            financial advice. AI can make mistakes, so always check the details in your wallet before you sign.{" "}
-            <a href="/risk">Read the risk disclosure</a>
+            <b>Disclaimer:</b> Testnet demo. Not financial advice. AI can make mistakes. <a href="/risk">Read the risk disclosure</a>
           </p>
         </div>
         <div className="wordmark" aria-hidden="true">
