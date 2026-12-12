@@ -15,7 +15,7 @@ export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatR
     const p = await proposeSwap(c, ada);
     if (p.kind !== "swap") throw new Error("unexpected");
     return {
-      reply: `${ada} ADA gets about ${p.quote.toFixed(2)} ${p.symbol} right now (at least ${p.minimum.toFixed(2)}).${p.feeAda > 0 ? ` Yada's fee is ${p.feeAda} ADA.` : ""} Tap Confirm if it looks right.`,
+      reply: `${ada} ADA gets about ${p.quote.toFixed(2)} ${p.symbol} right now (at least ${p.minimum.toFixed(2)}). Tap Confirm if it looks right.`,
       proposals: [p],
     };
   }

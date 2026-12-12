@@ -599,7 +599,6 @@ function offerCard(p, saved, restored = false) {
       // USDM tracks the dollar, so the quote is also what the ADA is worth.
       leg(own ? "You give · from your Yada wallet" : "You give", p.adaIn, "img/ada.svg", "ADA", false, `≈ $${p.quote.toFixed(2)}`),
       leg("You get · about", p.quote.toFixed(2), "img/usdm.png", unit, true, `at least ${p.minimum.toFixed(2)}`),
-      row("Yada fee", p.feeAda > 0 ? `${p.feeAda} ADA` : "None"),
     );
   } else {
     card.append(

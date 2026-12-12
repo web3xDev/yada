@@ -258,6 +258,21 @@ test swap_with_no_fee_passes() {
   withdraw(good_swap(order(owner(), quoted()), 0))
 }
 
+test swap_without_treasury_output_passes() {
+  // How the app swaps today: no Yada fee and no treasury output at all.
+  withdraw(
+    tx(
+      100_000_000,
+      [
+        wallet_output(100_000_000 - 14_000_000, stateless()),
+        order_output(order(owner(), quoted())),
+        pay(key_address(agent_key), 30_000_000),
+      ],
+      [pool_input(True)],
+    ),
+  )
+}
+
 test token_to_ada_swap_passes() {
   let datum = OrderDatum {
     ..order(owner(), 0),

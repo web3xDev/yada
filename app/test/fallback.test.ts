@@ -8,7 +8,7 @@ vi.mock("../src/chain", () => ({
     staking: { delegatedTo: null, rewardsAda: 0 },
   })),
   proposeSwap: vi.fn(async (_c: unknown, ada: number) => ({
-    id: "s1", kind: "swap", adaIn: ada, symbol: "tUSDM", quote: ada * 0.62, minimum: ada * 0.61, feeAda: ada * 0.003, createdAt: 0,
+    id: "s1", kind: "swap", adaIn: ada, symbol: "tUSDM", quote: ada * 0.62, minimum: ada * 0.61, createdAt: 0,
   })),
   proposeStake: vi.fn(async (_c: unknown, poolId: string, ticker: string | null) => ({
     id: "k1", kind: "stake", poolId, ticker, needsRegistration: false, createdAt: 0,

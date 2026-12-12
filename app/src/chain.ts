@@ -10,7 +10,6 @@ import {
   minimumReceive,
   quote,
   swapAdaParts,
-  yadaFee,
   type YadaWalletDescriptor,
   yadaScripts,
 } from "yada-off-chain";
@@ -211,7 +210,6 @@ export type Proposal =
       symbol: string;
       quote: number;
       minimum: number;
-      feeAda: number;
     })
   | (ProposalBase & {
       kind: "stake";
@@ -251,7 +249,6 @@ export async function proposeSwap(s: Session, adaIn: number): Promise<Proposal> 
     symbol: ADA_TUSDM_PREPROD.symbol,
     quote: Number(quoted) / 1e6,
     minimum: Number(minimumReceive(quoted, d.guard.maxSlippageBps)) / 1e6,
-    feeAda: s.user.kind === "wallet" ? 0 : Number(yadaFee(amountIn, d.guard.maxFeeBps)) / 1e6,
     createdAt: Date.now(),
   });
 }
@@ -304,9 +301,10 @@ async function proposalParts(s: Session, p: Proposal): Promise<PartEntry[]> {
     pool,
     lpName: ADA_TUSDM_PREPROD.lpName,
     amountIn: BigInt(Math.round(p.adaIn * 1e6)),
-    // In wallet mode the person pays the transaction: no treasury output,
-    // whose 1 ADA minimum would cost them far more than the fee.
-    chargeFee: s.user.kind !== "wallet",
+    // Yada charges no swap fee: no treasury output, whose ~1 ADA minimum would
+    // cost far more than a 0.3% fee on a swap of at most ~45 ADA. The guard
+    // still caps any future fee at max_fee_bps on-chain.
+    chargeFee: false,
   }).parts;
 }
 
