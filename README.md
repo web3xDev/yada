@@ -177,4 +177,19 @@ and MCP server in `agent-kit/`. The open-source projects listed under *Credits* 
 
 ## Disclaimer
 
-Demo software on a test network. Not financial advice.
+Yada is a hackathon demo. Please read this before you use it.
+
+- **Test network only.** Yada runs only on Cardano's preprod test network. The test ADA and tokens it
+  uses have no real value.
+- **Not advice.** Nothing Yada says is financial, investment, tax or legal advice. Prices, yields and
+  pool data are for information only and may be late or wrong.
+- **AI can make mistakes.** Yada's answers come from an AI model. Always check the amounts, addresses
+  and fees in your wallet before you sign.
+- **You sign in your own wallet.** Yada never holds your keys. Every transaction from your wallet is
+  shown to you and signed by you. A signed transaction cannot be undone.
+- **Shared demo vault.** The demo vault is one shared test wallet used by everyone trying the app. Its
+  agent key can only spend within limits set by a smart contract. Never send anything of value to it.
+- **Third-party services.** Yada relies on outside services such as Minswap, Koios, Anthropic and
+  block explorers. We do not control them and are not responsible for their uptime, data or results.
+- **No warranty.** Yada is provided "as is", without warranty of any kind, under the
+  [Apache License 2.0](LICENSE). Use it at your own risk.
