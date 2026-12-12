@@ -338,6 +338,7 @@
     body .btn.ghost:hover, body .card .btn.ghost:hover { background: var(--raise); color: var(--ink); filter: none; }
     body .btn[disabled]:hover { filter: none; }
     body :is(button, a, input):focus-visible { outline: 2px solid rgba(74,168,255,.65); outline-offset: 2px; }
+    body form input:focus-visible { outline: none; }
     .btn:hover { filter: brightness(1.06); }
     .chip:hover { transform: translateY(-1px); }
     .offer-a .btn.confirm:hover { box-shadow: 0 10px 24px -12px rgba(31,111,224,.6); }
