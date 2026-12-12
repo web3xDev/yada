@@ -135,7 +135,7 @@ footer { position: relative; overflow: hidden; background: linear-gradient(#eaf6
 .foot-note { position: relative; z-index: 1; border-top: 1px solid rgba(20, 33, 66, 0.1); margin-top: 48px; padding: 22px 0; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .disclaimer { position: relative; z-index: 1; color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0; padding: 0 0 18px; max-width: 900px; }
 .disclaimer b { color: var(--ink); }
-.disclaimer a { color: #3aa0ff; font-weight: 600; white-space: nowrap; }
+.disclaimer a { color: #3aa0ff; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .legal { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 120px 24px 40px; }
 .legal-tabs { display: inline-flex; gap: 4px; padding: 5px; background: rgba(255, 255, 255, 0.7); border-radius: 999px; box-shadow: var(--shadow); margin-bottom: 36px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .legal-tabs a { white-space: nowrap; padding: 9px 18px; border-radius: 999px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }

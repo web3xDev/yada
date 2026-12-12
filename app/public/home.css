@@ -87,7 +87,8 @@
   .points h3{font-size:18px;margin:0 0 4px}
   .points p{margin:0;font-size:16px}
   .spec{display:inline-block;margin-top:22px;font-weight:600;color:var(--blue-deep);text-decoration:none;font-size:15px}
-  .spec:hover{text-decoration:underline}
+  .spec .arr{display:inline-block;transition:transform .35s cubic-bezier(.2,.8,.2,1);transform-origin:center}
+  .spec:hover .arr{transform:translateX(3px) scale(1.2)}
   footer{background:radial-gradient(700px 320px at 4% 100%,rgba(255,227,189,.22),rgba(255,217,197,.14) 45%,rgba(255,217,197,0) 100%),radial-gradient(700px 320px at 96% 100%,rgba(255,227,189,.2),rgba(255,217,197,.12) 45%,rgba(255,217,197,0) 100%),linear-gradient(#eaf6ff,#d4ecff)}
   @media(max-width:600px){.hero .clouds{transform:scale(.6);transform-origin:bottom center;inset:auto -35% -2px -35%}}
   .kit{min-width:0}.kit .tabs{display:flex;gap:6px;margin-bottom:10px}.kit .tabs button{font:600 13px Outfit,sans-serif;color:#aebbd9;background:none;border:1px solid #22335f;border-radius:999px;padding:6px 14px;cursor:pointer;transition:background .2s,color .2s}.kit .tabs button:hover{color:#fff}.kit .tabs button[aria-selected=true]{background:#3aa0ff;border-color:#3aa0ff;color:#fff}.kit .code[hidden]{display:none}
