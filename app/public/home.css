@@ -123,3 +123,17 @@
   @media(max-width:600px){.nav .wrap,.nav.small .wrap{width:auto;max-width:none;margin:0;gap:8px;padding:0 6px 0 14px}}
   @keyframes drop-in{from{opacity:0;transform:translateY(-8px) scale(.98)}}
   @media(prefers-reduced-motion:reduce){.nav-drop:not([hidden]){animation:none}.nav-toggle span{transition:none}}
+  /* One hover for every landing button: lift 1px, colour deepens, shadow grows, arrow
+     slides right. Same timing everywhere. The navbar "Open app" keeps no lift (see above). */
+  .btn,.plan-btn{transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .2s,color .2s,box-shadow .2s}
+  .nav .btn:hover{transform:none}
+  .btn .arr,.spec .arr{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .btn:hover .arr,.spec:hover .arr{transform:translateX(3px) scale(1.2)}
+  .btn.ghost:hover{color:var(--blue-deep);box-shadow:0 24px 50px -18px rgba(20,60,140,.32)}
+  .plan-btn:not(.off){box-shadow:0 1px 2px rgba(13,27,61,.14),inset 0 1px 0 rgba(255,255,255,.22)}
+  .plan-btn:not(.off):hover{transform:translateY(-1px);background:var(--blue-deep);box-shadow:0 4px 10px -4px rgba(13,27,61,.25),inset 0 1px 0 rgba(255,255,255,.22)}
+  .plan.hot .plan-btn:hover{background:#eaf4ff}
+  .panel.chat-play>.btn.confirm{transition:opacity .243s ease,transform .309s cubic-bezier(.22,.9,.25,1),background-color .2s,box-shadow .2s}
+  .panel.chat-play>.btn.confirm.in:hover,.panel:not(.chat-play)>.btn.confirm:hover{transform:translateY(-1px)}
+  .kit .tabs button{transition:background .2s,color .2s,border-color .2s}.kit .tabs button:hover{border-color:#3aa0ff}
+  .foot-grid a{transition:color .2s}
