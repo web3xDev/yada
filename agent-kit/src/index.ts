@@ -4,8 +4,9 @@
 // retries, and returns the data together with the payment's transaction id.
 //
 // Prepaid credits (on by default): a single Cardano payment must move ~1 ADA,
-// so instead of paying per request the client buys a pack once (1 ADA for 10
-// requests), keeps the token it gets, and sends it with each later request.
+// so instead of paying per request the client buys a pack once (10 ADA for 100
+// credits; ask takes 30, other routes 1), keeps the token it gets, and sends it
+// with each later request.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,15 +29,15 @@ export type YadaOptions = {
   mnemonic?: string;
   /** Account inside that wallet. Default: AGENT_ACCOUNT, else 0. */
   accountIndex?: number;
-  /** Most this client will ever pay for one request, in ADA. Default: YADA_MAX_ADA, else 1. */
+  /** Most this client will ever pay for one request, in ADA. Default: YADA_MAX_ADA, else 10 (a pack). */
   maxAdaPerRequest?: number;
   /** Chain data source for building the payment. Default: Koios preprod. */
   koiosUrl?: string;
   /** Wait before signing again when Yada refused a payment at its check. Default 15 s. */
   retryDelayMs?: number;
   /**
-   * Prepaid credits: buy a pack once (1 ADA for 10 requests) and spend one credit per call.
-   * Default: on, unless YADA_CREDITS=off. Off pays every request separately (1 ADA each).
+   * Prepaid credits: buy a pack once (10 ADA for 100 credits) and spend from it per call (1, or 30 for ask).
+   * Default: on, unless YADA_CREDITS=off. Off pays every request separately (1 ADA, or 3 for ask).
    */
   credits?: boolean;
   /** Where the credits token is kept between runs. Default: YADA_CREDITS_FILE, else ~/.yada/credits.json. */
@@ -52,7 +53,7 @@ export type Payment = { transaction: string; network: string; payer?: string; ex
 /**
  * A paid answer: the data plus how it was paid. `payment` is the Cardano payment made
  * during this call (a credits pack, or this one request), null when a prepaid credit paid.
- * `credits` is how many prepaid requests are left, null when credits were not used.
+ * `credits` is how many prepaid credits are left, null when credits were not used.
  */
 export type Paid<T> = {
   data: T;
@@ -156,7 +157,7 @@ export class Yada {
   }
 
   /**
-   * Buys a pack of prepaid requests (1 ADA, x402) and keeps its token for later calls.
+   * Buys a pack of prepaid credits (10 ADA, x402) and keeps its token for later calls.
    * Returns null when this Yada does not sell credits.
    */
   async buyCredits(): Promise<{ token: string; credits: number; payment: Payment | null } | null> {
@@ -167,7 +168,7 @@ export class Yada {
     return { token: body.token, credits: body.credits, payment: paymentOf(res) };
   }
 
-  /** Free: prepaid requests left on the token this client holds (0 when it holds none). */
+  /** Free: prepaid credits left on the token this client holds (0 when it holds none). */
   async creditsLeft(): Promise<number> {
     const token = this.token();
     if (!token) return 0;
@@ -176,7 +177,7 @@ export class Yada {
     return ((await this.read(res)) as { credits: number }).credits;
   }
 
-  /** Pays this one request on its own (1 ADA). */
+  /** Pays this one request on its own (1 ADA, or 3 for ask). */
   private async payOnce<T>(url: string): Promise<Paid<T>> {
     const res = await this.payingFetch()(url);
     const data = (await this.read(res)) as T;
@@ -224,7 +225,7 @@ export class Yada {
   private payingFetch(): typeof fetch {
     if (this.paying) return this.paying;
     const scheme = this.opts.scheme ?? this.cardanoScheme();
-    const maxAda = this.opts.maxAdaPerRequest ?? num(process.env.YADA_MAX_ADA) ?? 1;
+    const maxAda = this.opts.maxAdaPerRequest ?? num(process.env.YADA_MAX_ADA) ?? 10;
     const maxLovelace = String(Math.round(maxAda * 1_000_000));
     const client = x402Client.fromConfig({
       schemes: [{ network: NETWORK, client: scheme }],

@@ -30,9 +30,10 @@ Paid in ADA or USDM.
 - Automatic swaps on a schedule.
 - Alerts when a better pool appears.
 
-## For agents: 1 ADA for 10 requests
+## For agents: 10 ADA for 100 credits
 
-- About 0.1 ADA per request.
+- About 0.1 ADA (1 credit) per data request: staking data or a swap quote.
+- About $0.50 (30 credits, or 3 ADA) per question to Yada's AI, since each answer costs Yada an AI call.
 - Paid with [x402](https://github.com/x402-foundation/x402) on Cardano, no sign-up.
 - Staking data and swap quotes (and answers from Yada's AI).
 
