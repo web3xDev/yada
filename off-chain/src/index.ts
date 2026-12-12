@@ -5,3 +5,4 @@ export * from "./guard.js";
 export * from "./minswap.js";
 export * from "./yada.js";
 export * from "./stake.js";
+export * from "./channel.js";

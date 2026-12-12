@@ -87,6 +87,11 @@ the `yada_guard` spender script (`on-chain/validators/yada_guard.ak`) and the
 library's `lovelace_spending_limit`. Its specification is
 [`spec/yada-guard.md`](spec/yada-guard.md); keep it in step with the validator.
 
+Agents pay Yada through the **Yada channel** (`on-chain/validators/yada_channel.ak`),
+a one-way payment channel: the agent locks ADA, signs cumulative vouchers off-chain,
+and Yada closes with the latest one. Spec: [`spec/yada-channel.md`](spec/yada-channel.md).
+Not yet wired into `app/` or `agent-kit/`.
+
 ## Cardano knowledge: use cardano-dev-skills
 
 For Cardano-specific work (writing validators, building transactions, debugging on-chain failures, tokens, governance), consult the [**cardano-dev-skills**](https://github.com/cardano-foundation/cardano-dev-skills) skill set rather than relying on model training data — Cardano tooling drifts fast. In Claude Code, install once:
