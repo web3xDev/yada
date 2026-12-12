@@ -138,7 +138,7 @@ export default function Home() {
                   </div>
                 </div>
                 <a className="spec" href="https://github.com/web3xDev/yada/blob/master/spec/yada-guard.md">
-                  Read the smart wallet rules &rarr;
+                  Read the smart wallet rules <span className="arr">&rarr;</span>
                 </a>
               </div>
               <div className="panel" data-chat>
