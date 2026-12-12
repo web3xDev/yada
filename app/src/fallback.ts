@@ -12,7 +12,8 @@ export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatR
   const swap = /(swap|buy|convert|trade|takas|çevir)\D*(\d+(?:[.,]\d+)?)/.exec(text);
   if (swap) {
     const ada = Number(swap[2].replace(",", "."));
-    const p = await proposeSwap(c, ada);
+    // "Swap 10 ADA to MIN" buys MIN; anything else buys tUSDM, the default.
+    const p = await proposeSwap(c, ada, /\bmin\b/.test(text) ? "MIN" : null);
     if (p.kind !== "swap") throw new Error("unexpected");
     return {
       reply: `${ada} ADA gets about ${p.quote.toFixed(2)} ${p.symbol} right now (at least ${p.minimum.toFixed(2)}). Tap Confirm if it looks right.`,
@@ -52,7 +53,7 @@ export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatR
   }
 
   return {
-    reply: 'Try "Swap 10 ADA to USDM", "Find me the best place to stake" or "What\'s my balance?". (This server runs without an AI key, so I only understand these for now.)',
+    reply: 'Try "Swap 10 ADA to USDM", "Swap 10 ADA to MIN", "Find me the best place to stake" or "What\'s my balance?". (This server runs without an AI key, so I only understand these for now.)',
     proposals: [],
   };
 }

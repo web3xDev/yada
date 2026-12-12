@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { guardConfigToData, hasBundledBlueprint, yadaGuardScript, scriptHash } from "./guard.js";
 import {
+  ADA_MIN_PREPROD,
   ADA_TUSDM_PREPROD,
   amountOut,
   directionFor,
@@ -12,6 +13,8 @@ import {
   parsePoolDatum,
   type Pool,
   quote,
+  SWAP_SYMBOLS,
+  swapPool,
   yadaFee,
 } from "./minswap.js";
 import { planYadaWallet, swapAdaParts, WALLET_TOKEN_NAME, yadaScripts } from "./yada.js";
@@ -48,6 +51,37 @@ describe("quote", () => {
     expect(directionFor(preprodPool, { policy: "", name: "" })).toBe("AToB");
     expect(directionFor(preprodPool, ADA_TUSDM_PREPROD.token)).toBe("BToA");
     expect(() => directionFor(preprodPool, { policy: "ff", name: "" })).toThrow();
+  });
+});
+
+describe("swap pools", () => {
+  // The ADA/MIN pool as read on preprod (Dec 2026): 1% fee on ADA in.
+  const minPool: Pool = {
+    assetA: { policy: "", name: "" },
+    assetB: ADA_MIN_PREPROD.token,
+    reserveA: 403_864_403_141n,
+    reserveB: 34_301_730_511_976n,
+    feeA: 100n,
+    feeB: 30n,
+  };
+
+  it("lists tUSDM first, then MIN", () => {
+    expect(SWAP_SYMBOLS).toEqual(["tUSDM", "MIN"]);
+  });
+
+  it("finds a pool by symbol, any case, with or without the t", () => {
+    expect(swapPool()).toBe(ADA_TUSDM_PREPROD);
+    expect(swapPool("usdm")).toBe(ADA_TUSDM_PREPROD);
+    expect(swapPool("tUSDM")).toBe(ADA_TUSDM_PREPROD);
+    expect(swapPool("min")).toBe(ADA_MIN_PREPROD);
+    expect(swapPool("DOGE")).toBeUndefined();
+  });
+
+  it("quotes ADA → MIN with the pool's own fee", () => {
+    // ~84.9 MIN per ADA before the 1% fee.
+    const out = quote(minPool, directionFor(minPool, { policy: "", name: "" }), 10_000_000n);
+    expect(out).toBeGreaterThan(838_000_000n);
+    expect(out).toBeLessThan(842_000_000n);
   });
 });
 

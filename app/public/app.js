@@ -618,10 +618,12 @@ function offerCard(p, saved, restored = false) {
     const unit = p.symbol.replace(/^t/, "");
     card.classList.add("swap");
     const own = p.mode === "wallet";
+    // USDM tracks the dollar, so its quote is also what the ADA is worth. Other tokens get no dollar hint.
+    const usd = unit === "USDM" ? `≈ $${p.quote.toFixed(2)}` : "";
+    const logo = unit === "USDM" ? "img/usdm.png" : unit === "MIN" ? "img/min.svg" : "img/ada.svg";
     card.append(
-      // USDM tracks the dollar, so the quote is also what the ADA is worth.
-      leg(own ? "You give · from your Yada wallet" : "You give", p.adaIn, "img/ada.svg", "ADA", false, `≈ $${p.quote.toFixed(2)}`),
-      leg("You get · about", p.quote.toFixed(2), "img/usdm.png", unit, true, `at least ${p.minimum.toFixed(2)}`),
+      leg(own ? "You give · from your Yada wallet" : "You give", p.adaIn, "img/ada.svg", "ADA", false, usd),
+      leg("You get · about", p.quote.toFixed(2), logo, unit, true, `at least ${p.minimum.toFixed(2)}`),
     );
   } else {
     card.append(
@@ -664,7 +666,7 @@ function offerCard(p, saved, restored = false) {
         saved.done = sent.link;
         saveChats();
       }
-      logActivity(p.kind === "swap" ? `Swapped ${p.adaIn} ADA → ${p.quote.toFixed(2)} USDM` : `Staking with ${p.ticker ?? "a pool"}`, sent.link);
+      logActivity(p.kind === "swap" ? `Swapped ${p.adaIn} ADA → ${p.quote.toFixed(2)} ${p.symbol.replace(/^t/, "")}` : `Staking with ${p.ticker ?? "a pool"}`, sent.link);
       btn.remove();
     } catch (e) {
       note.textContent = errorText(e);

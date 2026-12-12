@@ -33,6 +33,8 @@ describe("SDK, paying each request", () => {
   it("quote and ask send their parameters", async () => {
     const yada = new Yada({ baseUrl: fake.base, credits: false, scheme: fakeScheme });
     expect((await yada.quote(25)).data.adaIn).toBe(25);
+    expect((await yada.quote(25)).data.symbol).toBe("tUSDM");
+    expect((await yada.quote(5, "MIN")).data.symbol).toBe("MIN");
     expect((await yada.ask("best pool?")).data.answer).toBe("You asked: best pool?");
   });
 

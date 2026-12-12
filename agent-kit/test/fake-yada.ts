@@ -110,7 +110,7 @@ function dataFor(url: URL): unknown {
   return url.pathname === "/api/agent/staking"
     ? { network: "preprod", source: "koios", pools: Array.from({ length: Number(url.searchParams.get("count")) }, (_, i) => ({ rank: i + 1 })) }
     : url.pathname === "/api/agent/quote"
-      ? { network: "preprod", adaIn: Number(url.searchParams.get("ada")), expectedOut: 4.2 }
+      ? { network: "preprod", adaIn: Number(url.searchParams.get("ada")), expectedOut: 4.2, symbol: url.searchParams.get("token") ?? "tUSDM" }
       : { network: "preprod", answer: `You asked: ${url.searchParams.get("q")}`, model: "test" };
 }
 

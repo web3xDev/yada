@@ -71,6 +71,14 @@ describe("MCP server", () => {
     expect(body.payment.transaction).toBe(TX);
   });
 
+  it("passes the token to the quote", async () => {
+    const client = await connect();
+    const r = (await client.callTool({ name: "yada_swap_quote", arguments: { ada: 5, token: "MIN" } })) as {
+      content: { text: string }[];
+    };
+    expect(JSON.parse(r.content[0].text).data.symbol).toBe("MIN");
+  });
+
   it("returns errors as tool errors", async () => {
     const client = await connect();
     const r = await client.callTool({ name: "yada_ask", arguments: { question: "" } });

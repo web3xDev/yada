@@ -34,6 +34,14 @@ describe("keyless chat", () => {
     expect(r.reply).toMatch(/Confirm/);
   });
 
+  it("buys MIN when asked, tUSDM otherwise", async () => {
+    const { proposeSwap } = await import("../src/chain");
+    await ask("Swap 10 ADA to MIN");
+    expect(proposeSwap).toHaveBeenLastCalledWith(chain, 10, "MIN");
+    await ask("Swap 10 ADA to USDM, at minimum 6");
+    expect(proposeSwap).toHaveBeenLastCalledWith(chain, 10, null);
+  });
+
   it("understands decimal amounts", async () => {
     const r = await ask("please swap 2,5 ada");
     expect(r.proposals[0]).toMatchObject({ kind: "swap", adaIn: 2.5 });

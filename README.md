@@ -6,7 +6,7 @@
 
 **A friendly AI agent for Cardano. Chat to swap, stake and find the best yields.**
 
-Yada turns plain words ("swap 10 ADA to USDM", "where should I stake?") into real Cardano
+Yada turns plain words ("swap 10 ADA to USDM", "swap 10 ADA to MIN", "where should I stake?") into real Cardano
 transactions. The money sits in the person's own smart wallet, built with the
 [Cardano contracts library](https://github.com/cardano-foundation/contracts-library), and an on-chain
 guard script decides what may leave it. The person signs every move in their own browser wallet, and even
@@ -46,7 +46,15 @@ unsigned transactions and holds no key of theirs. Every spend must pass two scri
    Yada charges no swap fee today; the guard caps any future fee on-chain at 0.3% of the swap.
 2. **`lovelace_spending_limit`** (contracts library) caps ADA leaving per transaction (50 ADA).
 
-So even a compromised signer can at worst make a fair swap that pays the owner. Staking does not touch the
+So a compromised signer can only make swaps that pay the owner, within the per-transaction cap.
+
+**Known limit (found 12 Dec, not yet fixed on-chain):** the guard checks the price against the first
+genuine Minswap pool that holds the order's LP token, but it does not check that this pool's pair matches
+the order. On preprod there is already a genuine pool that trades the ADA/MIN *LP token* itself. A
+compromised signer could point the guard at such a pool and pass a swap with an unfair minimum. The owner
+still gets the proceeds and losses stay within the 50 ADA cap, but the "at most 1% below the live price"
+promise does not hold in that case. Yada's own off-chain code picks the right pool (checks the pair). The
+on-chain fix is to derive the LP token name from the pool's pair and compare. Staking does not touch the
 smart wallet: Yada delegates the owner's own wallet. Full rules: [`spec/yada-guard.md`](spec/yada-guard.md).
 
 More detail: [the web app and chat agent](docs/app.md) · [agent API and agent kit](docs/agent-api.md) ·

@@ -13,7 +13,7 @@ const HELP = `yada: buy Yada's data with x402 on Cardano preprod
 Usage:
   yada routes                 What Yada sells and the price (free)
   yada staking [count]        Best staking pools by recent return (1..10, default 5)
-  yada quote [ada]            Live Minswap quote, ADA to tUSDM (default 10)
+  yada quote [ada] [token]    Live Minswap quote, ADA to tUSDM or MIN (default 10 ADA, tUSDM)
   yada ask "<question>"       Ask Yada's AI a Cardano question
   yada call <path> [k=v ...]  Any paid route, e.g. yada call /api/agent/staking count=3
   yada credits                Prepaid credits left (free)
@@ -80,7 +80,7 @@ export async function main(argv: string[], out = console.log): Promise<number> {
       result = await yada.staking(rest[0] ? Number(rest[0]) : undefined);
       break;
     case "quote":
-      result = await yada.quote(rest[0] ? Number(rest[0]) : undefined);
+      result = await yada.quote(rest[0] ? Number(rest[0]) : undefined, rest[1]);
       break;
     case "ask":
       if (!rest.length) throw new YadaError('Give a question: yada ask "Which pool should I stake with?"');

@@ -124,9 +124,9 @@ export class Yada {
     return this.call<Staking>("/api/agent/staking", { count });
   }
 
-  /** Paid: live Minswap quote for swapping `ada` ADA to tUSDM. */
-  quote(ada = 10): Promise<Paid<Quote>> {
-    return this.call<Quote>("/api/agent/quote", { ada });
+  /** Paid: live Minswap quote for swapping `ada` ADA to `token` ("tUSDM", the default, or "MIN"). */
+  quote(ada = 10, token?: string): Promise<Paid<Quote>> {
+    return this.call<Quote>("/api/agent/quote", { ada, token });
   }
 
   /** Paid: ask Yada's AI a Cardano question (read-only, uses live data). */

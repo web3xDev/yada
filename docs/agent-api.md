@@ -4,7 +4,7 @@
 |---|---|
 | `GET /api/agent` | Free: the list of paid routes and prices |
 | `GET /api/agent/staking?count=5` | Staking pools ranked by recent return |
-| `GET /api/agent/quote?ada=10` | Live Minswap quote, ADA to tUSDM |
+| `GET /api/agent/quote?ada=10&token=MIN` | Live Minswap quote, ADA to tUSDM (default) or MIN |
 | `GET /api/agent/ask?q=...` | Paid inference: Yada's AI answers a Cardano question with live data (read-only, needs `ANTHROPIC_API_KEY`) |
 | `GET /api/agent/credits` | Paid (10 ADA): a pack of 100 prepaid credits, answered as a token |
 | `GET /api/agent/credits/balance` | Free: prepaid credits left on the token in `x-yada-credits` |
