@@ -89,7 +89,22 @@ describe("paying for the AI", () => {
     const body = await res.json();
     expect(JSON.stringify(body)).not.toContain("internal");
     expect(body.retry.header).toBe("x-yada-credits");
-    expect(credits.balance(body.retry.token)).toBe(1);
+    expect(credits.balance(body.retry.token)).toBe(30); // enough for one more question
+  });
+
+  it("a question takes 30 credits, other routes 1", async () => {
+    const { token } = credits.issue({}, 40);
+    const withToken = (path: string) => agentApi(new Request(`http://localhost${path}`, { headers: { "x-yada-credits": token } }));
+    const res = await withToken("/api/agent/ask?q=where+to+stake");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-yada-credits-left")).toBe("10");
+    expect((await withToken("/api/agent/staking")).headers.get("x-yada-credits-left")).toBe("9");
+    ask.mockRejectedValueOnce(new Error("overloaded"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failed = await withToken("/api/agent/ask?q=where+to+stake");
+    spy.mockRestore();
+    expect(failed.status).toBe(500);
+    expect(credits.balance(token)).toBe(9); // too few for a question: the token is left alone, a payment pays
   });
 
   it("cheap routes still answer first and settle after", async () => {

@@ -72,14 +72,15 @@ describe("agent API (x402)", () => {
 describe("prepaid credits", () => {
   const withToken = (token: string) => ({ headers: { "x-yada-credits": token } });
 
-  it("sells a pack for 1 ADA through x402", async () => {
+  it("sells a pack for 10 ADA through x402", async () => {
     const index = await (await fetch(`${base}/api/agent`)).json();
-    expect(index.credits).toMatchObject({ buy: "GET /api/agent/credits", price: "1 ADA", requests: 3 });
+    expect(index.credits).toMatchObject({ buy: "GET /api/agent/credits", price: "10 ADA", requests: 3 });
+    expect(index.credits.perRequest).toMatchObject({ "GET /api/agent/staking": 1, "GET /api/agent/ask": 30 });
     const res = await fetch(`${base}/api/agent/credits`);
     expect(res.status).toBe(402);
     const required = JSON.parse(Buffer.from(res.headers.get("payment-required")!, "base64").toString("utf-8"));
     expect(required.accepts).toHaveLength(1);
-    expect(required.accepts[0]).toMatchObject({ asset: "lovelace", amount: "1000000", payTo: TREASURY });
+    expect(required.accepts[0]).toMatchObject({ asset: "lovelace", amount: "10000000", payTo: TREASURY });
   });
 
   it("answers with a token instead of a payment, one credit each", async () => {
@@ -100,6 +101,26 @@ describe("prepaid credits", () => {
     const res = await fetch(`${base}/api/agent/staking`, withToken(token));
     expect(res.status).toBe(402);
     expect(res.headers.get("x-yada-credits-left")).toBe("0");
+  });
+
+  it("asks for payment when a token has too few credits for a question", async () => {
+    process.env.ANTHROPIC_API_KEY = "test";
+    const { token } = credits.issue({}); // 3 credits; a question takes 30
+    const res = await fetch(`${base}/api/agent/ask?q=hi`, withToken(token));
+    expect(res.status).toBe(402);
+    expect(res.headers.get("x-yada-credits-left")).toBe("3");
+    expect(credits.balance(token)).toBe(3);
+    const accepts = (r: Response) =>
+      JSON.parse(Buffer.from(r.headers.get("payment-required")!, "base64").toString("utf-8")).accepts as {
+        asset: string;
+        amount: string;
+      }[];
+    const usdm = (r: Response) => BigInt(accepts(r).find((a) => a.asset !== "lovelace")!.amount);
+    const ada = (r: Response) => accepts(r).find((a) => a.asset === "lovelace")!.amount;
+    const cheap = await fetch(`${base}/api/agent/staking`);
+    expect(usdm(res)).toBe(usdm(cheap) * 50n); // $0.50 against $0.01
+    expect(ada(res)).toBe("3000000");
+    expect(ada(cheap)).toBe("1000000");
   });
 
   it("treats an unknown token like no token", async () => {

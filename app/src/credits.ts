@@ -1,8 +1,8 @@
-// Prepaid credits for the agent API. One x402 payment of 1 ADA buys a pack of
-// requests (10 by default), so a request costs about 0.1 ADA (about 1 cent) instead of the
+// Prepaid credits for the agent API. One x402 payment of 10 ADA buys a pack of
+// credits (100 by default), so a data request costs about 0.1 ADA instead of the
 // ~1 ADA that every separate Cardano payment needs (the minimum an output must
-// hold). The agent gets a secret token and sends it with later requests; each
-// one takes a credit. Only a hash of the token is stored.
+// hold); a question to the AI takes 30. The agent gets a secret token and sends
+// it with later requests; each one takes its credits. Only a hash of the token is stored.
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -13,8 +13,8 @@ export const CREDITS_HEADER = "x-yada-credits";
 export const CREDITS_LEFT_HEADER = "x-yada-credits-left";
 
 export function packSize(): number {
-  const n = Number(process.env.YADA_CREDITS_PER_PACK ?? 10);
-  return Number.isInteger(n) && n > 0 ? n : 10;
+  const n = Number(process.env.YADA_CREDITS_PER_PACK ?? 100);
+  return Number.isInteger(n) && n > 0 ? n : 100;
 }
 
 type Entry = { left: number; bought: number; payer?: string; transaction?: string; created: string };
@@ -62,20 +62,20 @@ export function issue(
   return { token, credits };
 }
 
-/** Takes one credit. Returns the credits left after it, or null if the token is unknown or empty. */
-export function spend(token: string): number | null {
+/** Takes `n` credits (default 1). Returns the credits left after it, or null if the token is unknown or has fewer than `n`. */
+export function spend(token: string, n = 1): number | null {
   const e = load()[hash(token)];
-  if (!e || e.left <= 0) return null;
-  e.left -= 1;
+  if (!e || e.left < n) return null;
+  e.left -= n;
   save();
   return e.left;
 }
 
-/** Gives a credit back (the request failed on Yada's side). */
-export function refund(token: string): number | null {
+/** Gives `n` credits back (default 1; the request failed on Yada's side). */
+export function refund(token: string, n = 1): number | null {
   const e = load()[hash(token)];
   if (!e) return null;
-  e.left = Math.min(e.bought, e.left + 1);
+  e.left = Math.min(e.bought, e.left + n);
   save();
   return e.left;
 }

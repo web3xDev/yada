@@ -23,23 +23,29 @@ import { swapQuote } from "./quote";
 // Yada runs its own facilitator (verify + broadcast) over Koios.
 //
 // Every Cardano payment must move ~1 ADA (the minimum an output holds), so a
-// single request costs 1 ADA. To make requests cheap, an agent can instead buy
-// a pack of credits once (GET /api/agent/credits, 1 ADA for 10 requests) and
-// send the token it gets in the x-yada-credits header: each request then takes
-// one credit and needs no payment of its own. See credits.ts.
+// single data request costs 1 ADA and a question to the AI 3 ADA. To make
+// requests cheap, an agent can instead buy a pack of credits once
+// (GET /api/agent/credits, 10 ADA for 100 credits) and send the token it gets in
+// the x-yada-credits header: each request then takes its credits (1 for data,
+// 30 for the AI) and needs no payment of its own. See credits.ts.
 
 const NETWORK = "cardano:preprod";
 const KOIOS_URL = KOIOS.preprod;
 
-/** Price per request: 1 cent in tUSDM, or 1 ADA (a Cardano output needs ~1 ADA minimum). */
+/** A data request paid on its own: 1 cent in tUSDM, or 1 ADA (a Cardano output needs ~1 ADA minimum). */
 const PRICE_USDM = "$0.01";
-const PRICE_LOVELACE = { amount: "1000000", asset: "lovelace" };
+const PRICE_ADA = 1;
+const lovelace = (ada: number) => ({ amount: String(Math.round(ada * 1_000_000)), asset: "lovelace" });
+
+/** A pack of credits costs 10 ADA and holds packSize() credits (100 by default): 0.1 ADA a credit. */
+const PACK_ADA = 10;
 
 /** Buys a pack of credits; priced in ADA only. */
 const CREDITS_PATH = "/api/agent/credits";
 const CREDITS_BALANCE_PATH = "/api/agent/credits/balance";
 const creditsDescription = () =>
-  `Buy ${packSize()} prepaid requests for 1 ADA (about ${(1 / packSize()).toFixed(3)} ADA each). ` +
+  `Buy ${packSize()} prepaid credits for ${PACK_ADA} ADA (about ${(PACK_ADA / packSize()).toFixed(3)} ADA each; ` +
+  `a data request takes 1, a question to Yada's AI ${ASK_CREDITS}). ` +
   `Answers { token, credits }; send the token in the ${CREDITS_HEADER} header with any paid route instead of paying again.`;
 
 type PaidRoute = {
@@ -50,12 +56,20 @@ type PaidRoute = {
    * never gets a free answer.
    */
   settleFirst?: boolean;
+  /** Credits one request takes (default 1). */
+  credits?: number;
+  /** Price paid on its own, without credits (default PRICE_USDM in tUSDM, or PRICE_ADA). */
+  usdm?: string;
+  ada?: number;
   /** Checked before asking for payment, so a bad request or a missing service never costs the agent. */
   precheck?: (url: URL) => string | null;
   handler: (url: URL) => Promise<unknown>;
 };
 
 const MAX_QUESTION = 1000;
+/** The AI costs Yada the most, so a question costs about $0.50: 30 credits, or 3 ADA on its own. */
+const ASK_CREDITS = 30;
+const costOf = (r: PaidRoute) => r.credits ?? 1;
 
 const PAID: Record<string, PaidRoute> = {
   "/api/agent/staking": {
@@ -83,6 +97,9 @@ const PAID: Record<string, PaidRoute> = {
       return chatAvailable() ? null : "Yada's AI is not configured on this server.";
     },
     settleFirst: true,
+    credits: ASK_CREDITS,
+    usdm: "$0.50",
+    ada: 3,
     handler: async (url) => ({ network: "preprod", ...(await ask((url.searchParams.get("q") ?? "").trim())) }),
   },
 };
@@ -122,8 +139,8 @@ async function httpServer(): Promise<x402HTTPResourceServer> {
       mimeType: "application/json",
       serviceName: "Yada",
       accepts: [
-        { scheme: "exact", network: NETWORK, payTo, price: PRICE_USDM, maxTimeoutSeconds: 600, extra },
-        { scheme: "exact", network: NETWORK, payTo, price: PRICE_LOVELACE, maxTimeoutSeconds: 600, extra },
+        { scheme: "exact", network: NETWORK, payTo, price: r.usdm ?? PRICE_USDM, maxTimeoutSeconds: 600, extra },
+        { scheme: "exact", network: NETWORK, payTo, price: lovelace(r.ada ?? PRICE_ADA), maxTimeoutSeconds: 600, extra },
       ],
     };
   }
@@ -131,7 +148,7 @@ async function httpServer(): Promise<x402HTTPResourceServer> {
     description: creditsDescription(),
     mimeType: "application/json",
     serviceName: "Yada",
-    accepts: [{ scheme: "exact", network: NETWORK, payTo, price: PRICE_LOVELACE, maxTimeoutSeconds: 600, extra }],
+    accepts: [{ scheme: "exact", network: NETWORK, payTo, price: lovelace(PACK_ADA), maxTimeoutSeconds: 600, extra }],
   };
   const s = new x402HTTPResourceServer(server, routes);
   await s.initialize();
@@ -175,13 +192,21 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
   if (url.pathname === "/api/agent/" || url.pathname === "/api/agent") {
     return json(200, {
       service: "Yada agent API",
-      payment: { protocol: "x402", network: NETWORK, price: [PRICE_USDM + " (tUSDM)", "1 ADA"] },
+      payment: {
+        protocol: "x402",
+        network: NETWORK,
+        price: [PRICE_USDM + " (tUSDM)", `${PRICE_ADA} ADA`],
+        perRequest: Object.fromEntries(
+          Object.entries(PAID).map(([p, r]) => [`GET ${p}`, [`${r.usdm ?? PRICE_USDM} (tUSDM)`, `${r.ada ?? PRICE_ADA} ADA`]]),
+        ),
+      },
       credits: {
         buy: `GET ${CREDITS_PATH}`,
-        price: "1 ADA",
+        price: `${PACK_ADA} ADA`,
         requests: packSize(),
         header: CREDITS_HEADER,
         balance: `GET ${CREDITS_BALANCE_PATH}`,
+        perRequest: Object.fromEntries(Object.entries(PAID).map(([p, r]) => [`GET ${p}`, costOf(r)])),
       },
       routes: Object.fromEntries([
         ...Object.entries(PAID).map(([p, r]) => [`GET ${p}`, r.description]),
@@ -201,23 +226,24 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
   const problem = route?.precheck?.(url);
   if (problem) return json(problem.includes("not configured") ? 503 : 400, { error: problem });
 
-  // Prepaid: a token with credits left pays for this request, with no new payment.
+  // Prepaid: a token with enough credits left pays for this request, with no new payment.
   if (route && token) {
-    const left = spend(token);
+    const left = spend(token, costOf(route));
     if (left !== null) {
       let body: unknown;
       try {
         body = await route.handler(url);
       } catch (e) {
-        const back = refund(token);
+        const back = refund(token, costOf(route));
         const { status, message } = publicError(e, "agent");
         return json(status, { error: message }, { [CREDITS_LEFT_HEADER]: String(back ?? 0) });
       }
       return json(200, body, { [CREDITS_LEFT_HEADER]: String(left) });
     }
-    // Unknown or used up: fall through to the normal 402, which says so.
+    // Unknown, used up or too few left for this route: fall through to the normal 402, which says so.
   }
-  const tokenHeaders: Record<string, string> = route && token ? { [CREDITS_LEFT_HEADER]: "0" } : {};
+  const tokenHeaders: Record<string, string> =
+    route && token ? { [CREDITS_LEFT_HEADER]: String(balance(token) ?? 0) } : {};
 
   http ??= httpServer();
   let s: x402HTTPResourceServer;
@@ -258,7 +284,7 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
       return json(200, await route.handler(url), settled.headers);
     } catch (e) {
       const { status, message } = publicError(e, "agent");
-      const retry = issue({ payer: settled.payer, transaction: settled.transaction }, 1);
+      const retry = issue({ payer: settled.payer, transaction: settled.transaction }, costOf(route));
       return json(status, { error: message, retry: { ...retry, header: CREDITS_HEADER } }, settled.headers);
     }
   }

@@ -16,17 +16,17 @@ Usage:
   yada quote [ada]            Live Minswap quote, ADA to tUSDM (default 10)
   yada ask "<question>"       Ask Yada's AI a Cardano question
   yada call <path> [k=v ...]  Any paid route, e.g. yada call /api/agent/staking count=3
-  yada credits                Prepaid requests left (free)
-  yada credits buy            Buy a pack of prepaid requests now (1 ADA)
+  yada credits                Prepaid credits left (free)
+  yada credits buy            Buy a pack of prepaid credits now (10 ADA)
 
 Options:
   --url <url>      Yada's address (default: YADA_URL or http://localhost:5173)
-  --max-ada <n>    Never pay more than this per request (default: YADA_MAX_ADA or 1)
+  --max-ada <n>    Never pay more than this per request (default: YADA_MAX_ADA or 10)
   --json           Print only the JSON answer
-  --no-credits     Pay this request on its own (1 ADA) instead of using prepaid credits
+  --no-credits     Pay this request on its own (1 ADA, 3 for ask) instead of using prepaid credits
 
-Prepaid credits: the first paid call buys a pack (1 ADA for 10 requests) and later
-calls spend one credit each, so a request costs about 0.1 ADA (about 1 cent). The token is kept in
+Prepaid credits: the first paid call buys a pack (10 ADA for 100 credits) and later
+calls spend from it: 1 credit (about 0.1 ADA) for staking or a quote, 30 for ask. The token is kept in
 ~/.yada/credits.json (YADA_CREDITS_FILE); YADA_CREDITS=off turns credits off.
 
 Wallet: AGENT_MNEMONIC (or MNEMONIC), account AGENT_ACCOUNT (default 0). Read from the
@@ -69,11 +69,11 @@ export async function main(argv: string[], out = console.log): Promise<number> {
         const pack = await yada.buyCredits();
         if (!pack) throw new YadaError("This Yada does not sell prepaid credits.");
         if (json) out(JSON.stringify({ credits: pack.credits, payment: pack.payment }, null, 2));
-        else out(`Bought ${pack.credits} prepaid requests${pack.payment ? `: ${pack.payment.explorer ?? pack.payment.transaction}` : ""}`);
+        else out(`Bought ${pack.credits} prepaid credits${pack.payment ? `: ${pack.payment.explorer ?? pack.payment.transaction}` : ""}`);
         return 0;
       }
       const left = await yada.creditsLeft();
-      out(json ? JSON.stringify({ credits: left }) : `${left} prepaid requests left`);
+      out(json ? JSON.stringify({ credits: left }) : `${left} prepaid credits left`);
       return 0;
     }
     case "staking":
@@ -103,8 +103,8 @@ export async function main(argv: string[], out = console.log): Promise<number> {
     const d = data as { answer?: unknown };
     out(typeof d?.answer === "string" ? d.answer : JSON.stringify(data, null, 2));
     const link = payment ? payment.explorer ?? payment.transaction : "";
-    if (credits?.bought) out(`\nBought ${credits.bought} prepaid requests for 1 ADA: ${link}\nUsed 1, ${credits.left} left.`);
-    else if (credits) out(`\nPaid with a prepaid request, ${credits.left} left.`);
+    if (credits?.bought) out(`\nBought ${credits.bought} prepaid credits for 10 ADA: ${link}\n${credits.left} left.`);
+    else if (credits) out(`\nPaid with prepaid credits, ${credits.left} left.`);
     else if (payment) out(`\nPaid 1 request: ${link}`);
   }
   return 0;

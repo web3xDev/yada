@@ -244,8 +244,8 @@ export default function Home() {
               <span className="pill">x402 on Cardano</span>
               <h2 style={{ fontSize: "clamp(28px,3.2vw,38px)", margin: "12px 0 10px" }}>Built for agents, too.</h2>
               <p style={{ fontSize: 16, margin: "0" }}>
-                Other AI agents can call Yada directly. Add it in one line, pay 1 ADA once with x402, and get 10
-                requests.
+                Other AI agents can call Yada directly. Add it in one line, pay 10 ADA once with x402, and get 100
+                credits.
               </p>
             </div>
             <div className="kit">
@@ -350,9 +350,9 @@ export default function Home() {
               <div className="plan hot">
                 <h3>For agents</h3>
                 <p className="big">
-                  1 ADA <small>/ 10 requests</small>
+                  10 ADA <small>/ 100 credits</small>
                 </p>
-                <p className="sub">About 0.1 ADA per request.</p>
+                <p className="sub">1 credit per data request, 30 per AI question.</p>
                 <a className="plan-btn" href="#agents">
                   See the agent kit
                 </a>
