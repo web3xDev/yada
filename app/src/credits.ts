@@ -46,11 +46,17 @@ function save(): void {
   renameSync(tmp, path);
 }
 
-/** Called once a pack's payment has settled: a new token with a full pack. */
-export function issue(payment: { payer?: string; transaction?: string }): { token: string; credits: number } {
+/**
+ * Called once a pack's payment has settled: a new token with a full pack.
+ * `credits` is less only for a make-good (a paid request that failed after
+ * its payment went through gets one free retry).
+ */
+export function issue(
+  payment: { payer?: string; transaction?: string },
+  credits = packSize(),
+): { token: string; credits: number } {
   const s = load();
   const token = `yada_${randomBytes(24).toString("base64url")}`;
-  const credits = packSize();
   s[hash(token)] = { left: credits, bought: credits, ...payment, created: new Date().toISOString() };
   save();
   return { token, credits };

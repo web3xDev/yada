@@ -28,6 +28,7 @@ import {
 } from "yada-off-chain/node";
 
 import { type Network, stakeStatus } from "./data";
+import { UserError } from "./errors";
 
 // Two ways to use Yada:
 //
@@ -234,10 +235,10 @@ const NO_WALLET = "You don't have a Yada wallet yet. Set one up with the button 
 
 export async function proposeSwap(s: Session, adaIn: number): Promise<Proposal> {
   const d = s.user.descriptor;
-  if (!d) throw new Error(NO_WALLET);
-  if (!(adaIn >= 1)) throw new Error("Swap at least 1 ADA.");
+  if (!d) throw new UserError(NO_WALLET);
+  if (!(adaIn >= 1)) throw new UserError("Swap at least 1 ADA.");
   const limit = Number(d.spendLimit) / 1e6 - 4.5;
-  if (adaIn > limit) throw new Error(`This wallet's on-chain limit allows at most ${limit} ADA per swap.`);
+  if (adaIn > limit) throw new UserError(`This wallet's on-chain limit allows at most ${limit} ADA per swap.`);
   const { pool } = await fetchPool(s.provider, ADA_TUSDM_PREPROD, MINSWAP_PREPROD.poolPolicy);
   const amountIn = BigInt(Math.round(adaIn * 1e6));
   const quoted = quote(pool, "AToB", amountIn);
@@ -256,8 +257,8 @@ export async function proposeSwap(s: Session, adaIn: number): Promise<Proposal> 
 }
 
 export async function proposeStake(s: Session, poolId: string, ticker: string | null): Promise<Proposal> {
-  if (!/^pool1[0-9a-z]{50,}$/.test(poolId)) throw new Error("Not a pool id.");
-  if (!s.user.reward) throw new Error("Your wallet has no staking address, so it can't stake.");
+  if (!/^pool1[0-9a-z]{50,}$/.test(poolId)) throw new UserError("Not a pool id.");
+  if (!s.user.reward) throw new UserError("Your wallet has no staking address, so it can't stake.");
   const status = await stakeStatus(s.env.network as Network, s.user.reward);
   return remember({
     id: randomUUID(),
@@ -277,8 +278,8 @@ export function getProposal(id: string): Proposal | undefined {
 
 function takeProposal(id: string, mode: User["kind"], owner: string): Proposal {
   const p = proposals.get(id);
-  if (!p || Date.now() - p.createdAt > PROPOSAL_TTL_MS) throw new Error("This offer expired. Ask again.");
-  if (p.mode !== mode || p.owner !== owner) throw new Error("This offer was made for another wallet. Ask again.");
+  if (!p || Date.now() - p.createdAt > PROPOSAL_TTL_MS) throw new UserError("This offer expired. Ask again.");
+  if (p.mode !== mode || p.owner !== owner) throw new UserError("This offer was made for another wallet. Ask again.");
   proposals.delete(id);
   return p;
 }
@@ -290,10 +291,10 @@ async function proposalParts(s: Session, p: Proposal): Promise<PartEntry[]> {
     return delegateParts(s.user.reward!, p.poolId, !p.needsRegistration);
   }
   const d = s.user.descriptor;
-  if (!d) throw new Error(NO_WALLET);
+  if (!d) throw new UserError(NO_WALLET);
   const walletUtxo = await yadaWalletUtxo(s, d);
   const settings = await settingsUtxo(s, d);
-  if (!walletUtxo || !settings) throw new Error("Your Yada wallet isn't on-chain yet. Wait a minute and try again.");
+  if (!walletUtxo || !settings) throw new UserError("Your Yada wallet isn't on-chain yet. Wait a minute and try again.");
   const { utxo: poolUtxo, pool } = await fetchPool(s.provider, ADA_TUSDM_PREPROD, MINSWAP_PREPROD.poolPolicy);
   return swapAdaParts(d, {
     walletUtxo,
@@ -312,7 +313,7 @@ async function proposalParts(s: Session, p: Proposal): Promise<PartEntry[]> {
 /** Build `parts`, paid by the person, unsigned (their wallet signs). */
 export async function buildForUser(s: Session, parts: PartEntry[]): Promise<string> {
   const utxos = await userUtxos(s);
-  if (utxos.length === 0) throw new Error("Your wallet is empty. Get test ADA from the preprod faucet first.");
+  if (utxos.length === 0) throw new UserError("Your wallet is empty. Get test ADA from the preprod faucet first.");
   const builder = new TxBuilder({ network: s.network, provider: s.provider });
   const { tx } = await builder.build(parts, { payer: { changeAddress: s.user.owner, utxos } });
   return tx;
@@ -329,8 +330,8 @@ let busy = false;
 /** Demo mode: carry out a confirmed proposal. One at a time: the demo wallet is shared. */
 export async function execute(c: Chain, id: string): Promise<{ txHash: string; link: string }> {
   const demo = c.demo;
-  if (!demo) throw new Error("This server has no demo wallet. Connect your own wallet instead.");
-  if (busy) throw new Error("Yada is finishing another transaction. Try again in a minute.");
+  if (!demo) throw new UserError("This server has no demo wallet. Connect your own wallet instead.", 503);
+  if (busy) throw new UserError("Yada is finishing another transaction. Try again in a minute.", 409);
   const p = takeProposal(id, "demo", demo.user.owner);
   busy = true;
   try {

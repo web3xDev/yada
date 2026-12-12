@@ -2,6 +2,7 @@ import "./env";
 
 import { chat, chatAvailable, type ChatTurn } from "./agent";
 import { type Chain, execute, getChain, getProposal, proposalTx, type Session } from "./chain";
+import { publicError, UserError } from "./errors";
 import { simpleChat } from "./fallback";
 import { forward, livePath, liveStatus, liveUrl, warmUp } from "./live";
 import { depositTx, identify, isConfirmed, setupTx, status, submitSigned, withdrawTx } from "./user";
@@ -22,36 +23,70 @@ function send(status: number, body: unknown): Response {
 }
 
 // Request bodies are read once, up front, so a request handed to the live
-// Yada (see live.ts) can still be answered here if that fails.
-const MAX_BODY = 64_000;
+// Yada (see live.ts) can still be answered here if that fails. A body over
+// MAX_BODY is refused before it is read (by its content-length) or as soon as
+// the stream passes the limit, so a huge upload is never held in memory.
+export const MAX_BODY = 64_000;
+const TOO_LARGE = () => new UserError("Request too large.", 413);
 const bodies = new WeakMap<Request, string>();
-async function readBody(req: Request): Promise<string> {
-  let text = bodies.get(req);
-  if (text === undefined) {
-    text = await req.text();
-    if (text.length > MAX_BODY) throw new Error("Request too large");
-    bodies.set(req, text);
+
+export async function readBody(req: Request): Promise<string> {
+  const kept = bodies.get(req);
+  if (kept !== undefined) return kept;
+  const declared = Number(req.headers.get("content-length"));
+  if (declared > MAX_BODY) throw TOO_LARGE();
+  let text = "";
+  if (req.body) {
+    const reader = req.body.getReader();
+    const decoder = new TextDecoder();
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) {
+        await reader.cancel().catch(() => {});
+        throw TOO_LARGE();
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
   }
+  bodies.set(req, text);
   return text;
 }
 
 async function readJson(req: Request): Promise<any> {
   const text = await readBody(req);
-  return text ? JSON.parse(text) : {};
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new UserError("The request isn't valid JSON.");
+  }
 }
 
 // A small per-IP budget on the chat API, so a public demo can't burn the key.
+// Expired entries are swept as new ones arrive, so the map can't grow forever.
+const HOUR = 3_600_000;
 const hits = new Map<string, { n: number; since: number }>();
-function allowed(ip: string, perHour = 40): boolean {
-  const now = Date.now();
+let swept = 0;
+export function allowed(ip: string, perHour = 40, now = Date.now()): boolean {
+  if (now - swept > 60_000 || hits.size > 50_000) {
+    for (const [k, h] of hits) if (now - h.since > HOUR) hits.delete(k);
+    swept = now;
+  }
   const h = hits.get(ip);
-  if (!h || now - h.since > 3_600_000) {
+  if (!h || now - h.since > HOUR) {
     hits.set(ip, { n: 1, since: now });
     return true;
   }
   h.n += 1;
   return h.n <= perHour;
 }
+
+/** How many entries the rate limiter holds (for tests). */
+export const rateLimitEntries = () => hits.size;
 
 // A cap on AI chat replies for the whole server per UTC day, so a public demo
 // can't run up the AI bill. Past it, the chat answers in keyless mode.
@@ -174,14 +209,25 @@ export async function handle(req: Request, ip = "?"): Promise<Response> {
 
     return send(404, { error: "Not found" });
   } catch (e) {
-    console.error(e);
-    return send(500, { error: e instanceof Error ? e.message : "Something went wrong" });
+    const { status, message } = publicError(e);
+    return send(status, { error: message });
   }
 }
 
-/** The caller's address: the first x-forwarded-for hop (set by the host's proxy), else unknown. */
+/**
+ * The caller's address, for the rate limits. The host's proxy (Railway's
+ * edge) appends the address it saw to x-forwarded-for, after anything the
+ * caller sent in that header themselves, so only the entries it added are
+ * trusted: YADA_PROXY_HOPS of them (default 1), counted from the right.
+ */
 export function clientIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "?";
+  const hops = Math.max(1, Math.floor(Number(process.env.YADA_PROXY_HOPS)) || 1);
+  const chain = (req.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (chain.length > 0) return chain[Math.max(0, chain.length - hops)];
+  return req.headers.get("x-real-ip")?.trim() || "?";
 }
 
 // Find out early whether the live Yada is up, so the first page load already

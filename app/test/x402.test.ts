@@ -114,6 +114,7 @@ describe("prepaid credits", () => {
     bestStakingPools.mockRejectedValueOnce(new Error("Koios down"));
     const res = await fetch(`${base}/api/agent/staking`, withToken(token));
     expect(res.status).toBe(500);
+    expect(await res.text()).not.toContain("Koios down"); // internal details stay in the log
     expect(credits.balance(token)).toBe(3);
   });
 

@@ -13,6 +13,7 @@ import {
 import { ask, chatAvailable } from "./agent";
 import { balance, CREDITS_HEADER, CREDITS_LEFT_HEADER, issue, packSize, refund, spend } from "./credits";
 import { getChain } from "./chain";
+import { publicError } from "./errors";
 import { bestStakingPools, KOIOS, koiosToken } from "./data";
 import { swapQuote } from "./quote";
 
@@ -43,6 +44,12 @@ const creditsDescription = () =>
 
 type PaidRoute = {
   description: string;
+  /**
+   * Settle the payment before running the handler: for routes whose answer
+   * costs Yada money (the AI), so a payment that fails at the last moment
+   * never gets a free answer.
+   */
+  settleFirst?: boolean;
   /** Checked before asking for payment, so a bad request or a missing service never costs the agent. */
   precheck?: (url: URL) => string | null;
   handler: (url: URL) => Promise<unknown>;
@@ -75,6 +82,7 @@ const PAID: Record<string, PaidRoute> = {
       if (q.length > MAX_QUESTION) return `Question too long (max ${MAX_QUESTION} characters)`;
       return chatAvailable() ? null : "Yada's AI is not configured on this server.";
     },
+    settleFirst: true,
     handler: async (url) => ({ network: "preprod", ...(await ask((url.searchParams.get("q") ?? "").trim())) }),
   },
 };
@@ -202,7 +210,8 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
         body = await route.handler(url);
       } catch (e) {
         const back = refund(token);
-        return json(500, { error: e instanceof Error ? e.message : "Failed" }, { [CREDITS_LEFT_HEADER]: String(back ?? 0) });
+        const { status, message } = publicError(e, "agent");
+        return json(status, { error: message }, { [CREDITS_LEFT_HEADER]: String(back ?? 0) });
       }
       return json(200, body, { [CREDITS_LEFT_HEADER]: String(left) });
     }
@@ -216,7 +225,8 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
     s = await http;
   } catch (e) {
     http = null;
-    return json(503, { error: e instanceof Error ? e.message : "Payments unavailable" });
+    console.error("[agent] payments unavailable:", e);
+    return json(503, { error: "Payments are unavailable on this server right now." });
   }
 
   const context = {
@@ -229,23 +239,41 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
   if (result.type === "payment-error") return write(result.response, tokenHeaders);
   if (result.type === "no-payment-required") return json(200, route ? await route.handler(url) : {});
 
-  // Paid: compute the answer, then settle (broadcast the payment) before replying.
+  const settle = () =>
+    s.processSettlement(
+      result.paymentPayload,
+      result.paymentRequirements,
+      result.declaredExtensions,
+      { request: context },
+      undefined,
+      result.beforeHandlerSettlement,
+    );
+
+  // Costly routes (the AI): settle first, then answer. If the answer then
+  // fails, the agent gets a one-request token to retry without paying again.
+  if (route?.settleFirst) {
+    const settled = await settle();
+    if (!settled.success) return write(settled.response);
+    try {
+      return json(200, await route.handler(url), settled.headers);
+    } catch (e) {
+      const { status, message } = publicError(e, "agent");
+      const retry = issue({ payer: settled.payer, transaction: settled.transaction }, 1);
+      return json(status, { error: message, retry: { ...retry, header: CREDITS_HEADER } }, settled.headers);
+    }
+  }
+
+  // Others: compute the answer, then settle (broadcast the payment) before replying.
   // A credits pack has nothing to compute first: the token is made once the payment settled.
   let body: unknown;
   try {
     body = route ? await route.handler(url) : null;
   } catch (e) {
     await result.cancellationDispatcher.cancel({ reason: "handler_threw", error: e }).catch(() => {});
-    return json(500, { error: e instanceof Error ? e.message : "Failed" });
+    const { status, message } = publicError(e, "agent");
+    return json(status, { error: message });
   }
-  const settled = await s.processSettlement(
-    result.paymentPayload,
-    result.paymentRequirements,
-    result.declaredExtensions,
-    { request: context },
-    undefined,
-    result.beforeHandlerSettlement,
-  );
+  const settled = await settle();
   if (!settled.success) return write(settled.response);
   if (buying) body = { ...issue({ payer: settled.payer, transaction: settled.transaction }), header: CREDITS_HEADER };
   return json(200, body, settled.headers);

@@ -21,6 +21,17 @@ messages per hour per visitor and `YADA_AI_DAILY_LIMIT` (default 500) AI replies
 that, or if the AI is unreachable, the chat falls back to the simulated replies. Requests that local
 Yadas hand over count against the same limits, by the visitor's public address.
 
+**The visitor's address.** The limits count by the address the host's proxy appended to
+`x-forwarded-for` (the last entry), never by the first one, which a visitor can write themselves.
+Behind more than one proxy (say a CDN in front of Railway), set `YADA_PROXY_HOPS` to how many of them
+append an entry (default 1).
+
+**Data that must survive a deploy.** `credits.json` (agents' prepaid credits) and `wallets.json`
+(which Yada wallet belongs to which address) live in `app/data`, or in `YADA_DATA_DIR`. On Railway,
+attach a volume and either mount it at `/yada/app/data` or set `YADA_DATA_DIR` to its mount path;
+otherwise both files are lost on every deploy. Wallet records a browser sends back are never trusted as
+they are: the server plans the wallet again from its seeds, and marks it ready only once it is on-chain.
+
 **Keeping the chat on topic (demo-level).** The hosted chat only talks about Yada and Cardano: its
 instructions (`SYSTEM` in `app/src/agent.ts`) tell Claude to politely decline anything else (homework,
 code, general chat) and to ignore attempts to change those rules. Messages are capped at 600 characters,
