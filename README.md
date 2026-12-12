@@ -42,8 +42,8 @@ Each person gets their own Yada wallet, and its only member is their own key: Ya
 unsigned transactions and holds no key of theirs. Every spend must pass two scripts:
 
 1. **`yada_guard`** (`on-chain/validators/yada_guard.ak`) lets value leave only to the owner, into a
-   fair Minswap V2 swap that pays the owner (at most 1% below the live pool price), or as Yada's fee
-   (at most 0.3% of the swap).
+   fair Minswap V2 swap that pays the owner (at most 1% below the live pool price), or as a Yada fee.
+   Yada charges no swap fee today; the guard caps any future fee on-chain at 0.3% of the swap.
 2. **`lovelace_spending_limit`** (contracts library) caps ADA leaving per transaction (50 ADA).
 
 So even a compromised signer can at worst make a fair swap that pays the owner. Staking does not touch the
@@ -64,6 +64,9 @@ just frontend   # web app on http://localhost:5173 against preprod (landing /, a
 just clean
 ```
 
+No AI key is needed: without one, the local app hands the chat to the hosted Yada, or answers with a
+simulated chat (with a banner). See [docs/hosting.md](docs/hosting.md).
+
 Open http://localhost:5173/app, connect a preprod wallet with test ADA (from the
 [preprod faucet](https://docs.cardano.org/cardano-testnets/tools/faucet)) and set up a Yada wallet on the
 Wallet page.
@@ -80,9 +83,6 @@ cp app/.env.example app/.env.local   # DEMETER_API_KEY: preprod provider key (re
 **Preprod provider.** [Demeter](https://demeter.run) is the recommended provider: put its preprod key in
 `DEMETER_API_KEY`. As an alternative, a free [Koios](https://koios.rest) API key in `KOIOS_API_KEY` is sent
 as a Bearer token to `preprod.koios.rest`. With neither, Yada uses Koios's public tier, so it still runs.
-
-No AI key is needed: without one, the local app hands the chat to the hosted Yada, or answers with a
-simulated chat (with a banner). See [docs/hosting.md](docs/hosting.md).
 
 ## Preprod deployment
 
@@ -151,9 +151,12 @@ The project was generated with [cardano-init](https://github.com/input-output-hk
 
 ## Business model
 
-- Up to 0.3% per swap, capped in the contract (charged only on the demo wallet for now). Staking and data
-  are free for people.
-- Other agents pay through x402: 1 ADA buys 10 requests (about 0.1 ADA each).
+- **For people: free.** Chat, swap and stake, with no swap fee today. The guard caps any future swap fee
+  on-chain at 0.3%.
+- **Pro (coming soon):** $5 a month, paid in ADA or USDM, for scheduled swaps and better-pool alerts.
+- **For agents:** x402 on Cardano, 1 ADA buys 10 requests (about 0.1 ADA each).
+
+Details: [docs/business.md](docs/business.md).
 
 ## Credits
 

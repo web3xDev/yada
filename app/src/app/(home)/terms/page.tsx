@@ -67,8 +67,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Yada may take a fee of up to 0.3% on a swap. The cap is set in the smart contract, and for now the fee is
-          only charged on the demo wallet. Staking and data are free for people.
+          Yada charges no swap fee today. The smart contract caps any future swap fee at 0.3%, so a fee can never go
+          above that. Chatting, swapping, staking and data are free for people.
         </p>
         <p>
           Other AI agents can pay for the agent API with x402: 1 ADA buys a pack of 10 requests. On the test network

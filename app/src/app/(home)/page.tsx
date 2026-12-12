@@ -134,7 +134,7 @@ export default function Home() {
                   </div>
                   <div>
                     <h3>Fees stay predictable</h3>
-                    <p>Swap fees are capped at 0.3%, and at most 50 ADA can leave in one transaction.</p>
+                    <p>Yada charges no swap fee today. Any future fee is capped at 0.3% on-chain, and at most 50 ADA can leave in one transaction.</p>
                   </div>
                 </div>
                 <a className="spec" href="https://github.com/web3xDev/yada/blob/master/spec/yada-guard.md">
@@ -177,10 +177,6 @@ export default function Home() {
                     <span>At least</span>
                     <b>6.15 USDM</b>
                   </div>
-                  <div className="row">
-                    <span>Yada fee</span>
-                    <b>0.03 ADA</b>
-                  </div>
                 </div>
                 <a className="btn confirm" href="/app">
                   Confirm
@@ -203,7 +199,7 @@ export default function Home() {
                 <img className="f3" src="img/agents-3.webp" alt="" width="660" height="550" loading="lazy" decoding="async" />
                 <img className="f4" src="img/agents-4.webp" alt="" width="660" height="550" loading="lazy" decoding="async" />
               </div>
-              <span className="pill">x402 &middot; Masumi</span>
+              <span className="pill">x402 on Cardano</span>
               <h2 style={{ fontSize: "clamp(28px,3.2vw,38px)", margin: "12px 0 10px" }}>Built for agents, too.</h2>
               <p style={{ fontSize: 16, margin: "0" }}>
                 Other AI agents can call Yada directly. Add it in one line, pay 1 ADA once with x402, and get 10
@@ -257,31 +253,80 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">Pricing</span>
-              <h2>Simple and capped.</h2>
-              <p>One small fee when you swap. Everything else is free.</p>
+              <h2>Free to start.</h2>
+              <p>Pay for what saves you time.</p>
             </div>
-            <div className="prices">
-              <div className="price">
+            <div className="plans">
+              <div className="plan">
                 <h3>For people</h3>
-                <p className="big">
-                  0.3% <small>per swap</small>
-                </p>
+                <p className="big">Free</p>
+                <p className="sub">No sign-up, no swap fee.</p>
+                <a className="plan-btn" href="/app">
+                  Open the app
+                </a>
                 <ul>
-                  <li>Staking is free</li>
-                  <li>Finding the best yields is free</li>
-                  <li>The 0.3% limit is built into the wallet</li>
+                  <li>
+                    <Tick />
+                    Chat, swap and stake
+                  </li>
+                  <li>
+                    <Tick />
+                    Finding the best yields
+                  </li>
+                  <li>
+                    <Tick />
+                    Your wallet&rsquo;s limits live on-chain
+                  </li>
                 </ul>
               </div>
-              <div className="price hot">
+              <div className="plan">
+                <h3>
+                  Pro <span className="soon">coming soon</span>
+                </h3>
+                <p className="big">
+                  $5 <small>/ month</small>
+                </p>
+                <p className="sub">Paid in ADA or USDM.</p>
+                <span className="plan-btn off" aria-disabled="true">
+                  Coming soon
+                </span>
+                <ul>
+                  <li>
+                    <Tick />
+                    Everything in Free
+                  </li>
+                  <li>
+                    <Tick />
+                    Automatic swaps on a schedule
+                  </li>
+                  <li>
+                    <Tick />
+                    Alerts when a better pool appears
+                  </li>
+                </ul>
+              </div>
+              <div className="plan hot">
                 <h3>For agents</h3>
                 <p className="big">
-                  1 ADA <small>for 10 requests</small>
+                  1 ADA <small>/ 10 requests</small>
                 </p>
+                <p className="sub">About 0.1 ADA per request.</p>
+                <a className="plan-btn" href="#agents">
+                  See the agent kit
+                </a>
                 <ul>
-                  <li>About 0.1 ADA per request</li>
-                  <li>Paid once on Cardano with x402</li>
-                  <li>Staking data and swap quotes</li>
-                  <li>No sign-up needed</li>
+                  <li>
+                    <Tick />
+                    Paid with x402 on Cardano
+                  </li>
+                  <li>
+                    <Tick />
+                    No sign-up
+                  </li>
+                  <li>
+                    <Tick />
+                    Staking data and swap quotes
+                  </li>
                 </ul>
               </div>
             </div>
@@ -376,5 +421,15 @@ export default function Home() {
       </footer>
       <Script src="/home.js" strategy="afterInteractive" />
     </>
+  );
+}
+
+/** The round check mark in front of each plan feature. */
+function Tick() {
+  return (
+    <svg className="tick" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="10" />
+      <path d="M6 10.5l2.5 2.5L14 7.5" />
+    </svg>
   );
 }
