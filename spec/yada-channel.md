@@ -1,0 +1,118 @@
+# Yada channel: a one-way payment channel for agents
+
+Agents pay for Yada's `/api/agent/*` routes. Today a 1 ADA x402 payment buys a
+pack of prepaid credits kept in a server file (`app/data/credits.json`). If
+that file is lost or damaged, agents lose credits they paid for.
+
+The Yada channel moves the "tab" on-chain. In café terms: the agent leaves a
+deposit at the counter (locks ADA in the channel script); after each coffee it
+signs a slip "my total so far is X"; when it leaves, the café cashes only the
+last slip and the rest of the deposit goes back. If the café never cashes the
+slip, the agent takes its whole deposit back after a deadline.
+
+What the agent risks: nothing it has not signed for. What Yada risks: if Yada
+loses the latest slip, or misses the deadline, Yada is not paid for that work.
+
+## Actors
+
+| Actor | Role |
+|-------|------|
+| Agent | Opens the channel, signs vouchers, takes everything back after the deadline if Yada never closes. Identified by an ed25519 key. |
+| Yada  | The payee. Serves requests, keeps the latest voucher, closes the channel before the deadline. Identified by its key hash, a parameter of the script. |
+
+## Assets
+
+- ADA locked by the agent at the channel script address. One UTxO = one channel.
+- Any other tokens that happen to sit in the channel UTxO always go back to the agent.
+
+No NFT or minting: the channel UTxO's own reference (`tx id # index`) is its
+identity.
+
+## Voucher (off-chain)
+
+The agent signs, with ed25519, these exact bytes:
+
+```
+"YADA-CHANNEL-V1"                    15 bytes (ASCII)
+channel transaction id               32 bytes
+channel output index                  4 bytes, big endian
+amount in lovelace                    8 bytes, big endian
+```
+
+`amount` is the **total** owed so far (cumulative), not the price of one
+request. It only grows. Yada keeps the voucher with the highest amount.
+Binding the channel's UTxO reference means a voucher cannot be replayed on
+another channel. The prefix keeps a voucher signature from ever doubling as a
+signature on anything else.
+
+## Validator `yada_channel` (spend)
+
+**Parameter:** `yada: VerificationKeyHash`.
+
+**Datum** (`ChannelDatum`, inline, set by the agent when opening):
+
+- `agent_key: VerificationKey`: the agent's 32-byte ed25519 public key.
+- `agent_address: Address`: where the rest goes on close.
+- `expires: Int`: deadline, POSIX milliseconds.
+
+**Redeemer:**
+
+- `Claim { amount, signature }`: Yada closes the channel. Passes only when all hold:
+  1. Yada's key signed the transaction (so the agent cannot close early with an
+     older, smaller voucher).
+  2. The validity range ends strictly before `expires`.
+  3. `0 < amount ≤` lovelace in the channel.
+  4. `signature` is the agent's signature on the voucher bytes for **this**
+     channel and **this** amount.
+  5. Exactly one input of the transaction is at this script's address (stops
+     one "rest" output being counted for two channels: double satisfaction).
+  6. Channel value minus `amount` lovelace (the rest) is zero, or one single
+     output pays at least the rest to exactly `agent_address` (payment and
+     stake credential both).
+- `Refund`: the agent takes the channel back. Passes only when:
+  1. `blake2b_224(agent_key)` signed the transaction.
+  2. The validity range starts strictly after `expires`.
+
+  The agent chooses the outputs freely.
+
+A spend with no datum, or a datum that is not a `ChannelDatum`, fails.
+
+## Transactions
+
+- **Open:** the agent pays ADA to the script address with an inline
+  `ChannelDatum`. No script runs. Yada must check it off-chain before serving
+  (see *Yada's off-chain checks*).
+- **Pay per request (off-chain):** the agent sends a new voucher with each
+  request; Yada checks it and keeps it if it is the highest so far.
+- **Close (Claim):** Yada spends the channel UTxO with its latest voucher;
+  outputs: Yada's payment (any), the rest to `agent_address`. Yada pays the fee.
+- **Refund:** after `expires`, the agent spends the channel UTxO back to itself.
+
+## Invariants
+
+1. Yada never takes more than the highest amount the agent signed for that channel.
+2. Yada never takes more than the channel holds.
+3. The agent gets back at least `locked − amount` lovelace and all tokens, in one output at its own address.
+4. Only Yada can close with a voucher; only the agent can refund.
+5. Close and refund windows never overlap (close: before `expires`; refund: after).
+6. A voucher for one channel is useless on any other channel.
+
+## Yada's off-chain checks (not enforced on-chain)
+
+- On open: the datum is well formed, `agent_key` is 32 bytes and hashes to the
+  key the agent will sign refunds with, `agent_address` is a key address, and
+  `expires` leaves enough time (for example at least 24 h).
+- Per request: the voucher signature is valid, its amount is higher than the
+  last one by at least the price, and it is **not above the locked ADA**.
+  Otherwise Yada serves work it cannot collect.
+- Close well before `expires` (for example 1 h margin), and keep the latest
+  voucher on durable storage. If the rest is under the minimum ADA an output
+  needs (about 1 ADA), Yada adds its own ADA to that output.
+
+## Out of scope (known limits)
+
+- One close per channel. To keep going, the agent opens a new channel; there is
+  no top-up and no partial claim.
+- The agent cannot get its money back early; it waits for `expires` (or for
+  Yada to close).
+- Preprod only. Not audited.

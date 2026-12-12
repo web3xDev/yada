@@ -22,3 +22,4 @@ against: if the code and the spec disagree, one of them is wrong.
 ## Documents
 
 - [`yada-guard.md`](yada-guard.md): the Yada wallet and the Yada guard spender script.
+- [`yada-channel.md`](yada-channel.md): the one-way payment channel agents use to pay Yada.
