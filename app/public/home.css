@@ -137,4 +137,3 @@
   .panel.chat-play>.btn.confirm.in:hover,.panel:not(.chat-play)>.btn.confirm:hover{transform:translateY(-1px)}
   .kit .tabs button{transition:background .2s,color .2s,border-color .2s}.kit .tabs button:hover{border-color:#3aa0ff}
   .foot-grid a{transition:color .2s}
-  @media(prefers-reduced-motion:reduce){.btn:hover,.plan-btn:hover,.panel>.btn.confirm:hover{transform:none!important}.btn:hover .arr,.spec:hover .arr{transform:none}}
