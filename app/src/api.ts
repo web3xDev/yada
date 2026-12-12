@@ -3,6 +3,7 @@ import "./env";
 import { chat, chatAvailable, type ChatTurn } from "./agent";
 import { type Chain, execute, getChain, getProposal, proposalTx, type Session } from "./chain";
 import { simpleChat } from "./fallback";
+import { forward, livePath, liveStatus, liveUrl, warmUp } from "./live";
 import { depositTx, identify, isConfirmed, setupTx, status, submitSigned, withdrawTx } from "./user";
 import { agentApi } from "./x402";
 
@@ -20,9 +21,22 @@ function send(status: number, body: unknown): Response {
   });
 }
 
+// Request bodies are read once, up front, so a request handed to the live
+// Yada (see live.ts) can still be answered here if that fails.
+const MAX_BODY = 64_000;
+const bodies = new WeakMap<Request, string>();
+async function readBody(req: Request): Promise<string> {
+  let text = bodies.get(req);
+  if (text === undefined) {
+    text = await req.text();
+    if (text.length > MAX_BODY) throw new Error("Request too large");
+    bodies.set(req, text);
+  }
+  return text;
+}
+
 async function readJson(req: Request): Promise<any> {
-  const text = await req.text();
-  if (text.length > 64_000) throw new Error("Request too large");
+  const text = await readBody(req);
   return text ? JSON.parse(text) : {};
 }
 
@@ -37,6 +51,22 @@ function allowed(ip: string, perHour = 40): boolean {
   }
   h.n += 1;
   return h.n <= perHour;
+}
+
+// A cap on AI chat replies for the whole server per UTC day, so a public demo
+// can't run up the AI bill. Past it, the chat answers in keyless mode.
+const AI_DAILY_LIMIT = Number(process.env.YADA_AI_DAILY_LIMIT ?? 500);
+let aiDay = "";
+let aiUsed = 0;
+function aiBudget(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== aiDay) {
+    aiDay = today;
+    aiUsed = 0;
+  }
+  if (aiUsed >= AI_DAILY_LIMIT) return false;
+  aiUsed += 1;
+  return true;
 }
 
 async function walletApi(c: Chain, req: Request, url: URL): Promise<Response> {
@@ -71,12 +101,20 @@ export async function handle(req: Request, ip = "?"): Promise<Response> {
     if (url.pathname === "/api/status" && req.method === "GET") {
       const pending = getChain();
       const c = pending ? await pending : null;
+      const viaLive = await liveStatus(!chatAvailable());
       return send(200, {
-        ai: chatAvailable(),
+        ai: chatAvailable() || Boolean(viaLive),
         chain: Boolean(c),
-        demo: Boolean(c?.demo),
+        demo: viaLive ? viaLive.demo : Boolean(c?.demo),
         network: c?.env.network ?? null,
+        live: viaLive ? liveUrl() : null,
       });
+    }
+
+    // No AI key here: the hosted Yada answers the chat and wallet requests.
+    if (livePath(url.pathname) && (await liveStatus(!chatAvailable()))) {
+      const answer = await forward(req.method, url.pathname + url.search, await readBody(req));
+      if (answer) return answer;
     }
 
     if (url.pathname === "/api/chat" && req.method === "POST") {
@@ -100,7 +138,15 @@ export async function handle(req: Request, ip = "?"): Promise<Response> {
       } else if (c?.demo) {
         session = { ...c, user: c.demo.user };
       }
-      if (chatAvailable()) return send(200, await chat(history, session?.user));
+      if (chatAvailable() && aiBudget()) {
+        try {
+          return send(200, await chat(history, session?.user));
+        } catch (e) {
+          // The AI is out of budget or unreachable: answer in keyless mode instead.
+          console.error("AI chat failed, falling back to keyless mode:", e);
+          if (!session) throw e;
+        }
+      }
       if (!session) return send(200, { reply: "Connect your wallet (top right) and I'll help you with your ADA.", proposals: [] });
       return send(200, await simpleChat(session, history));
     }
@@ -137,3 +183,7 @@ export async function handle(req: Request, ip = "?"): Promise<Response> {
 export function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "?";
 }
+
+// Find out early whether the live Yada is up, so the first page load already
+// knows (not while Next.js builds, which also loads this module).
+if (process.env.NEXT_PHASE !== "phase-production-build") warmUp(!chatAvailable());
