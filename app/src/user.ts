@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
-import { deserializeAddress, resolveTxHash, type UTxO } from "@meshsdk/core";
+import { deserializeAddress, resolveTxHash, type TxInput, type UTxO } from "@meshsdk/core";
 import { Address, addVKeyWitnessSetToTransaction } from "@meshsdk/core-cst";
 import {
   depositParts,
@@ -26,6 +27,7 @@ import {
   userUtxos,
   yadaWalletUtxo,
 } from "./chain";
+import { UserError } from "./errors";
 
 // Wallet mode: the person's own browser wallet (CIP-30) owns their Yada
 // wallet and is its only member, so it signs every move. The server builds
@@ -67,7 +69,7 @@ export function identify(c: Chain, w: WalletIdentity | undefined): User | string
     owner,
     reward: reward?.startsWith("stake") ? reward : null,
     addresses,
-    descriptor: readRecord(owner)?.stage === "ready" ? readRecord(owner)!.descriptor : null,
+    descriptor: ready(readRecord(c, owner)),
   };
 }
 
@@ -82,6 +84,8 @@ export type WalletRecord = {
   updatedAt?: number;
 };
 
+const ready = (r: WalletRecord | null) => (r?.stage === "ready" ? r.descriptor : null);
+
 const storeFile = resolve(process.env.YADA_DATA_DIR ?? "data", "wallets.json");
 let store: Record<string, unknown> | null = null;
 
@@ -95,8 +99,24 @@ function load(): Record<string, unknown> {
   return store!;
 }
 
-export function readRecord(owner: string): WalletRecord | null {
-  return (load()[owner] as WalletRecord | undefined) ?? null;
+/**
+ * The record kept for `owner`, if it describes the wallet this server would
+ * plan for them from its seeds. A record that doesn't (one written before the
+ * server re-planned what browsers send) is ignored, so it can't steer a deposit.
+ */
+export function readRecord(c: Chain, owner: string): WalletRecord | null {
+  const r = load()[owner] as WalletRecord | undefined;
+  if (!r || !["settings", "wallet", "ready"].includes(r.stage)) return null;
+  try {
+    const d = r.descriptor;
+    const settingsSeed = txInput(d?.settings?.seedUtxo);
+    const walletSeed = txInput(d?.wallet?.seedUtxo);
+    if (settingsSeed && walletSeed && isDeepStrictEqual(d, planFor(c, owner, settingsSeed, walletSeed))) return r;
+  } catch {
+    // Not a descriptor at all.
+  }
+  console.warn(`Ignoring a wallet record for ${owner} that this server didn't plan.`);
+  return null;
 }
 
 function writeRecord(owner: string, r: WalletRecord) {
@@ -110,19 +130,46 @@ function writeRecord(owner: string, r: WalletRecord) {
   }
 }
 
+/** A UTxO reference as the browser sent it, or null when it isn't one. */
+function txInput(raw: unknown): { txHash: string; outputIndex: number } | null {
+  const r = raw as { txHash?: unknown; outputIndex?: unknown } | null;
+  if (typeof r?.txHash !== "string" || !/^[0-9a-f]{64}$/.test(r.txHash)) return null;
+  const i = r.outputIndex;
+  if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || i > 65_535) return null;
+  return { txHash: r.txHash, outputIndex: i };
+}
+
+/** The descriptor this server would make for `owner` from these two seeds. */
+function planFor(c: Chain, owner: string, settingsSeed: TxInput, walletSeed: TxInput): YadaWalletDescriptor {
+  return planYadaWallet({
+    networkId: c.env.networkId,
+    owner,
+    agentKeyHash: deserializeAddress(owner).pubKeyHash,
+    treasury: c.treasury ?? owner,
+    minswap: MINSWAP_PREPROD,
+    settingsSeed,
+    walletSeed,
+  });
+}
+
 /**
- * A record the browser kept (from an earlier visit or another server).
- * Accepted only for that owner, as their own wallet: anything else in it
- * would only build transactions the guard or their signature refuses.
+ * A record the browser kept (from an earlier visit, or before this server
+ * lost its copy). Anyone can send one for any address, so nothing in it is
+ * trusted: only the two seed UTxOs are read from it, and the wallet is
+ * planned again here exactly as setupTx plans it (the owner's key as admin
+ * and only member, this server's treasury, Minswap's scripts, the default
+ * limits). Whoever sent it, the result can only describe a wallet the owner
+ * alone controls. It starts at "settings"; status() moves it to "ready" only
+ * once that wallet is found on-chain.
  */
-function restore(owner: string, raw: unknown): WalletRecord | null {
+export function restore(c: Chain, owner: string, raw: unknown): WalletRecord | null {
   if (typeof raw !== "string" || raw.length > 20_000) return null;
   try {
-    const r = parseJson(raw) as WalletRecord;
-    const ownerKey = deserializeAddress(owner).pubKeyHash;
-    if (r?.descriptor?.guard?.owner !== owner || r.descriptor.agentKeyHash !== ownerKey) return null;
-    if (!["settings", "wallet", "ready"].includes(r.stage)) return null;
-    return { descriptor: r.descriptor, stage: r.stage, updatedAt: Number(r.updatedAt) || 0 };
+    const r = parseJson(raw) as { descriptor?: { settings?: { seedUtxo?: unknown }; wallet?: { seedUtxo?: unknown } } };
+    const settingsSeed = txInput(r?.descriptor?.settings?.seedUtxo);
+    const walletSeed = txInput(r?.descriptor?.wallet?.seedUtxo);
+    if (!settingsSeed || !walletSeed) return null;
+    return { descriptor: planFor(c, owner, settingsSeed, walletSeed), stage: "settings", updatedAt: 0 };
   } catch {
     return null;
   }
@@ -141,13 +188,19 @@ function largest(utxos: UTxO[]): UTxO | undefined {
 /** Where the person's Yada wallet stands, refreshed from the chain. */
 export async function status(s: Session, kept?: unknown) {
   const owner = s.user.owner;
-  let record = readRecord(owner);
-  if (!record) {
-    const restored = restore(owner, kept);
-    if (restored) writeRecord(owner, (record = restored));
-  }
+  let record = readRecord(s, owner);
   if (record && record.stage !== "ready" && (await yadaWalletUtxo(s, record.descriptor))) {
     writeRecord(owner, (record = { ...record, stage: "ready" }));
+  }
+  if (record?.stage !== "ready") {
+    // The browser's copy: used when this server has none, or when it points
+    // to the person's wallet on-chain and this server's copy doesn't (say,
+    // someone else sent a record for this address first).
+    const restored = restore(s, owner, kept);
+    if (restored) {
+      if (await yadaWalletUtxo(s, restored.descriptor)) writeRecord(owner, (record = { ...restored, stage: "ready" }));
+      else if (!record) writeRecord(owner, (record = restored));
+    }
   }
   const session: Session = { ...s, user: { ...s.user, descriptor: record?.stage === "ready" ? record.descriptor : null } };
   return {
@@ -166,15 +219,15 @@ export async function status(s: Session, kept?: unknown) {
  */
 export async function setupTx(s: Session): Promise<{ step: "settings" | "wallet"; tx: string }> {
   const owner = s.user.owner;
-  const record = readRecord(owner);
-  if (record?.stage === "ready") throw new Error("Your Yada wallet is already set up.");
+  const record = readRecord(s, owner);
+  if (record?.stage === "ready") throw new UserError("Your Yada wallet is already set up.");
   const utxos = await userUtxos(s);
   const total = utxos.reduce(
     (n, u) => n + Number(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0"),
     0,
   );
   if (total < MIN_SETUP_ADA * 1e6) {
-    throw new Error(`Setting up needs about ${MIN_SETUP_ADA} test ADA in your wallet (fees and deposits).`);
+    throw new UserError(`Setting up needs about ${MIN_SETUP_ADA} test ADA in your wallet (fees and deposits).`);
   }
 
   // A step sent a moment ago may still be on its way: building again now
@@ -182,7 +235,7 @@ export async function setupTx(s: Session): Promise<{ step: "settings" | "wallet"
   const settled = !record || Date.now() - (record.updatedAt ?? 0) > PENDING_MS;
   const settingsOnChain = record ? await settingsUtxo(s, record.descriptor) : null;
   if (!settled && (record!.stage === "wallet" || !settingsOnChain)) {
-    throw new Error("Your last setup step is still confirming. Wait a minute and try again.");
+    throw new UserError("Your last setup step is still confirming. Wait a minute and try again.");
   }
 
   if (record && settingsOnChain) {
@@ -200,16 +253,8 @@ export async function setupTx(s: Session): Promise<{ step: "settings" | "wallet"
 
   // Step 1: the settings, naming the person's own key as the only member.
   const seed = largest(utxos)!;
-  const descriptor = planYadaWallet({
-    networkId: s.env.networkId,
-    owner,
-    agentKeyHash: deserializeAddress(owner).pubKeyHash,
-    treasury: s.treasury ?? owner,
-    minswap: MINSWAP_PREPROD,
-    settingsSeed: seed.input,
-    // Placeholder: step 2 picks the real one.
-    walletSeed: seed.input,
-  });
+  // The wallet's seed is a placeholder: step 2 picks the real one.
+  const descriptor = planFor(s, owner, seed.input, seed.input);
   const tx = await buildForUser(s, launchSettingsParts(descriptor, seed));
   pendingSetup(tx, owner, { descriptor, stage: "settings" });
   return { step: "settings", tx };
@@ -225,14 +270,14 @@ function pendingSetup(tx: string, owner: string, record: WalletRecord) {
 }
 
 function readyWallet(s: Session): YadaWalletDescriptor {
-  const r = readRecord(s.user.owner);
-  if (r?.stage !== "ready") throw new Error("Set up your Yada wallet first.");
+  const r = readRecord(s, s.user.owner);
+  if (r?.stage !== "ready") throw new UserError("Set up your Yada wallet first.");
   return r.descriptor;
 }
 
 function toLovelace(ada: unknown): bigint {
   const n = Number(ada);
-  if (!(n > 0 && n <= 1_000_000)) throw new Error("Enter an amount of ADA.");
+  if (!(n > 0 && n <= 1_000_000)) throw new UserError("Enter an amount of ADA.");
   return BigInt(Math.round(n * 1e6));
 }
 
@@ -241,7 +286,7 @@ export async function depositTx(s: Session, ada: unknown): Promise<string> {
   const d = readyWallet(s);
   const lovelace = toLovelace(ada);
   const walletUtxo = await yadaWalletUtxo(s, d);
-  if (!walletUtxo) throw new Error("Your Yada wallet isn't on-chain yet. Wait a minute and try again.");
+  if (!walletUtxo) throw new UserError("Your Yada wallet isn't on-chain yet. Wait a minute and try again.");
   return buildForUser(s, depositParts(d, walletUtxo, [{ unit: "lovelace", quantity: lovelace.toString() }]));
 }
 
@@ -250,11 +295,11 @@ export async function withdrawTx(s: Session, ada: unknown): Promise<string> {
   const d = readyWallet(s);
   const lovelace = toLovelace(ada);
   if (lovelace >= d.spendLimit) {
-    throw new Error(`At most ${Number(d.spendLimit) / 1e6 - 1} ADA can leave per transaction. Withdraw in parts.`);
+    throw new UserError(`At most ${Number(d.spendLimit) / 1e6 - 1} ADA can leave per transaction. Withdraw in parts.`);
   }
   const walletUtxo = await yadaWalletUtxo(s, d);
   const settings = await settingsUtxo(s, d);
-  if (!walletUtxo || !settings) throw new Error("Your Yada wallet isn't on-chain yet. Wait a minute and try again.");
+  if (!walletUtxo || !settings) throw new UserError("Your Yada wallet isn't on-chain yet. Wait a minute and try again.");
   return buildForUser(s, sendToOwnerParts(d, { walletUtxo, settingsUtxo: settings, lovelace }));
 }
 
@@ -262,7 +307,7 @@ export async function withdrawTx(s: Session, ada: unknown): Promise<string> {
 export async function submitSigned(c: Chain, tx: unknown, witness: unknown) {
   const hex = /^[0-9a-f]+$/i;
   if (typeof tx !== "string" || typeof witness !== "string" || !hex.test(tx) || !hex.test(witness)) {
-    throw new Error("Send the transaction and your wallet's signature.");
+    throw new UserError("Send the transaction and your wallet's signature.");
   }
   const signed = addVKeyWitnessSetToTransaction(tx, witness);
   let txHash: string;
@@ -272,7 +317,7 @@ export async function submitSigned(c: Chain, tx: unknown, witness: unknown) {
     const raw = e instanceof Error ? e.message : JSON.stringify(e);
     console.error("submit refused:", raw.slice(0, 600));
     const reason = /"error":\[\s*"([^"]{0,200})/.exec(raw)?.[1];
-    throw new Error(`The network refused this transaction${reason ? `: ${reason}` : ""}. Try again in a minute.`);
+    throw new UserError(`The network refused this transaction${reason ? `: ${reason}` : ""}. Try again in a minute.`);
   }
   const setup = pendingSetups.get(resolveTxHash(tx));
   if (setup) {
