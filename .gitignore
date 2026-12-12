@@ -39,5 +39,9 @@ blueprint/plutus.json
 app/.env.local
 app/.env
 
+# Agent-kit and devnet secrets (the CLI / MCP server read AGENT_MNEMONIC from .env)
+agent-kit/.env
+devnet/.env
+
 # Wallet-mode records the app keeps (public descriptors, per owner)
 app/data/
