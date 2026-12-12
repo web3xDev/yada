@@ -24,7 +24,7 @@ const el = (tag, cls, text) => {
   if (text !== undefined) e.textContent = text;
   return e;
 };
-const scroll = () => (log.scrollTop = log.scrollHeight);
+const scroll = () => log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function post(path, body) {
@@ -38,18 +38,48 @@ async function post(path, body) {
   return data;
 }
 
-function say(role, text) {
+/**
+ * Add a message. With `flow`, Yada's words fade in one after another (the
+ * server sends the whole reply at once, this only paces how it appears);
+ * the promise resolves when the last word is in.
+ */
+function say(role, text, flow = false) {
   if (role === "user") {
     msgs.append(el("div", "who you", "You"), el("div", "msg user", text));
-  } else {
-    const who = el("div", "who");
-    const img = el("img");
-    img.src = "img/head.png";
-    img.alt = "";
-    who.append(img, "Yada");
-    msgs.append(who, el("div", "msg yada", text));
+    scroll();
+    return Promise.resolve();
   }
-  scroll();
+  const who = el("div", "who");
+  const img = el("img");
+  img.src = "img/head.png";
+  img.alt = "";
+  who.append(img, "Yada");
+  const m = el("div", "msg yada");
+  msgs.append(who, m);
+  if (!flow || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    m.textContent = text;
+    scroll();
+    return Promise.resolve();
+  }
+  m.setAttribute("aria-label", text);
+  const parts = text.split(/(\s+)/);
+  const words = parts.filter((p) => p.trim()).length;
+  // About 1.2 s for a usual reply, never slower than 45 ms a word.
+  const gap = Math.max(14, Math.min(45, 1200 / Math.max(1, words)));
+  return new Promise((done) => {
+    let i = 0;
+    const next = () => {
+      while (i < parts.length && !parts[i].trim()) m.append(parts[i++]);
+      if (i >= parts.length) {
+        m.removeAttribute("aria-label");
+        return done();
+      }
+      m.append(el("span", "w", parts[i++]));
+      scroll();
+      setTimeout(next, gap);
+    };
+    next();
+  });
 }
 
 /** A token line of an offer card: coin logo, label, amount. */
@@ -69,10 +99,13 @@ function tok(coin, logo, label, amount, unit) {
 }
 
 /** One box of the swap offer: what you give or what you get. */
-function leg(label, amount, logo, unit, arrow) {
+function leg(label, amount, logo, unit, arrow, sub) {
   const l = el("div", "leg");
   if (arrow) l.append(el("span", "arrow", "↓"));
-  const v = el("div", "v", String(amount));
+  const v = el("div", "v");
+  const n = el("span", "", String(amount));
+  if (sub) n.append(el("em", "", sub));
+  v.append(n);
   const pick = el("span", "pick");
   const img = el("img");
   img.src = logo;
@@ -139,15 +172,30 @@ function disconnect() {
 }
 
 function showAccount() {
+  const acct = document.getElementById("acct");
   const name = document.getElementById("acct-name");
+  const subline = document.getElementById("acct-sub");
   const dot = document.querySelector(".acct i");
   dot.textContent = "";
+  acct.classList.toggle("out", !wallet);
+  acct.classList.toggle("warn", Boolean(wallet && me && me.stage !== "ready"));
+  document.getElementById("acct-more").hidden = !wallet;
+  acct.title = wallet ? "Your wallet" : "";
   if (!wallet) {
     name.textContent = "Connect wallet";
+    subline.textContent = "Cardano preprod";
+    delete subline.dataset.value;
+    closeAcctMenu();
     return;
   }
+  const ready = me?.stage === "ready" && me?.balances?.yadaWallet;
+  if (ready) rollTo(subline, me.balances.yadaWallet.ada, " ADA");
+  else {
+    delete subline.dataset.value;
+    subline.textContent = me ? "Set up needed" : "Connecting…";
+  }
   const addr = me?.owner ?? "";
-  name.textContent = addr ? `${addr.slice(0, 12)}…${addr.slice(-4)}` : wallet.name;
+  name.textContent = addr ? `${addr.slice(0, 9)}…${addr.slice(-4)}` : wallet.name;
   if (wallet.icon) {
     const img = el("img");
     img.src = wallet.icon;
@@ -160,6 +208,7 @@ function showConnected() {
   showAccount();
   connectBtn.textContent = "";
   connectBtn.classList.toggle("on", Boolean(wallet));
+  connectBtn.classList.toggle("gone", Boolean(wallet));
   if (!wallet) {
     connectBtn.textContent = "Connect wallet";
     connectBtn.title = "";
@@ -309,18 +358,121 @@ renderActivity();
 const rules = document.getElementById("rules");
 function show(view) {
   document.body.dataset.view = view;
-  document.body.classList.remove("menu");
+  document.body.classList.remove("menu-open");
   for (const b of document.querySelectorAll(".menu button")) b.classList.toggle("on", b.dataset.view === view);
   if (view === "chat") input.focus();
 }
 for (const b of document.querySelectorAll(".menu button")) b.onclick = () => show(b.dataset.view);
-document.getElementById("bal").onclick = () => show("wallet");
+// Cmd/Ctrl 1-4 switch pages; "/" jumps to the message box.
+const views = ["chat", "wallet", "activity", "rules"];
+document.addEventListener("keydown", (e) => {
+  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
+  if ((e.metaKey || e.ctrlKey) && /^[1-4]$/.test(e.key)) {
+    e.preventDefault();
+    show(views[Number(e.key) - 1]);
+  } else if (e.key === "/" && !typing) {
+    e.preventDefault();
+    show("chat");
+  }
+});
+
+/** Count a number up or down to its new value, so a balance change is seen. */
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function rollTo(node, value, suffix) {
+  const from = Number(node.dataset.value ?? value);
+  node.dataset.value = String(value);
+  if (still || from === value) {
+    node.textContent = `${value.toFixed(2)}${suffix}`;
+    return;
+  }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 600);
+    const k = 1 - Math.pow(1 - t, 3);
+    node.textContent = `${(from + (value - from) * k).toFixed(2)}${suffix}`;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// The account at the bottom of the sidebar is the wallet's one home.
+const acctMenu = document.getElementById("acct-menu");
+const ico = {
+  add: '<path d="M12 5v14M5 12h14"/>',
+  out: '<path d="M7 17 17 7M9 7h8v8"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+  rules: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/>',
+  bye: '<path d="M15 17l5-5-5-5M20 12H9M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/>',
+};
+function item(icon, label, act, cls = "") {
+  const b = el("button", cls);
+  b.setAttribute("role", "menuitem");
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ico[icon]}</svg>`;
+  b.append(label);
+  b.onclick = (e) => {
+    e.stopPropagation();
+    act(b);
+  };
+  return b;
+}
+function closeAcctMenu() {
+  document.getElementById("acct-menu").hidden = true;
+  document.getElementById("acct").setAttribute("aria-expanded", "false");
+}
+function openAcctMenu() {
+  acctMenu.textContent = "";
+  const yw = me?.balances?.yadaWallet;
+  const ready = me?.stage === "ready" && yw;
+  const head = el("div", "head");
+  head.append(el("b", "", ready ? `${yw.ada.toFixed(2)} ADA` : "No Yada wallet yet"));
+  head.append(el("small", "", ready ? "Yada wallet" : "Set it up to let Yada move money for you"));
+  acctMenu.append(head);
+  const go = (view) => () => {
+    closeAcctMenu();
+    show(view);
+  };
+  if (ready) {
+    acctMenu.append(item("add", "Add money", go("wallet")), item("out", "Withdraw", go("wallet")));
+  } else if (me) {
+    acctMenu.append(item("add", "Set up Yada wallet", go("wallet")));
+  }
+  const addr = me?.owner;
+  if (addr) {
+    acctMenu.append(item("copy", "Copy address", async (b) => {
+      try {
+        await navigator.clipboard.writeText(addr);
+        b.lastChild.textContent = "Copied ✓";
+      } catch {
+        b.lastChild.textContent = "Could not copy";
+      }
+      setTimeout(() => (b.lastChild.textContent = "Copy address"), 1400);
+    }));
+  }
+  acctMenu.append(item("rules", "Rules", go("rules")), el("hr"));
+  acctMenu.append(item("bye", "Disconnect", () => {
+    closeAcctMenu();
+    disconnect();
+  }, "red"));
+  acctMenu.hidden = false;
+  document.getElementById("acct").setAttribute("aria-expanded", "true");
+  acctMenu.querySelector("button")?.focus({ preventScroll: true });
+}
 document.getElementById("acct").onclick = (e) => {
   e.stopPropagation();
-  connectBtn.click();
+  if (!wallet) return connectBtn.click();
+  picker.hidden = true;
+  acctMenu.hidden ? openAcctMenu() : closeAcctMenu();
 };
-document.getElementById("menu").onclick = () => document.body.classList.toggle("menu");
-document.getElementById("scrim").onclick = () => document.body.classList.remove("menu");
+document.addEventListener("click", (e) => {
+  if (!acctMenu.hidden && !acctMenu.contains(e.target)) closeAcctMenu();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !acctMenu.hidden) {
+    closeAcctMenu();
+    document.getElementById("acct").focus();
+  }
+});
+document.getElementById("menu").onclick = () => document.body.classList.toggle("menu-open");
+document.getElementById("scrim").onclick = () => document.body.classList.remove("menu-open");
 
 function renderRules(b) {
   rules.textContent = "";
@@ -342,12 +494,8 @@ function renderRules(b) {
   );
 }
 
-function renderSideBalance(b) {
-  const bal = document.getElementById("bal");
-  bal.hidden = !b?.yadaWallet;
-  if (bal.hidden) return;
-  document.getElementById("bal-ada").textContent = `${b.yadaWallet.ada.toFixed(2)} ADA`;
-  document.getElementById("bal-own").textContent = `Your own wallet: ${b.owner.ada.toFixed(2)} ADA`;
+function renderSideBalance() {
+  showAccount();
 }
 
 function renderVault() {
@@ -359,7 +507,7 @@ function renderVault() {
     const go = el("button", "btn small full", "Connect wallet");
     go.onclick = (e) => {
       e.stopPropagation();
-      document.body.classList.remove("menu");
+      document.body.classList.remove("menu-open");
       connectBtn.click();
     };
     vaultBody.append(el("p", "", "Connect your wallet (preprod test network) to set up your Yada wallet."), go);
@@ -436,16 +584,21 @@ function renderVault() {
 
 // -------------------------------------------------------------------- chat
 
-function offerCard(p) {
+/**
+ * An offer card. `saved` is its entry in the chat history: a confirmed offer
+ * keeps its link there. Offers reopened from history can't be confirmed again
+ * (the server forgets offers), so they show their outcome or "expired".
+ */
+function offerCard(p, saved, restored = false) {
   const card = el("div", "offer-a");
   if (p.kind === "swap") {
     const unit = p.symbol.replace(/^t/, "");
     card.classList.add("swap");
     const own = p.mode === "wallet";
     card.append(
-      leg(own ? "You give · from your Yada wallet" : "You give", p.adaIn, "img/ada.svg", "ADA", false),
-      leg("You get · about", p.quote.toFixed(2), "img/usdm.png", unit, true),
-      row("At least", `${p.minimum.toFixed(2)} ${unit}`),
+      // USDM tracks the dollar, so the quote is also what the ADA is worth.
+      leg(own ? "You give · from your Yada wallet" : "You give", p.adaIn, "img/ada.svg", "ADA", false, `≈ $${p.quote.toFixed(2)}`),
+      leg("You get · about", p.quote.toFixed(2), "img/usdm.png", unit, true, `at least ${p.minimum.toFixed(2)}`),
       row("Yada fee", p.feeAda > 0 ? `${p.feeAda} ADA` : "None"),
     );
   } else {
@@ -459,8 +612,16 @@ function offerCard(p) {
   }
   const own = p.mode === "wallet";
   const btn = el("button", "btn confirm", own ? "Confirm and sign" : "Confirm");
+  if (own) btn.append(el("small", "", "in your wallet"));
   const note = el("div", "status");
   card.append(btn, note);
+  if (restored) {
+    btn.remove();
+    if (saved?.done) {
+      note.textContent = "Done ✓ ";
+      note.append(txLinkEl(saved.done));
+    } else note.textContent = "This offer has expired. Ask again for a fresh one.";
+  }
   btn.onclick = async () => {
     btn.disabled = true;
     try {
@@ -477,6 +638,10 @@ function offerCard(p) {
       }
       note.textContent = "Done ✓ ";
       note.append(txLinkEl(sent.link));
+      if (saved) {
+        saved.done = sent.link;
+        saveChats();
+      }
       logActivity(p.kind === "swap" ? `Swapped ${p.adaIn} ADA → ${p.quote.toFixed(2)} USDM` : `Staking with ${p.ticker ?? "a pool"}`, sent.link);
       btn.remove();
     } catch (e) {
@@ -488,6 +653,65 @@ function offerCard(p) {
   scroll();
 }
 
+// ----------------------------------------------------------- chat history
+
+// Past chats live in this browser (localStorage), newest first. Each is
+// { id, title, at, items: [{ t: "user" | "yada", text } | { t: "offer", p, done? }] }.
+const CHATS = "yada.chats";
+const chatList = document.getElementById("chats");
+let chats = [];
+try {
+  chats = JSON.parse(localStorage.getItem(CHATS) ?? "[]");
+  if (!Array.isArray(chats)) chats = [];
+} catch {}
+let chat = null; // the open chat, once its first message is sent
+
+function saveChats() {
+  chats = chats.slice(0, 30);
+  try {
+    localStorage.setItem(CHATS, JSON.stringify(chats));
+  } catch {}
+  renderChats();
+}
+
+function renderChats() {
+  chatList.textContent = "";
+  document.getElementById("recent").hidden = chats.length === 0;
+  for (const c of chats) {
+    const li = el("li");
+    const open = el("button", "open", c.title);
+    open.title = c.title;
+    open.onclick = () => openChat(c.id);
+    const del = el("button", "del", "×");
+    del.setAttribute("aria-label", `Delete "${c.title}"`);
+    del.onclick = () => {
+      chats = chats.filter((x) => x.id !== c.id);
+      if (chat?.id === c.id) newChat();
+      saveChats();
+    };
+    li.classList.toggle("on", chat?.id === c.id);
+    li.append(open, del);
+    chatList.append(li);
+  }
+}
+
+function openChat(id) {
+  const c = chats.find((x) => x.id === id);
+  if (!c) return;
+  newChat();
+  leaveOpening();
+  chat = c;
+  title.textContent = c.title;
+  for (const it of c.items) {
+    if (it.t === "user" || it.t === "yada") {
+      say(it.t, it.text);
+      history.push({ role: it.t === "user" ? "user" : "assistant", content: it.text });
+    } else if (it.t === "offer") offerCard(it.p, it, true);
+  }
+  show("chat");
+  renderChats();
+}
+
 // Opening: the message box sits under the greeting until the chat starts.
 const slot = document.getElementById("slot");
 const opening = document.querySelector(".hello").cloneNode(true);
@@ -497,7 +721,10 @@ function bindChips() {
 }
 document.getElementById("newchat").onclick = newChat;
 function newChat() {
-  document.body.classList.remove("menu");
+  document.body.classList.remove("menu-open");
+  chat = null;
+  renderChats();
+  title.textContent = "New chat";
   history.length = 0;
   msgs.textContent = "";
   const hello = opening.cloneNode(true);
@@ -515,11 +742,21 @@ function leaveOpening() {
   document.querySelector(".hello")?.remove();
 }
 
+const title = document.getElementById("title");
 async function ask(text) {
+  if (history.length === 0) title.textContent = text.length > 48 ? text.slice(0, 47) + "…" : text;
   leaveOpening();
   history.push({ role: "user", content: text });
   say("user", text);
-  const typing = el("div", "typing", "Yada is thinking…");
+  if (!chat) {
+    chat = { id: Date.now().toString(36), title: title.textContent, at: Date.now(), items: [] };
+    chats.unshift(chat);
+  }
+  const mine = chat;
+  mine.items.push({ t: "user", text });
+  const typing = el("div", "typing");
+  typing.setAttribute("aria-label", "Yada is thinking");
+  typing.append(el("i"), el("i"), el("i"));
   msgs.append(typing);
   scroll();
   send.disabled = true;
@@ -527,11 +764,26 @@ async function ask(text) {
     const data = await post("/api/chat", { messages: history, wallet: wallet?.ident });
     history.push({ role: "assistant", content: data.reply });
     typing.remove();
-    say("yada", data.reply);
-    for (const p of data.proposals ?? []) offerCard(p);
+    await say("yada", data.reply, true);
+    mine.items.push({ t: "yada", text: data.reply });
+    for (const p of data.proposals ?? []) {
+      const item = { t: "offer", p };
+      mine.items.push(item);
+      offerCard(p, item);
+      await wait(120);
+    }
+    mine.at = Date.now();
+    chats = [mine, ...chats.filter((x) => x !== mine)];
+    saveChats();
   } catch (e) {
     typing.remove();
     history.pop();
+    mine.items.pop();
+    if (mine.items.length === 0) {
+      chats = chats.filter((x) => x !== mine);
+      if (chat === mine) chat = null;
+    }
+    saveChats();
     say("yada", `Oops: ${e.message}`);
   } finally {
     send.disabled = false;
@@ -548,6 +800,7 @@ form.addEventListener("submit", (e) => {
 });
 bindChips();
 renderVault();
+renderChats();
 
 // ------------------------------------------------------------------ banner
 

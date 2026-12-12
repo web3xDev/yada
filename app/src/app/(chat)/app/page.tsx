@@ -8,12 +8,6 @@ export default function App() {
           <img src="img/head.png" alt="" />
           Yada
         </a>
-        <button className="bal" id="bal" hidden>
-          <small>Yada wallet</small>
-          <b id="bal-ada">0.00 ADA</b>
-          <small id="bal-own" />
-          <img src="img/head.png" alt="" />
-        </button>
         <nav className="menu">
           <button data-view="chat" className="on">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -42,14 +36,22 @@ export default function App() {
             Rules
           </button>
         </nav>
-        <button className="acct" id="acct">
+        <div className="recent" id="recent" hidden>
+          <h6>Recent chats</h6>
+          <ul id="chats" />
+        </div>
+        <button className="acct" id="acct" aria-haspopup="menu" aria-expanded="false">
           <i />
           <span>
             <b id="acct-name">Connect wallet</b>
-            <small>Cardano preprod</small>
+            <small id="acct-sub">Cardano preprod</small>
           </span>
+          <em className="more" id="acct-more" hidden aria-hidden="true">
+            &ctdot;
+          </em>
         </button>
       </aside>
+      <div className="acct-menu" id="acct-menu" role="menu" hidden />
       <div className="scrim" id="scrim" />
       <header className="nav">
         <div className="wrap">
@@ -71,10 +73,15 @@ export default function App() {
         </div>
       </header>
       <div className="picker" id="picker" hidden />
+      <div className="bar" id="bar">
+        <span id="title">New chat</span>
+        <span className="r">
+          <button className="newchat" id="newchat">
+            + New chat
+          </button>
+        </span>
+      </div>
       <div className="top">
-        <button className="newchat" id="newchat">
-          + New chat
-        </button>
         <div className="banner" id="banner" hidden />
       </div>
 
@@ -89,7 +96,10 @@ export default function App() {
               <button className="chip">Find me the best place to stake</button>
               <button className="chip">What&apos;s my balance?</button>
             </div>
-            <p className="fine">Yada asks before every move.</p>
+            <p className="fine">
+              Yada asks before every move. By chatting, you agree to our <a href="#">Terms</a> and{" "}
+              <a href="#">Privacy Policy</a>.
+            </p>
           </div>
         </div>
       </div>
