@@ -82,7 +82,7 @@
   .hero{background:radial-gradient(640px 380px at 6% 100%,rgba(255,241,199,.36),rgba(255,227,189,.26) 38%,rgba(255,217,197,.12) 62%,rgba(255,217,197,0) 100%),#eaf6ff}
   .stage{isolation:isolate}
   .stage::before{content:"";position:absolute;left:50%;top:52%;width:min(124%,560px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(255,241,199,.34),rgba(255,227,189,.22) 45%,rgba(255,217,197,.1) 70%,rgba(255,217,197,0) 100%);filter:blur(18px)}
-  .closing.white{background:radial-gradient(620px 300px at 6% 100%,rgba(255,241,199,.34),rgba(255,227,189,.24) 40%,rgba(255,217,197,.1) 65%,rgba(255,217,197,0) 100%),radial-gradient(620px 300px at 94% 100%,rgba(255,241,199,.3),rgba(255,227,189,.22) 40%,rgba(255,217,197,.09) 65%,rgba(255,217,197,0) 100%),#fff}
+  .closing.white{background:#fff}
   .points{display:grid;gap:18px;margin-top:28px;border-top:1px solid rgba(20,33,66,.1);padding-top:24px}
   .points h3{font-size:18px;margin:0 0 4px}
   .points p{margin:0;font-size:16px}
