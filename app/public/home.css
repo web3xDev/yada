@@ -104,3 +104,22 @@
   .who{display:flex;align-items:center;gap:6px;font:600 12px/1 Outfit,sans-serif;color:var(--muted);margin:14px 4px -4px}.who.you{justify-content:flex-end}.who img{width:22px;height:auto;flex:none}.panel>.who:first-child{margin-top:0}
   .panel[data-chat]{position:relative}.panel.chat-play>*{opacity:0;transform:translateY(10px) scale(.98);transition:opacity .243s ease,transform .309s cubic-bezier(.22,.9,.25,1)}.panel.chat-play>.msg.user{transform-origin:100% 100%}.panel.chat-play>.msg.yada{transform-origin:0 100%}.panel.chat-play>.in{opacity:1;transform:none}
   .panel .typing{position:absolute;margin:0;display:inline-flex;gap:5px;padding:15px 16px;opacity:0;transform:translateY(6px);transition:opacity .166s ease,transform .198s ease;pointer-events:none}.panel .typing.in{opacity:1;transform:none}.panel .typing b{width:7px;height:7px;border-radius:50%;background:var(--muted);opacity:.35;animation:dot .662s infinite}.panel .typing b:nth-child(2){animation-delay:.11s}.panel .typing b:nth-child(3){animation-delay:.221s}
+  /* Phone menu: a round button in the nav opens a card of section links under it. */
+  .nav-toggle,.nav-drop,.nav-scrim{display:none}
+  @media(max-width:900px){
+    .nav-toggle{display:grid;place-content:center;gap:5px;flex:none;width:40px;height:40px;border:0;border-radius:999px;background:var(--sky);cursor:pointer;margin-left:-6px}
+    .nav-toggle span{display:block;width:16px;height:2px;border-radius:2px;background:var(--ink);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+    .menu-open .nav-toggle span:first-child{transform:translateY(3.5px) rotate(45deg)}
+    .menu-open .nav-toggle span:last-child{transform:translateY(-3.5px) rotate(-45deg)}
+    .nav-drop:not([hidden]){display:block;position:fixed;left:10px;right:10px;top:70px;z-index:20;max-width:560px;margin:0 auto;padding:10px;border-radius:28px;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid #fff;box-shadow:0 24px 50px -18px rgba(20,60,140,.4);animation:drop-in .22s cubic-bezier(.2,.8,.2,1)}
+    .nav-drop a{display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:18px;text-decoration:none;color:var(--ink);font:600 19px "Outfit",sans-serif;letter-spacing:-.01em}
+    .nav-drop a::after{content:"›";margin-left:auto;color:var(--muted);font-weight:500}
+    .nav-drop a:hover,.nav-drop a.on{background:var(--sky)}
+    .nav-drop i{width:38px;height:38px;border-radius:12px;background:var(--sky);display:grid;place-items:center;color:var(--blue-deep)}
+    .nav-drop a:hover i,.nav-drop a.on i{background:#fff}
+    .nav-drop svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    .nav-scrim:not([hidden]){display:block;position:fixed;inset:0;z-index:9;background:rgba(13,27,61,.18)}
+  }
+  @media(max-width:600px){.nav .wrap,.nav.small .wrap{width:auto;max-width:none;margin:0;gap:8px;padding:0 6px 0 14px}}
+  @keyframes drop-in{from{opacity:0;transform:translateY(-8px) scale(.98)}}
+  @media(prefers-reduced-motion:reduce){.nav-drop:not([hidden]){animation:none}.nav-toggle span{transition:none}}

@@ -118,3 +118,19 @@
     obs.observe(p);
   }
 }
+// Phone menu: the round button in the nav opens a card of section links;
+// a link, a tap outside, Escape or a wider screen closes it.
+{
+  const btn=document.getElementById('nav-toggle'),drop=document.getElementById('nav-drop'),scrim=document.getElementById('nav-scrim');
+  if(btn&&drop&&scrim){
+    const set=open=>{
+      drop.hidden=scrim.hidden=!open;btn.setAttribute('aria-expanded',open);document.body.classList.toggle('menu-open',open);
+      if(open){const w=document.querySelector('.nav .wrap');if(w)drop.style.top=Math.round(w.getBoundingClientRect().bottom+10)+'px';let cur=null;drop.querySelectorAll('a').forEach(a=>{const s=document.querySelector(a.getAttribute('href'));if(s&&s.getBoundingClientRect().top<innerHeight/2)cur=a;});drop.querySelectorAll('a').forEach(a=>a.classList.toggle('on',a===cur));}
+    };
+    btn.addEventListener('click',()=>set(drop.hidden));
+    scrim.addEventListener('click',()=>set(false));
+    drop.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>set(false)));
+    addEventListener('keydown',e=>{if(e.key==='Escape'&&!drop.hidden){set(false);btn.focus();}});
+    matchMedia('(min-width:901px)').addEventListener('change',e=>{if(e.matches)set(false);});
+  }
+}
