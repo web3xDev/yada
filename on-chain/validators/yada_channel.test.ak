@@ -117,6 +117,11 @@ fn pay(address: Address, lovelace: Int) -> Output {
   }
 }
 
+/// The agent's rest output for channel a1: tagged with the channel reference.
+fn rest(address: Address, lovelace: Int) -> Output {
+  Output { ..pay(address, lovelace), datum: InlineDatum(ref_a1()) }
+}
+
 /// A claim of `amount` from channel a1 (10 ADA), signed by Yada, valid until
 /// just before the deadline, paying `back` to `to`.
 fn claim_tx(amount: Int, to: Address, back: Int) -> Transaction {
@@ -126,7 +131,7 @@ fn claim_tx(amount: Int, to: Address, back: Int) -> Transaction {
       channel_input(ref_a1(), assets.from_lovelace(locked)),
       yada_fee_input(),
     ],
-    outputs: [pay(key_address(yada_key), amount), pay(to, back)],
+    outputs: [pay(key_address(yada_key), amount), rest(to, back)],
     extra_signatories: [yada_key],
     validity_range: interval.between(expires - 100_000, expires - 1),
   }
@@ -189,7 +194,7 @@ test claim_returns_tokens_to_agent_passes() {
     inputs: [channel_input(ref_a1(), value), yada_fee_input()],
     outputs: [
       pay(key_address(yada_key), 3_000_000),
-      Output { ..pay(agent_address(), 0), value: back },
+      Output { ..rest(agent_address(), 0), value: back },
     ],
   }
   claim(t, 3_000_000, sig_a1_3)
@@ -322,6 +327,83 @@ test claim_two_channels_with_one_rest_fails() {
     ],
   }
   !claim(t, 3_000_000, sig_a1_3)
+}
+
+test claim_rest_without_channel_tag_fails() {
+  let t = Transaction {
+    ..claim_tx(3_000_000, agent_address(), 7_000_000),
+    outputs: [
+      pay(key_address(yada_key), 3_000_000),
+      pay(agent_address(), 7_000_000),
+    ],
+  }
+  !claim(t, 3_000_000, sig_a1_3)
+}
+
+test claim_rest_tagged_for_other_channel_fails() {
+  let t = Transaction {
+    ..claim_tx(3_000_000, agent_address(), 7_000_000),
+    outputs: [
+      pay(key_address(yada_key), 3_000_000),
+      Output { ..pay(agent_address(), 7_000_000), datum: InlineDatum(ref_a2()) },
+    ],
+  }
+  !claim(t, 3_000_000, sig_a1_3)
+}
+
+test claim_shares_rest_with_other_script_fails() {
+  // Double satisfaction across scripts: a second channel of the same agent at
+  // another script hash (a redeploy, a rotated Yada key) closed in the same
+  // transaction. The single 7 ADA output is tagged for a2, so a1 gets nothing.
+  let other = Input {
+    ..channel_input(ref_a2(), assets.from_lovelace(locked)),
+    output: Output {
+      ..channel_input(ref_a2(), assets.from_lovelace(locked)).output,
+      address: from_script(
+        #"dddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      ),
+    },
+  }
+  let t = Transaction {
+    ..claim_tx(3_000_000, agent_address(), 7_000_000),
+    inputs: [
+      channel_input(ref_a1(), assets.from_lovelace(locked)),
+      other,
+      yada_fee_input(),
+    ],
+    outputs: [
+      pay(key_address(yada_key), 13_000_000),
+      Output { ..pay(agent_address(), 7_000_000), datum: InlineDatum(ref_a2()) },
+    ],
+  }
+  !claim(t, 3_000_000, sig_a1_3)
+}
+
+test claim_two_channels_each_with_own_rest_at_other_script_passes() {
+  // The honest version of the above: one tagged rest output per channel.
+  let other = Input {
+    ..channel_input(ref_a2(), assets.from_lovelace(locked)),
+    output: Output {
+      ..channel_input(ref_a2(), assets.from_lovelace(locked)).output,
+      address: from_script(
+        #"dddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      ),
+    },
+  }
+  let t = Transaction {
+    ..claim_tx(3_000_000, agent_address(), 7_000_000),
+    inputs: [
+      channel_input(ref_a1(), assets.from_lovelace(locked)),
+      other,
+      yada_fee_input(),
+    ],
+    outputs: [
+      pay(key_address(yada_key), 6_000_000),
+      rest(agent_address(), 7_000_000),
+      Output { ..pay(agent_address(), 7_000_000), datum: InlineDatum(ref_a2()) },
+    ],
+  }
+  claim(t, 3_000_000, sig_a1_3)
 }
 
 test claim_with_other_ref_than_input_fails() fail {

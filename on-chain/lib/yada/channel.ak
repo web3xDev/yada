@@ -17,7 +17,7 @@ use aiken/interval
 use aiken/primitive/bytearray
 use cardano/address.{Address}
 use cardano/assets.{Assets}
-use cardano/transaction.{Input, OutputReference, Transaction}
+use cardano/transaction.{InlineDatum, Input, OutputReference, Transaction}
 
 /// Datum of a channel UTxO, chosen by the agent when it opens the channel.
 pub type ChannelDatum {
@@ -98,11 +98,17 @@ pub fn channel_rule(
             input.output.address.payment_credential == own.address.payment_credential
           },
         ) == 1,
-        // The rest goes back to the agent's own address.
+        // The rest goes back to the agent's own address, in one output tagged
+        // with this channel's reference, so no other script (another channel
+        // script, a redeploy) can count the same output as its own rest.
         assets.is_zero(rest) || list.any(
           self.outputs,
           fn(output) {
-            output.address == agent_address && covers(output.value, rest)
+            and {
+              output.address == agent_address,
+              output.datum == InlineDatum(own_ref),
+              covers(output.value, rest),
+            }
           },
         ),
       }

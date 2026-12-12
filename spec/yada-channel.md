@@ -23,7 +23,8 @@ loses the latest slip, or misses the deadline, Yada is not paid for that work.
 ## Assets
 
 - ADA locked by the agent at the channel script address. One UTxO = one channel.
-- Any other tokens that happen to sit in the channel UTxO always go back to the agent.
+- A channel should hold only ADA (Yada refuses others at open). If tokens do
+  sit in it, a claim must return them all to the agent.
 
 No NFT or minting: the channel UTxO's own reference (`tx id # index`) is its
 identity.
@@ -45,6 +46,10 @@ Binding the channel's UTxO reference means a voucher cannot be replayed on
 another channel. The prefix keeps a voucher signature from ever doubling as a
 signature on anything else.
 
+Test vector (channel `a1…a1#0`, 3 ADA):
+`594144412d4348414e4e454c2d5631` ++ `a1`×32 ++ `00000000` ++ `00000000002dc6c0`.
+Any off-chain signer must reproduce it byte for byte.
+
 ## Validator `yada_channel` (spend)
 
 **Parameter:** `yada: VerificationKeyHash`.
@@ -60,18 +65,23 @@ signature on anything else.
 - `Claim { amount, signature }`: Yada closes the channel. Passes only when all hold:
   1. Yada's key signed the transaction (so the agent cannot close early with an
      older, smaller voucher).
-  2. The validity range ends strictly before `expires`.
+  2. The validity range ends before `expires` (an exclusive upper bound may
+     equal `expires`; an inclusive one must be below it).
   3. `0 < amount ≤` lovelace in the channel.
   4. `signature` is the agent's signature on the voucher bytes for **this**
      channel and **this** amount.
-  5. Exactly one input of the transaction is at this script's address (stops
-     one "rest" output being counted for two channels: double satisfaction).
+  5. Exactly one input of the transaction has this script's payment
+     credential.
   6. Channel value minus `amount` lovelace (the rest) is zero, or one single
      output pays at least the rest to exactly `agent_address` (payment and
-     stake credential both).
+     stake credential both) **with inline datum = this channel's output
+     reference**. The tag makes each rest output belong to one channel, so no
+     other script in the same transaction (another channel script, a
+     redeploy, a rotated Yada key) can count it as its own rest: no double
+     satisfaction. Rule 5 is a second guard for channels at the same script.
 - `Refund`: the agent takes the channel back. Passes only when:
   1. `blake2b_224(agent_key)` signed the transaction.
-  2. The validity range starts strictly after `expires`.
+  2. The validity range starts after `expires` (lower bound > `expires`).
 
   The agent chooses the outputs freely.
 
@@ -85,23 +95,28 @@ A spend with no datum, or a datum that is not a `ChannelDatum`, fails.
 - **Pay per request (off-chain):** the agent sends a new voucher with each
   request; Yada checks it and keeps it if it is the highest so far.
 - **Close (Claim):** Yada spends the channel UTxO with its latest voucher;
-  outputs: Yada's payment (any), the rest to `agent_address`. Yada pays the fee.
+  outputs: Yada's payment (any), the rest to `agent_address` with inline datum = the channel reference. Yada pays the fee.
 - **Refund:** after `expires`, the agent spends the channel UTxO back to itself.
 
 ## Invariants
 
 1. Yada never takes more than the highest amount the agent signed for that channel.
 2. Yada never takes more than the channel holds.
-3. The agent gets back at least `locked − amount` lovelace and all tokens, in one output at its own address.
+3. The agent gets back at least `locked − amount` lovelace and all tokens, in one output at its own address tagged with the channel reference.
 4. Only Yada can close with a voucher; only the agent can refund.
 5. Close and refund windows never overlap (close: before `expires`; refund: after).
 6. A voucher for one channel is useless on any other channel.
 
 ## Yada's off-chain checks (not enforced on-chain)
 
-- On open: the datum is well formed, `agent_key` is 32 bytes and hashes to the
-  key the agent will sign refunds with, `agent_address` is a key address, and
-  `expires` leaves enough time (for example at least 24 h).
+- On open: the datum is well formed, `agent_key` is 32 bytes (otherwise the
+  agent can never refund), `agent_address` has 28-byte credentials and no
+  Pointer stake credential (otherwise no output can ever match it and Yada can
+  only claim the full amount), the channel holds **only ADA** (a channel
+  stuffed with many tokens could make a claim too big or too costly to run,
+  so the agent would use the service and refund for free), and `expires`
+  leaves enough time (for example at least 24 h). Yada simply doesn't serve
+  a channel that fails these checks.
 - Per request: the voucher signature is valid, its amount is higher than the
   last one by at least the price, and it is **not above the locked ADA**.
   Otherwise Yada serves work it cannot collect.
