@@ -75,10 +75,10 @@
 {
   // The example chat in "Safe by design" plays out like real messaging once it
   // scrolls into view: your message, Yada typing, Yada's reply, then the offer.
-  // Without JS, with reduced motion or without IntersectionObserver it simply shows.
+  // Without JS or without IntersectionObserver it simply shows. It plays even with
+  // reduced motion on: it is short, small and plays once.
   const p=document.querySelector('.panel[data-chat]');
-  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(p&&!still&&'IntersectionObserver' in window){
+  if(p&&'IntersectionObserver' in window){
     const q=s=>p.querySelector(s);
     const you=q('.who.you'),mine=q('.msg.user'),yada=[...p.querySelectorAll('.who')].find(w=>!w.classList.contains('you')),reply=q('.msg.yada'),offer=q('.offer-a'),ok=q('.btn.confirm');
     p.classList.add('chat-play');
