@@ -96,12 +96,15 @@ export function createServer(yada = new Yada()): McpServer {
   server.registerTool(
     "yada_swap_quote",
     {
-      title: "Swap quote ADA to tUSDM",
-      description: "Live Minswap V2 quote for swapping ADA to tUSDM: expected output and minimum at 1% slippage." + paidNote(1, "0.1"),
-      inputSchema: { ada: z.number().positive().max(1_000_000).default(10).describe("ADA to swap") },
+      title: "Swap quote ADA to tUSDM or MIN",
+      description: "Live Minswap V2 quote for swapping ADA to tUSDM or MIN: expected output and minimum at 1% slippage." + paidNote(1, "0.1"),
+      inputSchema: {
+        ada: z.number().positive().max(1_000_000).default(10).describe("ADA to swap"),
+        token: z.enum(["tUSDM", "MIN"]).default("tUSDM").describe("Token to get for the ADA"),
+      },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    ({ ada }, extra) => guarded(async () => withReceipt(await yada.quote(ada)), extra),
+    ({ ada, token }, extra) => guarded(async () => withReceipt(await yada.quote(ada, token)), extra),
   );
 
   server.registerTool(

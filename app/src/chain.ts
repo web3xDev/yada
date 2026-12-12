@@ -4,12 +4,16 @@ import { resolve } from "node:path";
 
 import { type MeshWallet, type NetworkInput, type PartEntry, TxBuilder, type UTxO } from "@meshsdk/core";
 import {
-  ADA_TUSDM_PREPROD,
+  ADA,
   delegateParts,
+  directionFor,
   MINSWAP_PREPROD,
   minimumReceive,
   quote,
+  SWAP_POOLS_PREPROD,
+  SWAP_SYMBOLS,
   swapAdaParts,
+  swapPool,
   type YadaWalletDescriptor,
   yadaScripts,
 } from "yada-off-chain";
@@ -169,12 +173,14 @@ export type Balances = {
 export async function balances(s: Session): Promise<Balances> {
   const d = s.user.descriptor;
   const walletUtxo = d ? await yadaWalletUtxo(s, d) : null;
-  const token = ADA_TUSDM_PREPROD.token.policy + ADA_TUSDM_PREPROD.token.name;
   let ownerAda = 0n;
-  let usdm = 0n;
+  const held = SWAP_POOLS_PREPROD.map(() => 0n);
   for (const u of await userUtxos(s)) {
     ownerAda += lovelace(u.output.amount);
-    usdm += BigInt(u.output.amount.find((a) => a.unit === token)?.quantity ?? "0");
+    SWAP_POOLS_PREPROD.forEach((ref, i) => {
+      const unit = ref.token.policy + ref.token.name;
+      held[i] += BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+    });
   }
   const stake = s.user.reward
     ? await stakeStatus(s.env.network as Network, s.user.reward).catch(() => null)
@@ -192,7 +198,7 @@ export async function balances(s: Session): Promise<Balances> {
     owner: {
       address: s.user.owner,
       ada: Number(ownerAda) / 1e6,
-      tokens: [{ symbol: ADA_TUSDM_PREPROD.symbol, amount: Number(usdm) / 1e6 }],
+      tokens: SWAP_POOLS_PREPROD.map((ref, i) => ({ symbol: ref.symbol, amount: Number(held[i]) / 1e6 })),
     },
     staking: { delegatedTo: stake?.poolId ?? null, rewardsAda: stake?.rewardsAda ?? 0 },
   };
@@ -231,22 +237,25 @@ function remember(p: Proposal): Proposal {
 
 const NO_WALLET = "You don't have a Yada wallet yet. Set one up with the button at the top, then add some ADA.";
 
-export async function proposeSwap(s: Session, adaIn: number): Promise<Proposal> {
+/** Prepare a swap of `adaIn` ADA from the Yada wallet to `token` (tUSDM by default). */
+export async function proposeSwap(s: Session, adaIn: number, token?: string | null): Promise<Proposal> {
   const d = s.user.descriptor;
   if (!d) throw new UserError(NO_WALLET);
+  const ref = swapPool(token);
+  if (!ref) throw new UserError(`Yada swaps ADA to ${SWAP_SYMBOLS.join(" or ")} only.`);
   if (!(adaIn >= 1)) throw new UserError("Swap at least 1 ADA.");
   const limit = Number(d.spendLimit) / 1e6 - 4.5;
   if (adaIn > limit) throw new UserError(`This wallet's on-chain limit allows at most ${limit} ADA per swap.`);
-  const { pool } = await fetchPool(s.provider, ADA_TUSDM_PREPROD, MINSWAP_PREPROD.poolPolicy);
+  const { pool } = await fetchPool(s.provider, ref, MINSWAP_PREPROD.poolPolicy);
   const amountIn = BigInt(Math.round(adaIn * 1e6));
-  const quoted = quote(pool, "AToB", amountIn);
+  const quoted = quote(pool, directionFor(pool, ADA), amountIn);
   return remember({
     id: randomUUID(),
     kind: "swap",
     mode: s.user.kind,
     owner: s.user.owner,
     adaIn,
-    symbol: ADA_TUSDM_PREPROD.symbol,
+    symbol: ref.symbol,
     quote: Number(quoted) / 1e6,
     minimum: Number(minimumReceive(quoted, d.guard.maxSlippageBps)) / 1e6,
     createdAt: Date.now(),
@@ -292,14 +301,16 @@ async function proposalParts(s: Session, p: Proposal): Promise<PartEntry[]> {
   const walletUtxo = await yadaWalletUtxo(s, d);
   const settings = await settingsUtxo(s, d);
   if (!walletUtxo || !settings) throw new UserError("Your Yada wallet isn't on-chain yet. Wait a minute and try again.");
-  const { utxo: poolUtxo, pool } = await fetchPool(s.provider, ADA_TUSDM_PREPROD, MINSWAP_PREPROD.poolPolicy);
+  const ref = swapPool(p.symbol);
+  if (!ref) throw new UserError("This offer is for a token Yada no longer swaps. Ask again.");
+  const { utxo: poolUtxo, pool } = await fetchPool(s.provider, ref, MINSWAP_PREPROD.poolPolicy);
   return swapAdaParts(d, {
     walletUtxo,
     settingsUtxo: settings,
     minswap: MINSWAP_PREPROD,
     poolUtxo,
     pool,
-    lpName: ADA_TUSDM_PREPROD.lpName,
+    lpName: ref.lpName,
     amountIn: BigInt(Math.round(p.adaIn * 1e6)),
     // Yada charges no swap fee: no treasury output, whose ~1 ADA minimum would
     // cost far more than a 0.3% fee on a swap of at most ~45 ADA. The guard

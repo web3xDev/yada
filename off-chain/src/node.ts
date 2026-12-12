@@ -246,18 +246,21 @@ export async function fetchPool(
   poolPolicy: string,
 ): Promise<{ utxo: UTxO; pool: Pool }> {
   const utxos = await provider.fetchAddressUTxOs(ref.address);
-  const utxo = utxos.find(
+  // Several pools can hold this LP token: its own pool, and any pool that
+  // trades the LP token itself. Take the one whose pair is ADA and ref.token.
+  const candidates = utxos.filter(
     (u) =>
+      u.output.plutusData &&
       u.output.amount.some((a) => a.unit === poolPolicy + POOL_NFT_NAME) &&
       u.output.amount.some((a) => a.unit === poolPolicy + ref.lpName),
   );
-  if (!utxo?.output.plutusData) throw new Error("Pool not found");
-  const pool = parsePoolDatum(await datumJson(provider, utxo));
   const ada: MinswapAsset = { policy: "", name: "" };
-  if (!sameAsset(pool.assetA, ada) && !sameAsset(pool.assetB, ada)) {
-    throw new Error("Not an ADA pool");
+  for (const utxo of candidates) {
+    const pool = parsePoolDatum(await datumJson(provider, utxo));
+    const pair = [pool.assetA, pool.assetB];
+    if (pair.some((x) => sameAsset(x, ada)) && pair.some((x) => sameAsset(x, ref.token))) return { utxo, pool };
   }
-  return { utxo, pool };
+  throw new Error(`Pool not found: no ADA/${ref.symbol} pool with this LP token`);
 }
 
 /** Decode a UTxO's inline datum to JSON Plutus data. */

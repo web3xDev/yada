@@ -65,6 +65,40 @@ export const ADA_TUSDM_PREPROD: PoolRef = {
   symbol: "tUSDM",
 };
 
+/** MIN on preprod (Minswap's test MIN). */
+export const MIN_PREPROD = {
+  policy: "e16c2dc8ae937e8d3790c7fd7168d7b994621ba14ca11415f39fed72",
+  name: "4d494e",
+};
+
+/** The ADA/MIN pool on preprod (the deepest MIN pool, ~400k test ADA). */
+export const ADA_MIN_PREPROD: PoolRef = {
+  address:
+    "addr_test1zrtt4xm4p84vse3g3l6swtf2rqs943t0w39ustwdszxt3l5rajt8r8wqtygrfduwgukk73m5gcnplmztc5tl5ngy0upqhns793",
+  lpName: "6c3ea488e6ff940bb6fb1b18fd605b5931d9fefde6440117015ba484cf321200",
+  token: MIN_PREPROD,
+  symbol: "MIN",
+};
+
+/** Every pool Yada swaps ADA into on preprod, by token symbol. The first is the default. */
+export const SWAP_POOLS_PREPROD: readonly PoolRef[] = [ADA_TUSDM_PREPROD, ADA_MIN_PREPROD];
+
+/** The symbols Yada swaps ADA into, e.g. ["tUSDM", "MIN"]. */
+export const SWAP_SYMBOLS: readonly string[] = SWAP_POOLS_PREPROD.map((p) => p.symbol);
+
+/**
+ * The pool for a token symbol, case-insensitive; "USDM" also finds tUSDM.
+ * No symbol gives the default (tUSDM). Unknown symbols give `undefined`.
+ */
+export function swapPool(symbol?: string | null): PoolRef | undefined {
+  if (!symbol) return SWAP_POOLS_PREPROD[0];
+  const want = symbol.trim().toLowerCase();
+  return SWAP_POOLS_PREPROD.find((p) => {
+    const s = p.symbol.toLowerCase();
+    return s === want || s === "t" + want;
+  });
+}
+
 /** An asset as Minswap writes it; ADA is `{ policy: "", name: "" }`. */
 export type MinswapAsset = { policy: string; name: string };
 

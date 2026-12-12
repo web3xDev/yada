@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { SWAP_SYMBOLS } from "yada-off-chain";
 
 import { balances, getChain, type Proposal, proposeStake, proposeSwap, type Session, type User } from "./chain";
 import { bestStakingPools, type Network } from "./data";
@@ -41,23 +42,36 @@ How you work:
   swaps only pay the owner, at most 1% below the live pool price, Yada charges no swap fee (any future
   fee is capped at 0.3%), and at most 50 ADA leaves per transaction. Mention this only if asked or relevant.
 - Give facts, not financial advice. When comparing pools, say what the numbers are and where they come from (Koios, recent epochs).
-- This demo runs on the Cardano preprod test network (test ADA, no real value), trading ADA to tUSDM.
+- This demo runs on the Cardano preprod test network (test ADA, no real value), trading ADA to tUSDM
+  (a test dollar) or MIN (Minswap's token). Swaps only go from ADA to one of these, not back.
 - Keep replies short, warm and plain: two or three sentences, no jargon. Reply in the person's language.`;
+
+/** The token a swap tool buys with ADA. */
+const TOKEN_PARAM = {
+  type: "string",
+  enum: [...SWAP_SYMBOLS],
+  description: "Token to get for the ADA (default tUSDM, the test dollar)",
+};
+
+const tokenOf = (input: Record<string, unknown>) => (typeof input.token === "string" ? input.token : null);
 
 const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "get_balances",
     description:
-      "Read the person's balances: their Yada smart wallet (ADA available to Yada, per-transaction limit), their own wallet (ADA, tUSDM) and where they stake. Use before swaps to check funds, or when asked about balances.",
+      "Read the person's balances: their Yada smart wallet (ADA available to Yada, per-transaction limit), their own wallet (ADA, tUSDM, MIN) and where they stake. Use before swaps to check funds, or when asked about balances.",
     input_schema: { type: "object", properties: {} },
   },
   {
     name: "prepare_swap",
     description:
-      "Prepare a swap of ADA from the Yada wallet to tUSDM on Minswap, paid to the person's own address. Returns the live quote, the minimum they will get and Yada's fee. Does not send anything: the person confirms in the app.",
+      "Prepare a swap of ADA from the Yada wallet to tUSDM or MIN on Minswap, paid to the person's own address. Returns the live quote, the minimum they will get and Yada's fee. Does not send anything: the person confirms in the app.",
     input_schema: {
       type: "object",
-      properties: { ada_amount: { type: "number", description: "ADA to swap, e.g. 10" } },
+      properties: {
+        ada_amount: { type: "number", description: "ADA to swap, e.g. 10" },
+        token: TOKEN_PARAM,
+      },
       required: ["ada_amount"],
     },
   },
@@ -92,7 +106,7 @@ async function runTool(c: Session, name: string, input: Record<string, unknown>)
     case "get_balances":
       return { content: JSON.stringify(await balances(c)) };
     case "prepare_swap": {
-      const proposal = await proposeSwap(c, Number(input.ada_amount));
+      const proposal = await proposeSwap(c, Number(input.ada_amount), tokenOf(input));
       return { content: JSON.stringify({ prepared: true, ...proposal }), proposal };
     }
     case "find_staking_pools": {
@@ -154,17 +168,20 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
 const ASK_SYSTEM = `You are Yada, a Cardano assistant answering a question from another AI agent that paid for this answer.
 - Use the tools for live data (staking pools from Koios, swap quotes from Minswap). Never invent numbers, prices or pool ids.
 - Answer in a few short, plain sentences, then the key numbers. Give facts, not financial advice.
-- Data is from the Cardano preprod test network (test ADA, ADA to tUSDM on Minswap V2).
+- Data is from the Cardano preprod test network (test ADA, ADA to tUSDM or MIN on Minswap V2).
 - You cannot move funds or prepare transactions here. Reply in the question's language.`;
 
 const ASK_TOOLS: Anthropic.Beta.BetaTool[] = [
   TOOLS.find((t) => t.name === "find_staking_pools")!,
   {
     name: "get_swap_quote",
-    description: "Live Minswap V2 quote for swapping ADA to tUSDM on preprod: expected output and the minimum at 1% slippage.",
+    description: "Live Minswap V2 quote for swapping ADA to tUSDM or MIN on preprod: expected output and the minimum at 1% slippage.",
     input_schema: {
       type: "object",
-      properties: { ada_amount: { type: "number", description: "ADA to swap, e.g. 10" } },
+      properties: {
+        ada_amount: { type: "number", description: "ADA to swap, e.g. 10" },
+        token: TOKEN_PARAM,
+      },
       required: ["ada_amount"],
     },
   },
@@ -180,7 +197,7 @@ export async function ask(question: string): Promise<AskReply> {
       const count = Math.min(5, Math.max(1, Number(input.count ?? 3)));
       return JSON.stringify({ source: "Koios, last completed epochs", pools: await bestStakingPools("preprod", count) });
     }
-    if (name === "get_swap_quote") return JSON.stringify(await swapQuote(Number(input.ada_amount)));
+    if (name === "get_swap_quote") return JSON.stringify(await swapQuote(Number(input.ada_amount), tokenOf(input)));
     return `Unknown tool ${name}`;
   });
   return { answer, model: MODEL };

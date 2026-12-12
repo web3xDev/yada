@@ -10,6 +10,8 @@ import {
   x402HTTPResourceServer,
   x402ResourceServer,
 } from "@x402/core/server";
+import { SWAP_SYMBOLS, swapPool } from "yada-off-chain";
+
 import { ask, chatAvailable } from "./agent";
 import { balance, CREDITS_HEADER, CREDITS_LEFT_HEADER, issue, packSize, refund, spend } from "./credits";
 import { getChain } from "./chain";
@@ -80,12 +82,14 @@ const PAID: Record<string, PaidRoute> = {
     },
   },
   "/api/agent/quote": {
-    description: "Live Minswap V2 quote for swapping ADA to tUSDM on preprod. ?ada=amount",
+    description: "Live Minswap V2 quote for swapping ADA to tUSDM or MIN on preprod. ?ada=amount&token=tUSDM|MIN (default tUSDM)",
     precheck: (url) => {
       const ada = Number(url.searchParams.get("ada") ?? 10);
-      return ada > 0 && ada <= 1_000_000 ? null : "ada must be a positive number up to 1000000";
+      if (!(ada > 0 && ada <= 1_000_000)) return "ada must be a positive number up to 1000000";
+      const token = url.searchParams.get("token");
+      return token && !swapPool(token) ? `token must be one of ${SWAP_SYMBOLS.join(", ")}` : null;
     },
-    handler: (url) => swapQuote(Number(url.searchParams.get("ada") ?? 10)),
+    handler: (url) => swapQuote(Number(url.searchParams.get("ada") ?? 10), url.searchParams.get("token")),
   },
   "/api/agent/ask": {
     description:

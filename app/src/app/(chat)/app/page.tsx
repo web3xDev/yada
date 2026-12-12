@@ -109,6 +109,7 @@ export default function App() {
             <div id="slot" />
             <div className="chips">
               <button className="chip">Swap 10 ADA to USDM</button>
+              <button className="chip">Swap 10 ADA to MIN</button>
               <button className="chip">Find me the best place to stake</button>
               <button className="chip">What&apos;s my balance?</button>
             </div>

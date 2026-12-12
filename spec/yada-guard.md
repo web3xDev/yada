@@ -122,4 +122,12 @@ Also in `spenders`: net lovelace outflow per transaction < 50 ADA.
 - The quote uses the pool's base fee, not Minswap's dynamic fee.
 - The guard trusts that the pool NFT under `pool_policy` marks genuine pools,
   as Minswap itself does.
+- **Open issue:** the guard reads the first reference input with the pool NFT
+  that holds *some* of the order's LP token, without checking that the pool's
+  pair is the one the LP token belongs to. A genuine pool that trades that LP
+  token (one exists on preprod for ADA/MIN) can stand in for the real pool, so
+  the fair-minimum check (invariant 2) can be bypassed by a compromised
+  signer. Proceeds still go to the owner and the spending limit still holds.
+  Fix: derive the LP name from the pool datum's pair and require it to equal
+  `order.lp_asset.name`. Off-chain code already selects the pool by pair.
 - Staking is done from the owner's normal wallet, not the smart wallet.

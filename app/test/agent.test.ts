@@ -37,6 +37,21 @@ describe("Claude tool loop", () => {
     expect(second.model).toBe("claude-opus-5-5");
   });
 
+  it("passes the token Claude picked to the swap", async () => {
+    const { proposeSwap } = await import("../src/chain");
+    create
+      .mockResolvedValueOnce({
+        stop_reason: "tool_use",
+        content: [{ type: "tool_use", id: "t1", name: "prepare_swap", input: { ada_amount: 5, token: "MIN" } }],
+      })
+      .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "Here's the offer." }] });
+    await chat([{ role: "user", content: "swap 5 ada to min" }]);
+    expect(proposeSwap).toHaveBeenLastCalledWith(expect.anything(), 5, "MIN");
+    // Claude may only pick a token Yada swaps to.
+    const tool = create.mock.calls[0][0].tools.find((t: { name: string }) => t.name === "prepare_swap");
+    expect(tool.input_schema.properties.token.enum).toEqual(["tUSDM", "MIN"]);
+  });
+
   it("turns a refusal into a polite answer", async () => {
     create.mockResolvedValueOnce({ stop_reason: "refusal", content: [] });
     const r = await chat([{ role: "user", content: "…" }]);
