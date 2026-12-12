@@ -22,6 +22,8 @@ Yada has two doors:
 
 Built for the Cardano DevX Hackathon. The demo runs on the **preprod** test network.
 
+**Try it live: https://yada.onrender.com/app** (preprod, full AI chat, no key or setup needed).
+
 ## Team
 
 - Muhammed Alparslan Emanet · GitHub: [@web3xDev](https://github.com/web3xDev) · Website: [web3xdev.computer](https://www.web3xdev.computer/)
@@ -165,15 +167,34 @@ just -f app/Justfile dev   # the same in watch mode, reloading as you edit
 just clean
 ```
 
-To try it, open http://localhost:5173/app, connect a preprod wallet with some test ADA (from the
+The quickest way to try Yada is the live app at https://yada.onrender.com/app: the AI chat is already set
+up there, and with no browser wallet the shared demo wallet is used. To run it locally instead, open
+http://localhost:5173/app, connect a preprod wallet with some test ADA (from the
 [preprod faucet](https://docs.cardano.org/cardano-testnets/tools/faucet)) and set up a Yada wallet from
 the Wallet page. Settings, all optional:
 
 ```bash
-cp app/.env.example app/.env.local   # ANTHROPIC_API_KEY for the full chat (without it: a simple keyless mode)
+cp app/.env.example app/.env.local   # ANTHROPIC_API_KEY to run the AI on your machine (without it: the live Yada's)
                                      # DEMETER_API_KEY for a preprod provider (without it: public Koios)
 just frontend
 ```
+
+No AI key is needed locally either. Like any visitor of the live app, a local Yada without
+`ANTHROPIC_API_KEY` hands its chat and wallet requests (`/api/chat`, `/api/confirm`, `/api/me/*`) to the
+live Yada (`YADA_LIVE_URL`, default https://yada.onrender.com), where the key and the demo wallet are;
+pages and the agent API stay local, and every transaction is still signed in the person's own wallet. The
+browser only talks to the local server, so no cross-site setup is involved. If the live Yada can't be
+reached, the local one answers itself with a simulated chat (fixed replies for swap, stake and balance;
+the transactions stay real preprod ones) and says so in a banner. With your own key in `app/.env.local`,
+or `YADA_LIVE=off`, everything runs on your machine.
+
+### Hosting
+
+The live app runs from the `Dockerfile` on [Render](https://render.com) (`render.yaml`). The AI key and the
+demo wallet's mnemonic are set in Render's dashboard, never in this repository. The chat allows 40
+messages per hour per visitor and `YADA_AI_DAILY_LIMIT` (default 500) AI replies per day in total; past
+that, or if the AI is unreachable, the chat falls back to the simulated replies. Requests that local
+Yadas hand over count against the same limits, by the visitor's public address.
 
 The shared demo wallet, where Yada's agent key signs (used by the CLI targets below and by the app when no
 browser wallet is connected), needs a funded test mnemonic:
