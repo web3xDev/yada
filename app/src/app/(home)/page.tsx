@@ -348,7 +348,7 @@ export default function Home() {
             </div>
           </div>
           <div className="foot-note">
-            <span>&copy; 2026 Yada &middot; Built on Cardano &middot; Not financial advice</span>
+            <span>&copy; 2026 Yada &middot; Built on Cardano</span>
             <span>Demo runs on the preprod test network</span>
           </div>
           <p className="disclaimer">
