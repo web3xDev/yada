@@ -101,17 +101,17 @@
     const show=e=>e&&e.classList.add('in');
     const play=async()=>{
       show(you);show(mine);
-      await wait(263);
+      await wait(276);
       show(yada);
       dots.style.top=reply.offsetTop+'px';dots.style.left=reply.offsetLeft+'px';
       show(dots);
-      await wait(525);
+      await wait(551);
       dots.classList.remove('in');show(reply);
-      await wait(231);
+      await wait(243);
       show(offer);
-      await wait(168);
+      await wait(176);
       show(ok);
-      await wait(315);
+      await wait(331);
       dots.remove();
     };
     const obs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){obs.disconnect();play();}},{threshold:.6});
