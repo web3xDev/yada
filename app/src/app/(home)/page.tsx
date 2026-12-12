@@ -337,13 +337,18 @@ export default function Home() {
               <h4>Legal</h4>
               <a href="#">Privacy</a>
               <a href="#">Terms</a>
-              <a href="#">Risk disclosure</a>
+              <a href="/risk">Risk disclosure</a>
             </div>
           </div>
           <div className="foot-note">
             <span>&copy; 2026 Yada &middot; Built on Cardano &middot; Not financial advice</span>
             <span>Demo runs on the preprod test network</span>
           </div>
+          <p className="disclaimer">
+            <b>Disclaimer.</b> Hackathon demo on the Cardano preprod test network. Test tokens have no value. Not
+            financial advice. AI can make mistakes, so always check the details in your wallet before you sign.{" "}
+            <a href="/risk">Read the risk disclosure</a>
+          </p>
         </div>
         <div className="wordmark" aria-hidden="true">
           Yada
