@@ -20,8 +20,50 @@ export default function Home() {
           <a className="btn small" href="/app">
             Open app
           </a>
+          <button className="nav-toggle" id="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="nav-drop">
+            <span />
+            <span />
+          </button>
         </div>
       </header>
+      {/* The phone menu: a card that drops under the nav (public/home.js opens it). */}
+      <div className="nav-scrim" id="nav-scrim" hidden />
+      <nav className="nav-drop" id="nav-drop" aria-label="Menu" hidden>
+        <a href="#how">
+          <i>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16v11H8l-4 4z" />
+            </svg>
+          </i>
+          How it works
+        </a>
+        <a href="#safe">
+          <i>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />
+            </svg>
+          </i>
+          Safety
+        </a>
+        <a href="#agents">
+          <i>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="8" width="14" height="11" rx="3" />
+              <path d="M12 4v4M9 13h.01M15 13h.01" />
+            </svg>
+          </i>
+          For agents
+        </a>
+        <a href="#pricing">
+          <i>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12V4h8l10 10-8 8z" />
+              <circle cx="7.5" cy="8.5" r="1.2" />
+            </svg>
+          </i>
+          Pricing
+        </a>
+      </nav>
 
       <main>
         <section className="hero">
