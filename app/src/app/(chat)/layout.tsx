@@ -23,8 +23,14 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function ChatLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Put the sidebar back the way it was left (open or folded) before the page shows, so it does not jump. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("yada.side")==="folded")document.documentElement.classList.add("folded")}catch(e){}`,
+          }}
+        />
         <Fonts />
         <link rel="stylesheet" href="/landing.css" />
         <link rel="stylesheet" href="/app.css" />

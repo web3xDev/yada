@@ -4,36 +4,48 @@ export default function App() {
   return (
     <>
       <aside className="side" id="side">
-        <a className="brand" href="/">
-          <img src="img/head.png" alt="" />
-          Yada
-        </a>
+        <div className="side-top">
+          <a className="brand" href="/">
+            <img src="img/head.png" alt="" />
+            <span>Yada</span>
+          </a>
+          <button className="fold" id="fold" aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M9 4v16" />
+            </svg>
+          </button>
+        </div>
         <nav className="menu">
           <button data-view="chat" className="on">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 5h16v11H8l-4 4z" />
             </svg>
-            Chat
+            <span>Chat</span>
+            <small aria-hidden="true">Chat</small>
           </button>
           <button data-view="wallet">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="6" width="18" height="13" rx="3" />
               <path d="M16 12h2" />
             </svg>
-            Wallet
+            <span>Wallet</span>
+            <small aria-hidden="true">Wallet</small>
           </button>
           <button data-view="activity">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="8" />
               <path d="M12 7v5l3 2" />
             </svg>
-            Activity
+            <span>Activity</span>
+            <small aria-hidden="true">Activity</small>
           </button>
           <button data-view="rules">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />
             </svg>
-            Rules
+            <span>Rules</span>
+            <small aria-hidden="true">Rules</small>
           </button>
         </nav>
         <div className="recent" id="recent" hidden>
@@ -46,6 +58,10 @@ export default function App() {
             <b id="acct-name">Connect wallet</b>
             <small id="acct-sub">Cardano preprod</small>
           </span>
+          <svg className="plug" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="6" width="18" height="13" rx="3" />
+            <path d="M16 12h2" />
+          </svg>
           <em className="more" id="acct-more" hidden aria-hidden="true">
             &ctdot;
           </em>
