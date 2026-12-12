@@ -283,6 +283,7 @@
     /* the demo notice when Yada runs without an AI key: a white card with a DEMO tag */
     .banner.demo { display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 16px; background: #fff; border-color: var(--line); box-shadow: 0 12px 30px -20px rgba(20,60,140,.35); padding: 10px 14px; color: var(--muted); font-size: 14px; }
     .banner.demo[hidden] { display: none; }
+    body:not([data-view="chat"]) .top:has(.banner.demo) { display: none; }
     .banner.demo .tag { flex: none; background: #e8f1ff; color: var(--blue); font: 700 11.5px/1 "Outfit", sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 6px 9px; border-radius: 8px; }
     .banner.demo b { color: var(--ink); font-weight: 600; }
     .banner.demo .real { margin-left: auto; flex: none; color: #0d7a4f; background: #e5f8ee; font-weight: 600; font-size: 12.5px; padding: 5px 11px; border-radius: 999px; }
