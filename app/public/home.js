@@ -38,6 +38,18 @@
   onScroll();addEventListener('scroll',onScroll,{passive:true});addEventListener('load',draw);
   if(document.fonts)document.fonts.ready.then(draw);
   document.querySelectorAll('.kit').forEach(k=>k.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{k.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));k.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==b.dataset.tab);})));
+  // Copy button on the agent-kit code box: copies the open tab's lines, minus "#" comments.
+  document.querySelectorAll('.kit .copy').forEach(btn=>{
+    const label=btn.querySelector('span');let t;
+    btn.addEventListener('click',async()=>{
+      const p=btn.closest('.kit').querySelector('[data-panel]:not([hidden])');if(!p)return;
+      const text=p.textContent.split('\n').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')).join('\n');
+      try{await navigator.clipboard.writeText(text);}
+      catch{const a=document.createElement('textarea');a.value=text;a.setAttribute('readonly','');a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy');}finally{a.remove();}}
+      btn.classList.add('done');label.textContent='Copied';btn.setAttribute('aria-label','Copied');
+      clearTimeout(t);t=setTimeout(()=>{btn.classList.remove('done');label.textContent='Copy';btn.setAttribute('aria-label','Copy command');},1600);
+    });
+  });
 }
 {
   const fs=document.querySelector('#how .features');

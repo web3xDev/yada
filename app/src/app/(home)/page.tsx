@@ -223,21 +223,31 @@ export default function Home() {
                 </button>
               </div>
               {/* Code samples keep their line breaks (.code is white-space: pre). */}
-              <div className="code" role="tabpanel" data-panel="mcp">
-                <span className="c"># add Yada to your agent</span>
-                {"\n"}
-                <span className="k">claude mcp add</span> yada -- node agent-kit/dist/mcp.js
-              </div>
-              <div className="code" role="tabpanel" data-panel="sdk" hidden>
-                <span className="k">import</span> {"{ Yada }"} <span className="k">from</span>{" "}
-                <span className="s">&quot;yada-agent&quot;</span>
-                {"\n"}
-                <span className="k">const</span> {"{ data }"} = <span className="k">await</span>{" "}
-                <span className="k">new</span> Yada().staking(3)
-              </div>
-              <div className="code" role="tabpanel" data-panel="cli" hidden>
-                <span className="k">yada</span> staking 3{"\n"}
-                <span className="k">yada</span> ask <span className="s">&quot;Which pool has the best return?&quot;</span>
+              <div className="code-box">
+                {/* Copies the open tab's command, without the "#" comment lines (public/home.js). */}
+                <button type="button" className="copy" aria-label="Copy command">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+                  </svg>
+                  <span>Copy</span>
+                </button>
+                <div className="code" role="tabpanel" data-panel="mcp">
+                  <span className="c"># add Yada to your agent</span>
+                  {"\n"}
+                  <span className="k">claude mcp add</span> yada -- node agent-kit/dist/mcp.js
+                </div>
+                <div className="code" role="tabpanel" data-panel="sdk" hidden>
+                  <span className="k">import</span> {"{ Yada }"} <span className="k">from</span>{" "}
+                  <span className="s">&quot;yada-agent&quot;</span>
+                  {"\n"}
+                  <span className="k">const</span> {"{ data }"} = <span className="k">await</span>{" "}
+                  <span className="k">new</span> Yada().staking(3)
+                </div>
+                <div className="code" role="tabpanel" data-panel="cli" hidden>
+                  <span className="k">yada</span> staking 3{"\n"}
+                  <span className="k">yada</span> ask <span className="s">&quot;Which pool has the best return?&quot;</span>
+                </div>
               </div>
             </div>
           </div>
