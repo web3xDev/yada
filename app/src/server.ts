@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import Anthropic from "@anthropic-ai/sdk";
 import { config as loadDotenv } from "dotenv";
 
 import { chat, chatAvailable, type ChatTurn } from "./agent.js";
@@ -77,6 +78,52 @@ function allowed(ip: string, perHour = 40): boolean {
   return h.n <= perHour;
 }
 
+// A cap on AI chat replies for the whole server per UTC day, so a public demo
+// can't run up the AI bill. Past it, the chat answers in keyless mode.
+const AI_DAILY_LIMIT = Number(process.env.YADA_AI_DAILY_LIMIT ?? 500);
+let aiDay = "";
+let aiUsed = 0;
+function aiBudget(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== aiDay) {
+    aiDay = today;
+    aiUsed = 0;
+  }
+  if (aiUsed >= AI_DAILY_LIMIT) return false;
+  aiUsed += 1;
+  return true;
+}
+
+// The hosted Yada, offered to people who run it locally without an AI key.
+const LIVE_URL = process.env.YADA_LIVE_URL ?? "https://yada.onrender.com";
+
+/** A request made on this machine, not through a proxy or from the network. */
+function isLocal(req: IncomingMessage): boolean {
+  if (req.headers["x-forwarded-for"]) return false;
+  const a = req.socket.remoteAddress ?? "";
+  return a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1";
+}
+
+/**
+ * Local setup: save an Anthropic API key typed into the app. Only from this
+ * machine and only while the server has no key, so a hosted Yada never
+ * accepts one. The key is checked with Anthropic, kept for this run and
+ * written to app/.env.local (gitignored) for the next.
+ */
+async function saveKey(req: IncomingMessage, res: ServerResponse) {
+  if (!isLocal(req) || chatAvailable()) return send(res, 403, { error: "Not available here." });
+  const key = String((await readJson(req)).key ?? "").trim();
+  if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(key)) return send(res, 400, { error: "That doesn't look like an Anthropic API key." });
+  try {
+    await new Anthropic({ apiKey: key }).models.list({ limit: 1 });
+  } catch {
+    return send(res, 400, { error: "Anthropic didn't accept this key. Check it and try again." });
+  }
+  process.env.ANTHROPIC_API_KEY = key;
+  appendFileSync(resolve(here, "..", ".env.local"), `\nANTHROPIC_API_KEY=${key}\n`);
+  return send(res, 200, { ok: true });
+}
+
 async function walletApi(c: Chain, req: IncomingMessage, res: ServerResponse, url: URL) {
   const tx = url.pathname.match(/^\/api\/me\/tx\/([0-9a-f]{64})$/);
   if (tx && req.method === "GET") return send(res, 200, { confirmed: await isConfirmed(c, tx[1]) });
@@ -114,8 +161,12 @@ const server = createServer(async (req, res) => {
         chain: Boolean(c),
         demo: Boolean(c?.demo),
         network: c?.env.network ?? null,
+        local: isLocal(req),
+        live: LIVE_URL,
       });
     }
+
+    if (url.pathname === "/api/setup/key" && req.method === "POST") return await saveKey(req, res);
 
     if (url.pathname === "/api/chat" && req.method === "POST") {
       if (!allowed(ip)) return send(res, 429, { error: "Too many messages. Try again later." });
@@ -138,7 +189,15 @@ const server = createServer(async (req, res) => {
       } else if (c?.demo) {
         session = { ...c, user: c.demo.user };
       }
-      if (chatAvailable()) return send(res, 200, await chat(history, session?.user));
+      if (chatAvailable() && aiBudget()) {
+        try {
+          return send(res, 200, await chat(history, session?.user));
+        } catch (e) {
+          // The AI is out of budget or unreachable: answer in keyless mode instead.
+          console.error("AI chat failed, falling back to keyless mode:", e);
+          if (!session) throw e;
+        }
+      }
       if (!session) return send(res, 200, { reply: "Connect your wallet (top right) and I'll help you with your ADA.", proposals: [] });
       return send(res, 200, await simpleChat(session, history));
     }

@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.env.local
+agent-kit/.env
+devnet/.env
+off-chain/.env
+app/data
+on-chain/build
+.git

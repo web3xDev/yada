@@ -565,7 +565,7 @@ function alertBanner(text) {
 
 function updateBanner() {
   let text = alertText;
-  if (!text && !server.ai) text = "Simple mode: no AI key on this server, so Yada understands only basic requests.";
+  if (!text && !server.ai) text = "Simulated chat: no AI here, Yada answers with fixed replies. Your transactions are still real on preprod.";
   banner.textContent = text;
   banner.hidden = !text;
 }
