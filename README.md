@@ -17,8 +17,8 @@ Yada has two doors:
 - **For people:** a web app with a chat. The person connects their own Cardano wallet (Eternl, Lace or
   any CIP-30 wallet). Yada prepares each action and shows an offer card; nothing moves until the person
   taps "Confirm and sign" and signs it in their wallet.
-- **For other AI agents:** paid data endpoints (staking pool rankings, live swap quotes) that agents buy
-  with [x402](https://github.com/x402-foundation/x402) payments on Cardano: 1 ADA buys 10 requests.
+- **For other AI agents:** paid endpoints (staking pool rankings, live swap quotes, answers from Yada's
+  AI) that agents buy with [x402](https://github.com/x402-foundation/x402) payments on Cardano: 1 ADA buys 10 requests.
 
 Built for the Cardano DevX Hackathon. The demo runs on the **preprod** test network.
 
@@ -62,16 +62,21 @@ Staking does not touch the smart wallet: Yada delegates the owner's own wallet, 
 
 ### The app
 
-The app (`/app`) has a left menu with four pages, and on phones the menu opens from a button:
+The web app is built with [Next.js](https://nextjs.org): the landing page (`/`) and the app (`/app`) are
+pages in `app/src/app/`, and one route (`app/src/app/api/[...path]/route.ts`) hands every `/api/*` request
+to Yada's API in `app/src/api.ts`. The app has a two-tone look: a navy menu on the left and a light chat
+area. The menu holds four pages and your recent chats, and on phones it opens from a button:
 
 - **Chat:** the opening shows Yada, a big question and the message box in the middle, with suggestions
   under it. Swap offers show "You give" and "You get" side by side; staking offers show the pool.
-- **Wallet:** set up the Yada wallet, add ADA to it or take ADA back. A balance card sits on top of the
-  menu once the wallet is ready.
+  Chats are kept in this browser and can be reopened from the menu.
+- **Wallet:** set up the Yada wallet, add ADA to it or take ADA back.
 - **Activity:** the moves confirmed in this browser, with links to the explorer.
 - **Rules:** the wallet's limits. Changing them and letting Yada act on its own are marked "Coming soon".
 
-The connected account sits at the bottom of the menu. The server routes behind it are `/api/me`
+The account sits at the bottom of the menu: "Connect wallet" there opens the browser wallet. Once
+connected, it opens a small menu with the Yada wallet's balance, add money, withdraw, copy address, rules
+and disconnect. The server routes behind it are `/api/me`
 (status), `/api/me/setup`, `/api/me/deposit`, `/api/me/withdraw` and `/api/me/confirm`, which return
 unsigned transactions, and `/api/me/submit`, which takes the person's signature and sends the transaction.
 
@@ -82,8 +87,9 @@ unsigned transactions, and `/api/me/submit`, which takes the person's signature 
 signs it in their wallet. Pool rankings come from Koios (average return on stake over the last epochs,
 margin, fixed cost, saturation, blocks made). Yada gives facts, not financial advice.
 
-Without an `ANTHROPIC_API_KEY` the app falls back to a simple keyless mode that understands swaps,
-staking and balances, so it can be tried without a key.
+Without an `ANTHROPIC_API_KEY` the app still works: it hands the chat to a hosted Yada if one is set up
+(see *Run it*), and otherwise answers with a simulated chat that understands swaps, staking and balances.
+A banner says so while the chat is simulated.
 
 ### The agent API (x402)
 
@@ -154,12 +160,12 @@ and the MCP server in
 
 ## Run it
 
-Needs [just](https://just.systems), Node.js 20+, [Aiken](https://aiken-lang.org) v1.1.x, and Java for
+Needs [just](https://just.systems), Node.js 20.9+, [Aiken](https://aiken-lang.org) v1.1.x, and Java for
 the Yaci devnet used by the end-to-end test.
 
 ```bash
 just build      # compile validators, write blueprint/plutus.json, build the off-chain library, build the app (Next.js)
-just test       # Aiken tests, off-chain unit tests, app tests, then a local devnet end-to-end test
+just test       # Aiken tests, off-chain, app and agent kit tests, then a local devnet end-to-end test
 just frontend   # web app on http://localhost:5173 (landing page /, app /app, agent API /api/agent)
 just -f app/Justfile dev   # the same in watch mode, reloading as you edit
 just clean
@@ -170,23 +176,23 @@ To try it, open http://localhost:5173/app, connect a preprod wallet with some te
 the Wallet page. Settings, all optional:
 
 ```bash
-cp app/.env.example app/.env.local   # ANTHROPIC_API_KEY to run the AI on your machine (without it: the live Yada's)
+cp app/.env.example app/.env.local   # ANTHROPIC_API_KEY to run the AI on your machine
                                      # DEMETER_API_KEY for a preprod provider (without it: public Koios)
 just frontend
 ```
 
-No AI key is needed locally either. Like any visitor of the live app, a local Yada without
-`ANTHROPIC_API_KEY` hands its chat and wallet requests (`/api/chat`, `/api/confirm`, `/api/me/*`) to the
-live Yada (`YADA_LIVE_URL`, default https://yada.onrender.com), where the key and the demo wallet are;
-pages and the agent API stay local, and every transaction is still signed in the person's own wallet. The
-browser only talks to the local server, so no cross-site setup is involved. If the live Yada can't be
-reached, the local one answers itself with a simulated chat (fixed replies for swap, stake and balance;
-the transactions stay real preprod ones) and says so in a banner. With your own key in `app/.env.local`,
-or `YADA_LIVE=off`, everything runs on your machine.
+No AI key is needed to try it. A local Yada without `ANTHROPIC_API_KEY` hands its chat and wallet requests
+(`/api/chat`, `/api/confirm`, `/api/me/*`) to a hosted Yada (`YADA_LIVE_URL`), where the key and the demo
+wallet are; pages and the agent API stay local, and every transaction is still signed in the person's own
+wallet. The browser only talks to the local server, so no cross-site setup is involved. If no hosted Yada
+can be reached, the local one answers itself with a simulated chat (fixed replies for swap, stake and
+balance; the transactions stay real preprod ones) and says so in a banner. With your own key in
+`app/.env.local`, or `YADA_LIVE=off`, everything runs on your machine.
 
 ### Hosting
 
-The live app runs from the `Dockerfile` on [Render](https://render.com) (`render.yaml`). The AI key and the
+Yada can be hosted from the `Dockerfile` on [Render](https://render.com) (`render.yaml`): it builds the
+validators, the off-chain library and the Next.js app, then serves them with `npm start`. The AI key and the
 demo wallet's mnemonic are set in Render's dashboard, never in this repository. The chat allows 40
 messages per hour per visitor and `YADA_AI_DAILY_LIMIT` (default 500) AI replies per day in total; past
 that, or if the AI is unreachable, the chat falls back to the simulated replies. Requests that local
@@ -212,7 +218,7 @@ just -f agent-kit/Justfile cli staking 3  # the same through the agent kit's CLI
 
 ## Tests
 
-- **Validator tests** (`on-chain/validators/yada_guard.test.ak`): about 20 unit tests and property tests.
+- **Validator tests** (`on-chain/validators/yada_guard.test.ak`): 27 unit and property tests, plus 11 in `on-chain/lib/yada/`.
   Accepted: fair swaps, token-to-ADA swaps, payments to the owner, fee within the cap. Rejected: thief as
   receiver or refund address, agent as canceller, unfair or zero minimum, too high batcher fee, missing or
   fake pool, fee above the cap, payment to a stranger, token theft, changed wallet state. Property tests check
@@ -225,7 +231,9 @@ just -f agent-kit/Justfile cli staking 3  # the same through the agent kit's CLI
 - **App tests** (`app/test`): the Claude tool loop (mocked), the keyless mode, the x402 402 response, and
   that paid inference only gets read-only tools and checks the question before asking for payment;
   prepaid credits: a pack is sold for 1 ADA, a token pays one request at a time, a used-up or unknown token
-  gets the 402 again, a bad request or a failure gives the credit back, and only a hash is stored.
+  gets the 402 again, a bad request or a failure gives the credit back, and only a hash is stored;
+  live mode: only chat and wallet requests go to the hosted Yada, and the same request is answered locally
+  when it can't be reached.
 - **Agent kit tests** (`agent-kit/test`): SDK, CLI and MCP server against a stand-in Yada server: pays on
   402 and returns the receipt, refuses a price above the cap, explains a missing wallet; with credits it
   buys one pack, spends it without new payments, buys again when it runs out, keeps the token between
@@ -273,11 +281,13 @@ Minswap V2 on preprod (used by the guard's parameters): order script
 yada/
 ├── on-chain/     Aiken: yada_guard validator, Minswap types and math, tests
 ├── off-chain/    MeshJS: Yada wallet library, CLI, devnet end-to-end test, deployments/
-├── app/          Next.js: chat agent (Claude), web app, x402 agent API
+├── app/          Next.js: web app (src/app), API and chat agent (src), x402 agent API
 ├── agent-kit/    SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
 ├── devnet/       Yaci DevKit local chain for tests
 ├── blueprint/    CIP-57 blueprint (written by the on-chain build)
-└── spec/         Protocol specification
+├── spec/         Protocol specification
+├── assets/       README banner
+└── Dockerfile, render.yaml   Hosting on Render
 ```
 
 The project was generated with [cardano-init](https://github.com/input-output-hk/cardano-init); see
