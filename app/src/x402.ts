@@ -13,7 +13,7 @@ import {
 import { ask, chatAvailable } from "./agent";
 import { balance, CREDITS_HEADER, CREDITS_LEFT_HEADER, issue, packSize, refund, spend } from "./credits";
 import { getChain } from "./chain";
-import { bestStakingPools, KOIOS } from "./data";
+import { bestStakingPools, KOIOS, koiosToken } from "./data";
 import { swapQuote } from "./quote";
 
 // The agent door: other AI agents buy Yada's data per request with x402.
@@ -95,7 +95,7 @@ async function httpServer(): Promise<x402HTTPResourceServer> {
   const payTo = process.env.YADA_TREASURY ?? (pending ? (await pending).treasury : null);
   if (!payTo) throw new Error("No treasury address: set YADA_TREASURY or deploy the Yada wallet first.");
 
-  const provider = { koios: { baseUrl: KOIOS_URL }, requestTimeoutMs: 120_000 };
+  const provider = { koios: { baseUrl: KOIOS_URL, token: koiosToken() }, requestTimeoutMs: 120_000 };
   const facilitator = new x402Facilitator().register(
     NETWORK,
     new CardanoFacilitatorScheme(toFacilitatorCardanoSigner({ network: NETWORK, provider, awaitConfirmation: true })),

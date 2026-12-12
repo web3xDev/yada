@@ -17,5 +17,7 @@ services:
         sync: false
       - key: DEMETER_API_KEY
         sync: false
+      - key: KOIOS_API_KEY
+        sync: false
       - key: YADA_AI_DAILY_LIMIT
         value: "500"
