@@ -816,10 +816,15 @@ function alertBanner(text) {
 }
 
 function updateBanner() {
-  let text = alertText;
-  if (!text && !server.ai) text = "Simulated chat: no AI here, Yada answers with fixed replies. Your transactions are still real on preprod.";
-  banner.textContent = text;
-  banner.hidden = !text;
+  const demo = !alertText && !server.ai;
+  banner.classList.toggle("demo", demo);
+  if (demo) {
+    banner.innerHTML =
+      '<span class="tag">Demo</span>' +
+      "<span><b>Simulated chat.</b> Yada answers with fixed replies, no AI here.</span>" +
+      '<span class="real">Real transactions on preprod</span>';
+  } else banner.textContent = alertText;
+  banner.hidden = !alertText && !demo;
 }
 
 fetch("/api/status")
