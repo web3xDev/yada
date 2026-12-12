@@ -1,7 +1,7 @@
 import { ADA_TUSDM_PREPROD, MINSWAP_PREPROD, minimumReceive, quote } from "yada-off-chain";
 import { fetchPool } from "yada-off-chain/node";
 
-import { getChain } from "./chain.js";
+import { getChain } from "./chain";
 
 /** Live Minswap V2 quote for swapping `ada` ADA to tUSDM on preprod. */
 export async function swapQuote(ada: number) {

@@ -1,14 +1,12 @@
 import { mkdtempSync, readFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/chain.js", () => ({ getChain: () => null }));
+vi.mock("../src/chain", () => ({ getChain: () => null }));
 const bestStakingPools = vi.fn(async (_net: string, _count: number): Promise<unknown[]> => []);
-vi.mock("../src/data.js", () => ({
+vi.mock("../src/data", () => ({
   KOIOS: { preprod: "https://preprod.koios.rest/api/v1" },
   bestStakingPools: (net: string, count: number) => bestStakingPools(net, count),
 }));
@@ -18,17 +16,12 @@ const TREASURY =
 process.env.YADA_TREASURY = TREASURY;
 process.env.YADA_DATA_DIR = mkdtempSync(join(tmpdir(), "yada-credits-"));
 process.env.YADA_CREDITS_PER_PACK = "3";
-const { agentApi } = await import("../src/x402.js");
-const credits = await import("../src/credits.js");
+const { agentApi } = await import("../src/x402");
+const credits = await import("../src/credits");
 
-let server: Server;
-let base: string;
-beforeAll(async () => {
-  server = createServer((req, res) => agentApi(req, res, new URL(req.url ?? "/", "http://localhost")));
-  await new Promise<void>((r) => server.listen(0, r));
-  base = `http://localhost:${(server.address() as AddressInfo).port}`;
-});
-afterAll(() => server.close());
+// Calls the handler directly with a web Request, as the Next.js route does.
+const base = "http://localhost";
+const fetch = (url: string, init?: RequestInit) => agentApi(new Request(url, init));
 
 describe("agent API (x402)", () => {
   it("lists its paid routes for free", async () => {

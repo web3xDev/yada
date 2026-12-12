@@ -35,7 +35,7 @@ test-integration:
 
 # --- App (chat agent, web app, agent API) ---
 build-app:
-    @echo '{{BOLD + CYAN}}▶ app · typechecking{{NORMAL}}'
+    @echo '{{BOLD + CYAN}}▶ app · building · Next.js{{NORMAL}}'
     @just -f app/Justfile build
 
 test-app:
@@ -51,9 +51,9 @@ test-agent-kit:
     @echo '{{BOLD + CYAN}}▶ agent-kit · testing · SDK, CLI, MCP{{NORMAL}}'
     @just -f agent-kit/Justfile test
 
-# Run the web app: landing page, chat app and agent API on http://localhost:5173
+# Run the web app (Next.js): landing page, chat app and agent API on http://localhost:5173
 frontend:
-    @just -f app/Justfile dev
+    @just -f app/Justfile start
 
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain build-app build-agent-kit

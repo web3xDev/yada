@@ -158,9 +158,10 @@ Needs [just](https://just.systems), Node.js 20+, [Aiken](https://aiken-lang.org)
 the Yaci devnet used by the end-to-end test.
 
 ```bash
-just build      # compile validators, write blueprint/plutus.json, build the off-chain library, typecheck the app
+just build      # compile validators, write blueprint/plutus.json, build the off-chain library, build the app (Next.js)
 just test       # Aiken tests, off-chain unit tests, app tests, then a local devnet end-to-end test
 just frontend   # web app on http://localhost:5173 (landing page /, app /app, agent API /api/agent)
+just -f app/Justfile dev   # the same in watch mode, reloading as you edit
 just clean
 ```
 
@@ -255,7 +256,7 @@ Minswap V2 on preprod (used by the guard's parameters): order script
 yada/
 ├── on-chain/     Aiken: yada_guard validator, Minswap types and math, tests
 ├── off-chain/    MeshJS: Yada wallet library, CLI, devnet end-to-end test, deployments/
-├── app/          Chat agent (Claude), web app, x402 agent API
+├── app/          Next.js: chat agent (Claude), web app, x402 agent API
 ├── agent-kit/    SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
 ├── devnet/       Yaci DevKit local chain for tests
 ├── blueprint/    CIP-57 blueprint (written by the on-chain build)
@@ -287,6 +288,7 @@ Yada builds on open-source work:
 - [Yaci DevKit](https://devkit.yaci.xyz): local devnet
 - [x402](https://github.com/x402-foundation/x402) (`@x402/core`, `@x402/cardano`): agent payments
 - [Claude](https://docs.anthropic.com) via the Anthropic TypeScript SDK: the chat agent
+- [Next.js](https://nextjs.org) and React: the web server behind the app and the API
 - [cardano-init](https://github.com/input-output-hk/cardano-init): project scaffold
 
 ## License

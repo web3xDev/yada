@@ -1,5 +1,3 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
-
 import { toFacilitatorCardanoSigner } from "@x402/cardano";
 import { ExactCardanoScheme as CardanoFacilitatorScheme } from "@x402/cardano/exact/facilitator";
 import { ExactCardanoScheme as CardanoServerScheme } from "@x402/cardano/exact/server";
@@ -12,11 +10,11 @@ import {
   x402HTTPResourceServer,
   x402ResourceServer,
 } from "@x402/core/server";
-import { ask, chatAvailable } from "./agent.js";
-import { balance, CREDITS_HEADER, CREDITS_LEFT_HEADER, issue, packSize, refund, spend } from "./credits.js";
-import { getChain } from "./chain.js";
-import { bestStakingPools, KOIOS } from "./data.js";
-import { swapQuote } from "./quote.js";
+import { ask, chatAvailable } from "./agent";
+import { balance, CREDITS_HEADER, CREDITS_LEFT_HEADER, issue, packSize, refund, spend } from "./credits";
+import { getChain } from "./chain";
+import { bestStakingPools, KOIOS } from "./data";
+import { swapQuote } from "./quote";
 
 // The agent door: other AI agents buy Yada's data per request with x402.
 // Each paid route answers 402 with the price; the agent signs a small Cardano
@@ -132,14 +130,11 @@ async function httpServer(): Promise<x402HTTPResourceServer> {
   return s;
 }
 
-function adapter(req: IncomingMessage, url: URL): HTTPAdapter {
-  const header = (name: string) => {
-    const v = req.headers[name.toLowerCase()];
-    return Array.isArray(v) ? v[0] : v;
-  };
+function adapter(req: Request, url: URL): HTTPAdapter {
+  const header = (name: string) => req.headers.get(name) ?? undefined;
   return {
     getHeader: header,
-    getMethod: () => req.method ?? "GET",
+    getMethod: () => req.method,
     getPath: () => url.pathname,
     getUrl: () => url.toString(),
     getAcceptHeader: () => header("accept") ?? "",
@@ -149,22 +144,26 @@ function adapter(req: IncomingMessage, url: URL): HTTPAdapter {
   };
 }
 
-function write(res: ServerResponse, r: HTTPResponseInstructions, extraHeaders: Record<string, string> = {}) {
+const JSON_TYPE = { "content-type": "application/json; charset=utf-8" };
+
+function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+  const headers = new Headers(JSON_TYPE);
+  for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function write(r: HTTPResponseInstructions, extraHeaders: Record<string, string> = {}): Response {
   const isJson = !r.isHtml && typeof r.body !== "string";
-  res.writeHead(r.status, {
-    "content-type": r.isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8",
-    ...r.headers,
-    ...extraHeaders,
+  const headers = new Headers({ "content-type": r.isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8" });
+  for (const [k, v] of Object.entries({ ...r.headers, ...extraHeaders })) headers.set(k, v);
+  return new Response(r.body === undefined ? "" : isJson ? JSON.stringify(r.body) : String(r.body), {
+    status: r.status,
+    headers,
   });
-  res.end(r.body === undefined ? "" : isJson ? JSON.stringify(r.body) : String(r.body));
 }
 
 /** GET /api/agent (free index) and the paid /api/agent/* routes. */
-export async function agentApi(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify(body));
-  };
+export async function agentApi(req: Request, url: URL = new URL(req.url)): Promise<Response> {
   if (url.pathname === "/api/agent/" || url.pathname === "/api/agent") {
     return json(200, {
       service: "Yada agent API",
@@ -182,7 +181,7 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
       ]),
     });
   }
-  const token = (req.headers[CREDITS_HEADER] as string | undefined)?.trim() || undefined;
+  const token = req.headers.get(CREDITS_HEADER)?.trim() || undefined;
   if (url.pathname === CREDITS_BALANCE_PATH && req.method === "GET") {
     if (!token) return json(400, { error: `Send your token in the ${CREDITS_HEADER} header` });
     const left = balance(token);
@@ -203,11 +202,9 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
         body = await route.handler(url);
       } catch (e) {
         const back = refund(token);
-        res.writeHead(500, { "content-type": "application/json; charset=utf-8", [CREDITS_LEFT_HEADER]: String(back ?? 0) });
-        return void res.end(JSON.stringify({ error: e instanceof Error ? e.message : "Failed" }));
+        return json(500, { error: e instanceof Error ? e.message : "Failed" }, { [CREDITS_LEFT_HEADER]: String(back ?? 0) });
       }
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", [CREDITS_LEFT_HEADER]: String(left) });
-      return void res.end(JSON.stringify(body));
+      return json(200, body, { [CREDITS_LEFT_HEADER]: String(left) });
     }
     // Unknown or used up: fall through to the normal 402, which says so.
   }
@@ -226,10 +223,10 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
     adapter: adapter(req, url),
     path: url.pathname,
     method: req.method,
-    paymentHeader: (req.headers["payment-signature"] ?? req.headers["x-payment"]) as string | undefined,
+    paymentHeader: req.headers.get("payment-signature") ?? req.headers.get("x-payment") ?? undefined,
   };
   const result = await s.processHTTPRequest(context);
-  if (result.type === "payment-error") return write(res, result.response, tokenHeaders);
+  if (result.type === "payment-error") return write(result.response, tokenHeaders);
   if (result.type === "no-payment-required") return json(200, route ? await route.handler(url) : {});
 
   // Paid: compute the answer, then settle (broadcast the payment) before replying.
@@ -249,8 +246,7 @@ export async function agentApi(req: IncomingMessage, res: ServerResponse, url: U
     undefined,
     result.beforeHandlerSettlement,
   );
-  if (!settled.success) return write(res, settled.response);
+  if (!settled.success) return write(settled.response);
   if (buying) body = { ...issue({ payer: settled.payer, transaction: settled.transaction }), header: CREDITS_HEADER };
-  res.writeHead(200, { "content-type": "application/json; charset=utf-8", ...settled.headers });
-  res.end(JSON.stringify(body));
+  return json(200, body, settled.headers);
 }

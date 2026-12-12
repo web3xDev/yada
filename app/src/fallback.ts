@@ -1,6 +1,6 @@
-import { balances, proposeStake, proposeSwap, type Session } from "./chain.js";
-import type { ChatReply, ChatTurn } from "./agent.js";
-import { bestStakingPools, type Network } from "./data.js";
+import { balances, proposeStake, proposeSwap, type Session } from "./chain";
+import type { ChatReply, ChatTurn } from "./agent";
+import { bestStakingPools, type Network } from "./data";
 
 // Keyless mode: when the server has no ANTHROPIC_API_KEY, Yada still answers
 // the three core requests with simple pattern matching, so the app can be

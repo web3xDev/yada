@@ -1,25 +1,34 @@
-# App component — Yada's chat agent, web app and paid agent API
+# App component — Yada's chat agent, web app and paid agent API, on Next.js.
 # Part of yada. Uses the off-chain library (../off-chain) as a package and the
 # deployment record it writes (../off-chain/deployments/<network>.json).
+# The pages are plain HTML in public/; the API is src/app/api/[...path]/route.ts.
+
+export NEXT_TELEMETRY_DISABLED := "1"
 
 _install:
     @if [ ! -d ../off-chain/dist ]; then just -f ../off-chain/Justfile build; fi
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
 
-# Typecheck (the server runs from source with tsx).
+# Typecheck, then make the Next.js production build.
 build: _install
     @npm run --silent typecheck
+    @npm run --silent build
 
 test: _install
     @npm run --silent test
 
-# Serve the landing page (/), the app (/app) and the agent API (/api/agent).
-dev: _install
+# Serve the landing page (/), the app (/app) and the agent API (/api/agent)
+# on http://localhost:5173 (production build; PORT changes the port).
+start: build
     npm start
+
+# Same, in watch mode: pages and code reload as you edit them.
+dev: _install
+    npm run dev
 
 # Act as another AI agent: pay Yada's agent API with x402 (needs a funded wallet).
 agent-pays url="http://localhost:5173/api/agent/staking?count=3": _install
     npx tsx scripts/agent-pays.ts "{{url}}"
 
 clean:
-    rm -rf node_modules
+    rm -rf node_modules .next next-env.d.ts tsconfig.tsbuildinfo

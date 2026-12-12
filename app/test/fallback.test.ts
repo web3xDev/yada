@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/chain.js", () => ({
+vi.mock("../src/chain", () => ({
   balances: vi.fn(async () => ({
     network: "preprod",
     yadaWallet: { address: "addr_test1w…", ada: 44.5, perTxLimitAda: 50 },
@@ -14,13 +14,13 @@ vi.mock("../src/chain.js", () => ({
     id: "k1", kind: "stake", poolId, ticker, needsRegistration: false, createdAt: 0,
   })),
 }));
-vi.mock("../src/data.js", () => ({
+vi.mock("../src/data", () => ({
   bestStakingPools: vi.fn(async () => [
     { poolId: "pool1" + "a".repeat(51), ticker: "SKY", margin: 0.01, fixedCostAda: 170, saturationPct: 40, avgRosPct: 3.9, blocks: 100, epochs: 5 },
   ]),
 }));
 
-const { simpleChat } = await import("../src/fallback.js");
+const { simpleChat } = await import("../src/fallback");
 const chain = { env: { network: "preprod" } } as never;
 const ask = (text: string) => simpleChat(chain, [{ role: "user", content: text }]);
 
