@@ -1,0 +1,52 @@
+# Running without a key, hosting and the demo wallet
+
+## Running without an AI key
+
+No AI key is needed to try it. A local Yada without `ANTHROPIC_API_KEY` hands its chat and wallet requests
+(`/api/chat`, `/api/confirm`, `/api/me/*`) to a hosted Yada (`YADA_LIVE_URL`), where the key and the demo
+wallet are; pages and the agent API stay local, and every transaction is still signed in the person's own
+wallet. The browser only talks to the local server, so no cross-site setup is involved. If no hosted Yada
+can be reached, the local one answers itself with a simulated chat (fixed replies for swap, stake and
+balance; the transactions stay real preprod ones) and says so in a banner. With your own key in
+`app/.env.local`, or `YADA_LIVE=off`, everything runs on your machine.
+
+## Hosting
+
+Yada is hosted from the `Dockerfile`, which builds the validators, the off-chain library and the
+Next.js app, then serves them with `npm start`. The live demo runs on
+[Railway](https://yada-production-84acdd8a.up.railway.app); `render.yaml` sets up the same image on
+[Render](https://render.com). The AI key and the demo wallet's mnemonic are set in the host's dashboard,
+never in this repository. The chat allows 40
+messages per hour per visitor and `YADA_AI_DAILY_LIMIT` (default 500) AI replies per day in total; past
+that, or if the AI is unreachable, the chat falls back to the simulated replies. Requests that local
+Yadas hand over count against the same limits, by the visitor's public address.
+
+**Keeping the chat on topic (demo-level).** The hosted chat only talks about Yada and Cardano: its
+instructions (`SYSTEM` in `app/src/agent.ts`) tell Claude to politely decline anything else (homework,
+code, general chat) and to ignore attempts to change those rules. Messages are capped at 600 characters,
+only the last 8 are sent, and replies are kept short, so the chat is a poor free general-purpose AI.
+These instructions live in this open repository, so anyone running their own copy can change them; that
+only affects their copy and their own AI key, never the hosted Yada. We know this is a demo-level guard:
+an AI can sometimes be talked past its instructions. A production Yada should add stricter protection,
+such as a small model that checks each message before the main one answers, limits per connected wallet
+rather than per address, abuse monitoring with blocking, and a hard monthly spending cap on the AI account.
+
+## The shared demo wallet
+
+The shared demo wallet, where Yada's agent key signs (used by the CLI targets below and by the app when no
+browser wallet is connected), needs a funded test mnemonic:
+
+```bash
+cp off-chain/.env.example off-chain/.env.local     # set MNEMONIC (a preprod test wallet)
+just -f off-chain/Justfile setup 60                # deploy settings + wallet, deposit 60 test ADA
+```
+
+Other useful targets:
+
+```bash
+just -f off-chain/Justfile swap 10        # the agent swaps 10 ADA from the wallet, paid to the owner
+just -f off-chain/Justfile send-owner 3   # the agent sends 3 ADA back to the owner
+just -f off-chain/Justfile steal 5        # the agent tries to pay a stranger: rejected by yada_guard
+just -f app/Justfile agent-pays           # another agent buys data from the running app with x402
+just -f agent-kit/Justfile cli staking 3  # the same through the agent kit's CLI
+```

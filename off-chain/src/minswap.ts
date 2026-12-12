@@ -27,7 +27,7 @@ export type MinswapDeployment = {
   orderDeposit: bigint;
 };
 
-/** Minswap V2 on preprod, as used by the feasibility spike (see README). */
+/** Minswap V2 on preprod, as used by the feasibility spike (see docs/deployment.md). */
 export const MINSWAP_PREPROD: MinswapDeployment = {
   orderAddress:
     "addr_test1wrdf2f2x8pq3wwk3yv936ksmt59rz94mm66yzge8zj9pk7s0kjph3",
