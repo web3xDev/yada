@@ -22,8 +22,6 @@ Yada has two doors:
 
 Built for the Cardano DevX Hackathon. The demo runs on the **preprod** test network.
 
-**Try it live: https://yada.onrender.com/app** (preprod, full AI chat, no key or setup needed).
-
 ## Team
 
 - Muhammed Alparslan Emanet · GitHub: [@web3xDev](https://github.com/web3xDev) · Website: [web3xdev.computer](https://www.web3xdev.computer/)
@@ -167,9 +165,7 @@ just -f app/Justfile dev   # the same in watch mode, reloading as you edit
 just clean
 ```
 
-The quickest way to try Yada is the live app at https://yada.onrender.com/app: the AI chat is already set
-up there, and with no browser wallet the shared demo wallet is used. To run it locally instead, open
-http://localhost:5173/app, connect a preprod wallet with some test ADA (from the
+To try it, open http://localhost:5173/app, connect a preprod wallet with some test ADA (from the
 [preprod faucet](https://docs.cardano.org/cardano-testnets/tools/faucet)) and set up a Yada wallet from
 the Wallet page. Settings, all optional:
 
