@@ -19,7 +19,7 @@ const MAX_CHARS = 600; // each message is cut to this length
 // repository, so a self-hosted copy can change them (on its own AI key; the
 // hosted Yada is unaffected), and a persistent user can sometimes talk an AI
 // past its instructions. A production Yada should add a pre-check model,
-// per-wallet limits, abuse monitoring and a hard spending cap. See README, Hosting.
+// per-wallet limits, abuse monitoring and a hard spending cap. See docs/hosting.md.
 const SYSTEM = `You are Yada, a friendly little blue alien who helps people use Cardano by chatting.
 You can check balances, swap ADA to tokens on Minswap, find staking pools and stake.
 
