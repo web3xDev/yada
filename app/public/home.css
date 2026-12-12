@@ -26,8 +26,12 @@
   .btn:hover .arr{transform:scale(1.2)}
   .btn:not(.ghost):hover{box-shadow:0 4px 10px -4px rgba(13,27,61,.25),inset 0 1px 0 rgba(255,255,255,.22)}
   .nav{transition:none}
-  .nav .wrap{will-change:transform;transition:transform .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),max-width .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s,background .45s}
-  .nav .brand,.nav .brand img,.nav .btn{transition:all .45s cubic-bezier(.2,.8,.2,1)}
+  .nav .wrap{transition:transform .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),max-width .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s,background .45s}
+  .nav .brand,.nav .brand img{transition:font-size .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1)}
+  /* Navbar button: no 1px hop on hover. The hop moved the button out from under the
+     pointer at its lower edge, so hover switched on and off and the button flashed. */
+  .nav .btn{transition:padding .45s cubic-bezier(.2,.8,.2,1),font-size .45s cubic-bezier(.2,.8,.2,1),background .2s,color .2s}
+  .nav .btn:hover{transform:none}
   .nav.small .wrap{transform:translateY(-10px)}
   .nav.small .wrap{height:44px;max-width:858px;background:rgba(255,255,255,.56);box-shadow:0 10px 26px -14px rgba(20,60,140,.4)}
   .nav .brand{font-size:19px}.nav .brand img{width:25px}.nav nav a{font-size:13px}.nav .btn.small{padding:6px 14px;font-size:12.5px}
