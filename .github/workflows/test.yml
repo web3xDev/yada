@@ -16,6 +16,7 @@ concurrency:
 env:
   AIKEN_VERSION: v1.1.24
   JUST_VERSION: 1.40.0
+  YACI_DEVKIT_VERSION: 0.12.0
 
 jobs:
   test:
@@ -42,8 +43,12 @@ jobs:
             | tar xz -C "$HOME/.local/bin" just
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # Yaci DevKit runs the throwaway local devnet for the end-to-end test in `just test`.
+      - name: Install Yaci DevKit ${{ env.YACI_DEVKIT_VERSION }}
+        run: npm install -g "@bloxbean/yaci-devkit@${YACI_DEVKIT_VERSION}"
+
       - name: Show tool versions
-        run: aiken --version && just --version && node --version
+        run: aiken --version && just --version && node --version && command -v yaci-devkit
 
       # Aiken dependencies (stdlib, contracts-library, fuzz) land in on-chain/build/packages.
       - uses: actions/cache@v4
@@ -52,8 +57,12 @@ jobs:
           key: aiken-${{ env.AIKEN_VERSION }}-${{ hashFiles('on-chain/aiken.toml', 'on-chain/aiken.lock') }}
 
       # build-on-chain -> test-on-chain (aiken check) -> off-chain -> app -> devnet smoke
+      # CARDANO_INIT_REQUIRE_DEVNET turns a skipped devnet test into a failure, so
+      # a green run proves the devnet came up and the end-to-end test really ran.
       - name: just test
         run: just test
+        env:
+          CARDANO_INIT_REQUIRE_DEVNET: "1"
 
       # The blueprint must exist, otherwise 5 off-chain tests silently skip.
       - name: Check that no off-chain unit test was skipped
