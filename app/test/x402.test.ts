@@ -8,6 +8,7 @@ vi.mock("../src/chain", () => ({ getChain: () => null }));
 const bestStakingPools = vi.fn(async (_net: string, _count: number): Promise<unknown[]> => []);
 vi.mock("../src/data", () => ({
   KOIOS: { preprod: "https://preprod.koios.rest/api/v1" },
+  koiosToken: () => undefined,
   bestStakingPools: (net: string, count: number) => bestStakingPools(net, count),
 }));
 

@@ -21,8 +21,18 @@ async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Pr
   return value;
 }
 
+/** Optional Koios API key (koios.rest): sent as a Bearer token for higher rate limits. Blank: public tier. */
+export function koiosToken(): string | undefined {
+  return (process.env.KOIOS_API_KEY ?? "").trim() || undefined;
+}
+
+function koiosHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = koiosToken();
+  return token ? { ...extra, authorization: `Bearer ${token}` } : extra;
+}
+
 async function koios<T>(network: Network, path: string): Promise<T> {
-  const res = await fetch(`${KOIOS[network]}/${path}`, { signal: AbortSignal.timeout(20_000) });
+  const res = await fetch(`${KOIOS[network]}/${path}`, { headers: koiosHeaders(), signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`Koios ${path}: HTTP ${res.status}`);
   return (await res.json()) as T;
 }
@@ -109,7 +119,7 @@ export async function stakeStatus(
 ): Promise<{ registered: boolean; poolId: string | null; rewardsAda: number }> {
   const res = await fetch(`${KOIOS[network]}/account_info`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: koiosHeaders({ "content-type": "application/json" }),
     body: JSON.stringify({ _stake_addresses: [rewardAddress] }),
     signal: AbortSignal.timeout(20_000),
   });

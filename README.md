@@ -73,9 +73,14 @@ Wallet page.
 network), [`app/.env.example`](app/.env.example) and [`off-chain/.env.example`](off-chain/.env.example).
 
 ```bash
-cp app/.env.example app/.env.local   # DEMETER_API_KEY: preprod provider key (without it: public Koios)
+cp app/.env.example app/.env.local   # DEMETER_API_KEY: preprod provider key (recommended; without it: public Koios)
+                                     # KOIOS_API_KEY: alternative, a Koios key for higher rate limits
                                      # ANTHROPIC_API_KEY: run the AI on your machine
 ```
+
+**Preprod provider.** [Demeter](https://demeter.run) is the recommended provider: put its preprod key in
+`DEMETER_API_KEY`. As an alternative, a free [Koios](https://koios.rest) API key in `KOIOS_API_KEY` is sent
+as a Bearer token to `preprod.koios.rest`. With neither, Yada uses Koios's public tier, so it still runs.
 
 No AI key is needed: without one, the local app hands the chat to the hosted Yada, or answers with a
 simulated chat (with a banner). See [docs/hosting.md](docs/hosting.md).

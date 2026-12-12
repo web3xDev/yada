@@ -41,13 +41,15 @@ const demeterUrl = (network: Network, apiKey: string) =>
  * cardano-init connection seam):
  *
  *   • INDEXER_URL set      → a local devnet (Yaci DevKit's Blockfrost-style API)
- *   • DEMETER_API_KEY set  → Demeter's Blockfrost-compatible API
- *   • neither              → Koios, the public fallback (no key needed)
+ *   • DEMETER_API_KEY set  → Demeter's Blockfrost-compatible API (recommended)
+ *   • neither              → Koios, the public fallback (no key needed); with
+ *                            KOIOS_API_KEY set, its token goes along as a Bearer
+ *                            header for Koios's higher rate limits
  */
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   | { kind: "blockfrost"; url: string }
-  | { kind: "koios"; network: Network };
+  | { kind: "koios"; network: Network; token?: string };
 
 export type ChainProvider = IFetcher & ISubmitter;
 
@@ -78,6 +80,7 @@ export function loadEnv(
   const network = (process.env.CARDANO_NETWORK ?? "preprod") as Network;
   const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
   const demeterKey = (process.env.DEMETER_API_KEY ?? "").trim();
+  const koiosKey = (process.env.KOIOS_API_KEY ?? "").trim();
   const mnemonic = (process.env.MNEMONIC ?? "").trim();
   const missing: string[] = [];
   if (!(network in NETWORK_IDS)) missing.push("CARDANO_NETWORK (preview|preprod|mainnet)");
@@ -91,7 +94,7 @@ export function loadEnv(
   } else if (demeterKey) {
     provider = { kind: "blockfrost", url: demeterUrl(network, demeterKey) };
   } else {
-    provider = { kind: "koios", network };
+    provider = { kind: "koios", network, token: koiosKey || undefined };
   }
   return {
     ok: true,
@@ -110,7 +113,8 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     return config.adminUrl ? new YaciProvider(config.url, config.adminUrl) : new YaciProvider(config.url);
   }
   if (config.kind === "blockfrost") return new BlockfrostProvider(config.url);
-  return new KoiosProvider(config.network === "mainnet" ? "api" : config.network);
+  const koiosNetwork = config.network === "mainnet" ? "api" : config.network;
+  return config.token ? new KoiosProvider(koiosNetwork, config.token) : new KoiosProvider(koiosNetwork);
 }
 
 /**
