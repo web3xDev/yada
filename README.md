@@ -20,7 +20,6 @@ Yada has two doors:
   AI) bought with [x402](https://github.com/x402-foundation/x402) payments on Cardano: 1 ADA buys 10 requests.
 
 Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
-Live demo: [yada-production-84acdd8a.up.railway.app](https://yada-production-84acdd8a.up.railway.app)
 
 ## Team
 
