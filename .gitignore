@@ -35,6 +35,11 @@ devnet/yaci-cli.history
 # Build artifact (regenerate with `just build`)
 blueprint/plutus.json
 
+# App build output (Next.js)
+app/.next/
+app/next-env.d.ts
+app/tsconfig.tsbuildinfo
+
 # App secrets
 app/.env.local
 app/.env

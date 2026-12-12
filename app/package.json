@@ -6,7 +6,9 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "start": "tsx src/server.ts",
+    "dev": "next dev --port ${PORT:-5173}",
+    "build": "next build",
+    "start": "next start --port ${PORT:-5173}",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
@@ -18,10 +20,15 @@
     "@x402/cardano": "2.34.0",
     "@x402/core": "2.34.0",
     "dotenv": "^16.4.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "yada-off-chain": "file:../off-chain"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
     "vitest": "^2.0.0"

@@ -27,7 +27,7 @@ import {
   type YadaEnv,
 } from "yada-off-chain/node";
 
-import { type Network, stakeStatus } from "./data.js";
+import { type Network, stakeStatus } from "./data";
 
 // Two ways to use Yada:
 //
@@ -88,7 +88,7 @@ export function getChain(): Promise<Chain> | null {
   if (!loaded.ok) return null;
   const env = loaded.env;
   const file = process.env.YADA_DEPLOYMENT ?? resolve("..", "off-chain", "deployments", `${env.network}.json`);
-  const deployment = existsSync(file) ? (parseJson(readFileSync(file, "utf-8")) as Deployment) : null;
+  const deployment = existsSync(/*turbopackIgnore: true*/ file) ? (parseJson(readFileSync(/*turbopackIgnore: true*/ file, "utf-8")) as Deployment) : null;
   chain = (async () => {
     const provider = createProvider(env.provider);
     const network = await resolveNetwork(env, provider);

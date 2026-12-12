@@ -25,7 +25,7 @@ import {
   type User,
   userUtxos,
   yadaWalletUtxo,
-} from "./chain.js";
+} from "./chain";
 
 // Wallet mode: the person's own browser wallet (CIP-30) owns their Yada
 // wallet and is its only member, so it signs every move. The server builds

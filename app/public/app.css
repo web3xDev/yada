@@ -1,0 +1,367 @@
+/* App styles (moved from app.html). */
+/* The app follows the landing page: landing.css, Outfit headings, the pill navbar, its chat and offer cards. */
+    body { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+      background: radial-gradient(640px 380px at 6% 100%, rgba(255,241,199,.36), rgba(255,227,189,.26) 38%, rgba(255,217,197,.12) 62%, rgba(255,217,197,0) 100%),
+                  radial-gradient(640px 380px at 94% 100%, rgba(255,241,199,.3), rgba(255,227,189,.2) 40%, rgba(255,217,197,0) 100%), #eaf6ff; }
+
+    /* navbar: the landing page's floating pill */
+    .nav { position: relative; flex: none; height: 59px; box-sizing: border-box; background: none; backdrop-filter: none; padding: 14px 16px 0; }
+    .nav .wrap { max-width: 882px; height: 45px; gap: 16px; padding: 0 8px 0 20px; border-radius: 999px; background: rgba(255,255,255,.48);
+      -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); box-shadow: 0 12px 32px -14px rgba(20,60,140,.35); border: 1px solid rgba(255,255,255,.9); }
+    .nav .brand { font-size: 19px; } .nav .brand img { width: 25px; }
+    .nav .net { margin-left: auto; font-size: 13px; color: var(--muted); }
+    .nav .btn.small { padding: 6px 14px; font-size: 12.5px; box-shadow: 0 1px 2px rgba(13,27,61,.14), inset 0 1px 0 rgba(255,255,255,.22); }
+    .nav .btn.small.on { background: white; color: var(--ink); box-shadow: 0 1px 2px rgba(13,27,61,.14); }
+    #connect img { width: 16px; height: 16px; }
+    @media (max-width: 600px) { .nav { padding: 10px 10px 0; height: 62px; } .nav .wrap { height: 52px; padding: 0 7px 0 14px; } .nav .net { display: none; } #connect { margin-left: auto; } }
+
+    .picker { position: absolute; right: max(16px, calc(50% - 441px)); top: 66px; background: white; border-radius: 22px; box-shadow: var(--shadow); padding: 8px; min-width: 230px; z-index: 20; }
+    .picker button { display: flex; gap: 10px; align-items: center; width: 100%; border: 0; background: none; padding: 10px 12px; border-radius: 14px; cursor: pointer; font: 600 15px "Outfit", sans-serif; color: var(--ink); text-align: left; }
+    .picker button:hover { background: var(--sky); }
+    .picker img { width: 24px; height: 24px; }
+    .picker p { margin: 8px 12px; font-size: 14px; color: var(--muted); max-width: 260px; }
+
+    /* notices and the Yada wallet panel, under the navbar */
+    .top { flex: none; max-width: 790px; width: 100%; margin: 12px auto 0; padding: 0 16px; display: grid; gap: 10px; }
+    .banner { background: rgba(255,241,199,.85); border: 1px solid rgba(255,255,255,.9); border-radius: 999px; text-align: center; font-size: 13.5px; padding: 7px 16px; color: var(--ink); }
+    .top [hidden], .picker[hidden] { display: none; }
+
+    /* chat: the landing page's chat preview */
+    #log { flex: 1; overflow-y: auto; padding: 18px 0 24px; }
+    #log .wrap { max-width: 790px; }
+    .msg { white-space: pre-wrap; width: fit-content; }
+    .msg.yada { background: white; box-shadow: 0 10px 30px -18px rgba(20,60,140,.35); }
+    .who { display: flex; align-items: center; gap: 6px; font: 600 12px/1 "Outfit", sans-serif; color: var(--muted); margin: 16px 4px -4px; }
+    .who.you { justify-content: flex-end; }
+    .who img { width: 22px; height: auto; flex: none; }
+    .offer-a { background: white; border: 1px solid #e3edf8; border-radius: 22px; padding: 16px; margin: 12px 0; max-width: 380px; box-shadow: 0 10px 30px -18px rgba(20,60,140,.35); }
+    .offer-a h4 { margin: 0 0 6px; font: 600 15px "Outfit", sans-serif; color: var(--muted); }
+    .offer-a .tok { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+    .offer-a .tok small { display: block; color: var(--muted); font-size: 13px; line-height: 1.3; }
+    .offer-a .tok b { font: 600 22px/1.2 "Outfit", sans-serif; }
+    .offer-a .tok b span { color: var(--muted); font-size: 15px; font-weight: 500; }
+    .offer-a .coin { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+    .offer-a .coin.ada { background: #fff; border: 1px solid #dbe6f5; } .offer-a .coin.ada img { width: 24px; height: auto; }
+    .offer-a .coin.usdm { overflow: hidden; } .offer-a .coin.usdm img { width: 100%; height: 100%; }
+    .offer-a .coin.pool { background: var(--sky); } .offer-a .coin.pool img { width: 26px; }
+    .offer-a hr { border: 0; border-top: 1px solid #e3edf8; margin: 12px 0 8px; }
+    .offer-a .row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; color: var(--muted); }
+    .offer-a .row b { color: var(--ink); font-weight: 600; }
+    .offer-a .btn.confirm { display: flex; justify-content: center; width: 100%; padding: 12px 20px; margin-top: 12px; }
+    .offer-a .status { margin-top: 10px; font-size: 14px; color: var(--muted); }
+    .offer-a .status:empty { display: none; }
+    .typing { color: var(--muted); font-size: 14px; margin: 12px 4px; }
+
+    .hello { text-align: center; padding: 28px 0 10px; }
+    .hello .mascot { width: 170px; aspect-ratio: 1; object-fit: cover; margin: 0 auto; -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent); mask-image: radial-gradient(closest-side, #000 82%, transparent); }
+    .hello h1 { font-size: 40px; margin: 10px 0 6px; }
+    .hello p { color: var(--muted); margin: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 22px; }
+    .chip { border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.7); padding: 10px 16px; border-radius: 999px; box-shadow: 0 10px 26px -16px rgba(20,60,140,.4); cursor: pointer; font: 500 15px "Outfit", sans-serif; color: var(--ink); }
+    .chip:hover { background: white; }
+
+    form { flex: none; padding: 10px 0 22px; }
+    form .wrap { max-width: 790px; display: flex; gap: 10px; }
+    form input { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.9); border-radius: 999px; padding: 15px 22px; font: 16px "Inter", sans-serif; background: rgba(255,255,255,.85); box-shadow: 0 12px 32px -14px rgba(20,60,140,.35); outline: none; }
+    form input:focus { background: white; }
+
+
+    /* A: centred opening. The message box sits under the greeting until the chat starts. */
+    body.empty #log { display: grid; align-items: center; }
+    body.empty .hello { padding: 0 0 8px; }
+    .hello .mascot { width: 120px; }
+    .hello h1 { font-size: 36px; margin: 8px 0 18px; }
+    form .wrap { position: relative; }
+    form input { padding-right: 62px; }
+    form #send { position: absolute; right: 36px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 19px; }
+    form #send:hover { transform: translateY(-50%); }
+    .hello form { padding: 0; }
+    .hello form .wrap { padding: 0; }
+    .hello form input { padding: 22px 64px 44px 22px; border-radius: 24px; }
+    .hello form #send { right: 12px; top: auto; bottom: 12px; transform: none; }
+    .hello .chips { margin-top: 14px; }
+    .hello .fine { margin-top: 22px; font-size: 13px; }
+    /* C: the swap offer as two boxes, give and get, with an arrow between */
+    .offer-a .leg { background: #f4f9ff; border-radius: 16px; padding: 12px 14px; position: relative; text-align: left; }
+    .offer-a .leg + .leg { margin-top: 6px; }
+    .offer-a .leg small { color: var(--muted); font-size: 13px; }
+    .offer-a .leg .v { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 600 28px/1.2 "Outfit", sans-serif; }
+    .offer-a .pick { display: flex; gap: 6px; align-items: center; background: white; border: 1px solid #e3edf8; border-radius: 999px; padding: 4px 12px 4px 4px; font: 600 14px "Outfit", sans-serif; }
+    .offer-a .pick img { width: 24px; height: 24px; border-radius: 50%; }
+    .offer-a .arrow { position: absolute; left: 50%; top: -19px; transform: translateX(-50%); width: 32px; height: 32px; border-radius: 10px; background: white; border: 3px solid white; box-shadow: 0 0 0 1px #e3edf8; display: grid; place-items: center; font-size: 15px; color: var(--ink); }
+    .offer-a.swap { padding: 10px; }
+    .offer-a.swap .row { padding: 4px 6px; font-size: 13.5px; }
+    .offer-a.swap .btn.confirm { margin-top: 8px; border-radius: 16px; }
+    .offer-a.swap .status { padding: 0 6px 4px; }
+
+    /* left sidebar: a page menu (Chat, Wallet, Activity, Rules), the account at the bottom */
+    .side { position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; width: 248px; overflow-y: auto; background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-right: 1px solid rgba(255,255,255,.9); padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .side .brand { font-size: 21px; padding: 2px 8px 14px; } .side .brand img { width: 28px; }
+    .bal { position: relative; overflow: hidden; display: block; width: 100%; text-align: left; border: 0; cursor: pointer; background: var(--blue-deep); color: white; border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; font: 14px "Inter", sans-serif; }
+    .bal[hidden] { display: none; }
+    .bal small { display: block; color: #cfe3ff; font-size: 12.5px; }
+    .bal b { display: block; font: 600 26px/1.2 "Outfit", sans-serif; margin: 2px 0; }
+    .bal img { position: absolute; right: 10px; top: 10px; width: 36px; }
+    .bal:hover { background: #1a62c8; }
+    .menu { display: grid; gap: 2px; }
+    .newchat { justify-self: end; border: 1px solid #e3edf8; background: white; border-radius: 999px; padding: 7px 14px; font: 600 13.5px "Outfit", sans-serif; color: var(--ink); cursor: pointer; }
+    .newchat:hover { background: var(--sky); }
+    body.empty .newchat, body:not([data-view="chat"]) .newchat { display: none; }
+    .menu button { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; border-radius: 12px; padding: 11px 12px; font: 500 15px "Inter", sans-serif; color: var(--ink); cursor: pointer; text-align: left; }
+    .menu button:hover { background: rgba(234,246,255,.7); }
+    .menu button.on { background: var(--sky); font-weight: 600; color: var(--blue-deep); }
+    .menu svg { width: 19px; height: 19px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .acct { margin-top: auto; display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px; border-radius: 14px; background: white; border: 1px solid #e3edf8; cursor: pointer; text-align: left; font: 14px "Inter", sans-serif; color: var(--ink); }
+    .acct:hover { background: var(--sky); }
+    .acct i { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #3aa0ff, #9fd4ff); flex: none; display: grid; place-items: center; overflow: hidden; }
+    .acct i img { width: 20px; height: 20px; }
+    .acct b { display: block; font-weight: 600; }
+    .acct small { display: block; color: var(--muted); font-size: 12px; }
+
+    /* pages */
+    .page { display: none; flex: 1; overflow-y: auto; padding: 28px 0 40px; }
+    .page .in { max-width: 680px; margin: 0 auto; padding: 0 24px; }
+    .page h2 { font-size: 34px; margin: 0 0 6px; }
+    .page .lead { color: var(--muted); margin: 0 0 18px; }
+    body:not([data-view="chat"]) #log, body:not([data-view="chat"]) form { display: none; }
+    body[data-view="wallet"] #page-wallet, body[data-view="activity"] #page-activity, body[data-view="rules"] #page-rules { display: block; }
+    .card { background: white; border-radius: 22px; padding: 20px; box-shadow: 0 10px 30px -18px rgba(20,60,140,.35); border: 1px solid #fff; font-size: 15px; }
+    .card + .card { margin-top: 12px; }
+    .card h5 { margin: 0 0 6px; font: 600 13px "Outfit", sans-serif; color: var(--muted); }
+    .card .big { font: 600 44px/1.1 "Outfit", sans-serif; }
+    .card .big span { font-size: 20px; color: var(--muted); font-weight: 500; }
+    .card .line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; color: var(--muted); border-bottom: 1px solid #f0f5fb; }
+    .card .line:last-of-type { border-bottom: 0; }
+    .card .line b { color: var(--ink); font-weight: 600; text-align: right; }
+    .card p { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+    .card .move { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .card .move input { flex: 1 1 160px; border: 1px solid #e3edf8; border-radius: 999px; padding: 10px 16px; font: 16px "Inter", sans-serif; outline: none; }
+    .card .move input:focus { border-color: var(--blue); }
+    .card .btn.small { padding: 10px 20px; font-size: 15px; box-shadow: none; }
+    .card .btn.ghost { border: 1px solid #e3edf8; box-shadow: none; background: white; color: var(--ink); }
+    .card .auto { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14.5px; padding: 12px 0 4px; }
+    .card .auto input { margin: 0; }
+    .soon { display: inline-block; font: 600 11.5px "Outfit", sans-serif; color: var(--blue-deep); background: var(--sky); border-radius: 999px; padding: 2px 9px; margin-left: 6px; }
+    .card .note { color: var(--muted); font-size: 14px; margin-top: 10px; } .card .note:empty { display: none; }
+    .card ul { list-style: none; margin: 0; padding: 0; }
+    .card li { display: flex; gap: 10px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid #f0f5fb; }
+    .card li:last-child { border: 0; }
+    .card li i { width: 8px; height: 8px; border-radius: 50%; background: #33c48a; flex: none; transform: translateY(-1px); }
+    .card li time { color: var(--muted); font-size: 13px; margin-left: auto; white-space: nowrap; }
+    .card li a { color: var(--muted); font-size: 13px; }
+    .card li.none { color: var(--muted); }
+    .actions { margin-top: 14px; }
+
+    #menu { display: none; border: 0; background: none; padding: 6px; margin-left: -6px; cursor: pointer; color: var(--ink); }
+    #menu svg { width: 22px; height: 22px; display: block; }
+    .scrim { display: none; }
+    @media (min-width: 901px) {
+      body { padding-left: 248px; }
+      .nav { display: none; }
+      .top { margin-top: 16px; }
+      .picker { position: fixed; z-index: 40; left: 14px; right: auto; top: auto; bottom: 76px; }
+    }
+    @media (max-width: 900px) {
+      .side { transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--shadow); background: #f6fbff; }
+      body.menu-open .side { transform: none; }
+      body.menu-open .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(13,27,61,.25); }
+      #menu { display: block; }
+      .page h2 { font-size: 28px; }
+      .page .in { padding: 0 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+    .top .btn, #log .btn, form .btn { box-shadow: none; }
+
+    /* ---- Night blue: the premium look ---- */
+    :root { --sky: #0b1428; --ink: #eef3ff; --muted: #8a9bc4; --card: #0f1a33; --line: rgba(140,170,240,.14); --raise: #13203d; --blue: #4aa8ff; --blue-deep: #4aa8ff; --shadow: 0 24px 48px -24px rgba(0,0,0,.7); color-scheme: dark; }
+    body { background: radial-gradient(700px 520px at 100% 0%, rgba(58,160,255,.16), transparent 70%), #070d1c; color: var(--ink); font-feature-settings: "tnum" 1; }
+    .btn { background: var(--blue); color: #04122b; box-shadow: none; }
+    .btn:hover { background: #6bb8ff; transform: none; }
+    .btn:active, .chip:active, .menu button:active, .newchat:active, .acct:active { transform: scale(.97); }
+    .btn.ghost, .card .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    .brand, .side .brand { color: var(--ink); }
+    h1, h2, .page h2, .hello h1 { letter-spacing: -.03em; }
+
+    .side { background: #0a1226; border-right: 1px solid var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .menu button { color: var(--muted); font-size: 14.5px; }
+    .menu button:hover { background: rgba(120,160,255,.07); color: var(--ink); }
+    .menu button.on { background: rgba(120,160,255,.13); color: var(--ink); }
+    .bal { background: linear-gradient(140deg, #1f6fe0, #3aa0ff 70%, #8fd0ff); box-shadow: 0 18px 40px -16px rgba(58,160,255,.55); }
+    .bal:hover { background: linear-gradient(140deg, #2a78ea, #4aa8ff 70%, #9ad6ff); }
+    .bal b { letter-spacing: -.02em; }
+    .acct { background: transparent; border-color: var(--line); color: var(--ink); }
+    .acct:hover { background: rgba(120,160,255,.07); }
+    .acct i { box-shadow: 0 0 0 2px #0a1226, 0 0 0 3px rgba(74,168,255,.5); }
+    .picker { background: var(--card); border: 1px solid var(--line); }
+    .picker button { color: var(--ink); } .picker button:hover { background: var(--raise); }
+
+    .bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--line); font: 600 15px "Outfit", sans-serif; }
+    .bar #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+    .newchat { background: transparent; border-color: var(--line); color: var(--ink); font-size: 12.5px; padding: 5px 12px; }
+    .newchat:hover { background: var(--raise); }
+    body:not([data-view="chat"]) .bar { display: none; }
+    body.empty .newchat { display: none; }
+    .top { margin-top: 12px; }
+    .top:has(.banner[hidden]) { display: none; }
+    .banner { background: rgba(255,200,90,.1); border-color: rgba(255,200,90,.25); color: #ffd98a; }
+    .nav .wrap { background: rgba(15,26,51,.8); border-color: var(--line); }
+
+    .hello .mascot { -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent); mask-image: radial-gradient(closest-side, #000 62%, transparent); filter: drop-shadow(0 0 40px rgba(58,160,255,.35)); }
+    .chip { background: var(--card); border-color: var(--line); color: var(--ink); box-shadow: none; }
+    .chip:hover { background: var(--raise); }
+    form input, .hello form input { background: var(--card); border: 1px solid var(--line); color: var(--ink); box-shadow: var(--shadow); }
+    form input:focus { background: var(--card); border-color: rgba(74,168,255,.5); }
+    form input::placeholder { color: var(--muted); }
+    form #send { width: 32px; height: 32px; right: 35px; border-radius: 10px; font-size: 15px; }
+    form #send:active { transform: translateY(-50%) scale(.92); }
+    form input { padding-right: 54px; }
+    .hello form #send { right: 10px; bottom: 10px; }
+    .hello form #send:active { transform: scale(.92); }
+    .hello form input { padding-right: 54px; }
+
+    /* One shape for both bubbles: round, with one small corner toward the speaker. */
+    .msg { max-width: min(78%, 620px); padding: 11px 16px; line-height: 1.55; border: 1px solid transparent; }
+    .msg.user { background: #1d3a73; color: var(--ink); border-color: rgba(120,160,255,.2); border-radius: 20px 6px 20px 20px; }
+    .msg.yada { background: var(--card); color: var(--ink); box-shadow: none; border-color: var(--line); border-radius: 6px 20px 20px 20px; }
+    .who { margin: 18px 2px 0; } .who + .msg { margin-top: 6px; }
+    .who img { filter: none; }
+    .offer-a { background: var(--card); border-color: var(--line); box-shadow: var(--shadow); }
+    .offer-a .leg { background: var(--raise); }
+    .offer-a .leg .v em { display: block; font: 500 12.5px "Inter", sans-serif; color: var(--muted); letter-spacing: 0; }
+    .offer-a .pick { background: var(--card); border-color: var(--line); color: var(--ink); }
+    .offer-a .pick img { background: white; }
+    .offer-a .arrow { background: var(--raise); border-color: var(--card); box-shadow: none; color: var(--ink); }
+    .offer-a .row b { color: var(--ink); }
+    .offer-a .btn.confirm { border-radius: 14px; }
+    .offer-a .btn.confirm small { font: 500 12px "Inter", sans-serif; opacity: .7; margin-left: 6px; }
+    .offer-a .coin.ada { background: white; }
+    .typing { display: flex; gap: 5px; width: fit-content; padding: 14px 16px; margin: 12px 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; border-top-left-radius: 6px; }
+    .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite ease-in-out; }
+    .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: none; } 40% { opacity: 1; transform: translateY(-2px); } }
+    .msg, .who, .offer-a { animation: rise .28s ease-out both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+    .card { background: var(--card); border-color: var(--line); box-shadow: var(--shadow); }
+    .card .line, .card li { border-color: var(--line); }
+    .card .line b, .card .big { color: var(--ink); }
+    .card .move input { background: var(--raise); border-color: var(--line); color: var(--ink); }
+    .soon { background: rgba(74,168,255,.14); color: var(--blue); }
+    @media (max-width: 900px) { .side { background: #0a1226; } .bar { padding: 10px 16px; } .nav .btn.small.on { background: var(--raise); color: var(--ink); border: 1px solid var(--line); } }
+    @media (prefers-reduced-motion: reduce) { .msg, .who, .offer-a, .typing i { animation: none; } .btn:active, .chip:active { transform: none; } }
+
+    .recent { margin-top: 18px; min-height: 0; overflow-y: auto; }
+    .recent[hidden] { display: none; }
+    .recent h6 { margin: 0 0 6px; padding: 0 12px; font: 500 12px "Inter", sans-serif; color: var(--muted); }
+    .recent ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+    .recent li { display: flex; align-items: center; border-radius: 10px; }
+    .recent li:hover, .recent li.on { background: rgba(120,160,255,.09); }
+    .recent li.on .open { color: var(--ink); }
+    .recent .open { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: 8px 12px; font: 13.5px "Inter", sans-serif; color: var(--muted); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .recent .del { border: 0; background: none; color: var(--muted); font-size: 17px; line-height: 1; padding: 6px 10px; cursor: pointer; opacity: 0; }
+    .recent li:hover .del, .recent .del:focus-visible { opacity: 1; }
+    @media (hover: none) { .recent .del { opacity: .6; } }
+    .acct { flex: none; }
+
+    /* ---- Two tone: a deep navy menu beside the light sky chat ---- */
+    :root { --sky: #f3f8fe; --ink: #142142; --muted: #5b6b8c; --card: #ffffff; --line: #e2ebf6; --raise: #f3f8fe; --blue: #1f6fe0; --blue-deep: #1f6fe0; --shadow: 0 12px 30px -18px rgba(20,60,140,.35); color-scheme: light; }
+    body { background: radial-gradient(680px 460px at 100% 0%, rgba(58,160,255,.12), transparent 70%), var(--sky); color: var(--ink); }
+    .btn { background: var(--blue); color: white; }
+    .btn:hover { background: #1a62c8; }
+    .side { --ink: #ffffff; --muted: #a9bde6; --line: rgba(255,255,255,.14); --raise: rgba(255,255,255,.08); background: #0f2a5c; border-right: 0; color: var(--ink); }
+    .menu button:hover { background: rgba(255,255,255,.07); }
+    .menu button.on { background: rgba(255,255,255,.12); }
+    .bal { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); box-shadow: none; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    .bal:hover { background: rgba(255,255,255,.13); filter: none; }
+    .bal small { color: #a9bde6; }
+    .acct i { box-shadow: 0 0 0 2px #0f2a5c, 0 0 0 3px rgba(143,208,255,.5); }
+    .acct:hover { background: rgba(255,255,255,.07); }
+    .recent li:hover, .recent li.on { background: rgba(255,255,255,.08); }
+    .bar { min-height: 57px; background: rgba(255,255,255,.8); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    .banner { background: #fff6dc; border-color: #f6e3a8; color: #6b5310; }
+    .nav .wrap { background: rgba(255,255,255,.85); border-color: var(--line); }
+    .hello .mascot { -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent); mask-image: radial-gradient(closest-side, #000 82%, transparent); filter: none; }
+    form input:focus { border-color: rgba(31,111,224,.45); }
+    .msg.user { background: var(--blue); color: white; border-color: transparent; }
+    .msg.yada { box-shadow: 0 8px 20px -14px rgba(20,60,140,.35); }
+    .offer-a .pick img { background: white; border: 1px solid var(--line); }
+    .soon { background: #e6f0fd; color: var(--blue); }
+    @media (max-width: 900px) { .side { background: #0f2a5c; } .nav .btn.small.on { background: white; color: var(--ink); border: 1px solid var(--line); } }
+    body :is(button, a, input):focus-visible { outline-color: rgba(31,111,224,.55); }
+
+
+    /* ---- One home for the wallet: the account at the bottom of the sidebar ---- */
+    .acct > span { min-width: 0; flex: 1; }
+    .acct b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .acct .more { font-style: normal; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px; }
+    .acct .more[hidden] { display: none; }
+    /* Same primary button as everywhere else in the app: blue pill, Outfit. */
+    .acct.out { justify-content: center; background: var(--blue); border-color: transparent; color: #fff; border-radius: 999px; padding: 9px 20px; }
+    .acct.out b { font: 600 15px "Outfit", sans-serif; }
+    body .acct.out:hover { background: #1a62c8; filter: brightness(1.06); }
+    .acct.out i, .acct.out small { display: none; }
+    .acct.out > span { flex: none; }
+    .acct.warn small { color: #ffc46b; }
+    .acct-menu { position: fixed; z-index: 45; left: 14px; bottom: 78px; width: 220px; background: #fff; color: #0f1b33; border-radius: 18px; padding: 6px; box-shadow: 0 18px 48px -12px rgba(13,27,61,.35), 0 0 0 1px rgba(13,27,61,.06); transform-origin: bottom left; animation: acct-pop .18s var(--ease, ease) both; }
+    .acct-menu[hidden] { display: none; }
+    .acct-menu .head { padding: 10px 12px 12px; border-bottom: 1px solid #e3e8f2; margin-bottom: 4px; }
+    .acct-menu .head b { display: block; font: 600 22px/1.2 "Outfit", sans-serif; letter-spacing: -.02em; }
+    .acct-menu .head small { display: block; color: #6b7690; font-size: 12.5px; margin-top: 2px; }
+    .acct-menu button { display: flex; gap: 10px; align-items: center; width: 100%; border: 0; background: none; padding: 9px 12px; border-radius: 12px; cursor: pointer; font: 500 14px "Inter", sans-serif; color: #0f1b33; text-align: left; transition: background .18s ease; }
+    .acct-menu button:hover, .acct-menu button:focus-visible { background: #eef3fc; outline: none; }
+    .acct-menu button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; color: #56627a; }
+    .acct-menu hr { border: 0; border-top: 1px solid #e3e8f2; margin: 4px 6px; }
+    .acct-menu .red { color: #c0392b; } .acct-menu .red svg { color: #c0392b; }
+    @keyframes acct-pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+    @media (min-width: 901px) { #connect { display: none; } }
+    @media (max-width: 900px) { #connect.gone { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .acct-menu { animation: none; } }
+    /* An empty chat has nothing to name yet: keep the top bar clear until the first message. */
+    /* ...and give its height back, so the welcome sits in the true middle (a touch above, where the eye expects it). */
+    body.empty[data-view="chat"] .bar { display: none; }
+    body.empty .hello { margin-bottom: 4vh; }
+    .bar, .bar > * { transition: opacity .25s ease, visibility .25s, background-color .25s ease, border-color .25s ease; }
+    /* Recent chats hover and pick the same way as the pages above them. */
+    .recent ul { grid-template-columns: minmax(0, 1fr); }
+    .recent li { min-width: 0; border-radius: 12px; }
+    .side .recent li:hover { background: rgba(255,255,255,.07); }
+    .side .recent li.on { background: rgba(255,255,255,.12); }
+    .recent li:hover .open, .recent li.on .open { color: var(--ink); }
+    .recent li .del { color: var(--muted); }
+    .recent li .del:hover { color: var(--ink); }
+    /* ---- Motion: every hover and state change eases; new things fade in ---- */
+    :root { --ease: cubic-bezier(.2, .7, .2, 1); }
+    body :is(button, a, input, .btn, .btn.small, .chip, .menu button, .recent li, .recent .del, .acct, .bal, .newchat, .picker button, form input, .card .move input) {
+      transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), box-shadow .25s var(--ease), opacity .2s var(--ease), transform .15s var(--ease), filter .2s var(--ease);
+    }
+    body .btn.ghost:hover, body .card .btn.ghost:hover { background: var(--raise); color: var(--ink); filter: none; }
+    body .btn[disabled]:hover { filter: none; }
+    body :is(button, a, input):focus-visible { outline: 2px solid rgba(74,168,255,.65); outline-offset: 2px; }
+    .btn:hover { filter: brightness(1.06); }
+    .chip:hover { transform: translateY(-1px); }
+    .offer-a .btn.confirm:hover { box-shadow: 0 10px 24px -12px rgba(31,111,224,.6); }
+    .msg.yada .w { animation: word .35s var(--ease) both; }
+    @keyframes word { from { opacity: 0; filter: blur(2px); } }
+    .msg, .who, .offer-a, .typing { animation: rise .35s var(--ease) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    .page, #log, .card { animation: fade .3s var(--ease) both; }
+    body:not(.empty) form { animation: fade .3s var(--ease) both; }
+    @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+    .picker:not([hidden]), .banner:not([hidden]) { animation: pop .2s var(--ease) both; }
+    @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+    .recent li { animation: fade .25s var(--ease) both; }
+    .side { transition: transform .3s var(--ease); }
+    .scrim { transition: opacity .3s var(--ease); }
+    #log { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+    /* One primary button everywhere: same blue, same hover, on light pages and on the dark sidebar. */
+    body .btn:not(.ghost):not(.on), body .acct.out { background: var(--blue); color: #fff; filter: none; }
+    body .btn:not(.ghost):not(.on):not([disabled]):hover, body .acct.out:hover { background: #3a86f0; filter: none; }
+    /* Sidebar items do not shrink on press: scaling made the thin icons shimmer. Only the colour changes. */
+    body .menu button:active, body .acct:active { transform: none; }
+    .menu svg { transform: translateZ(0); backface-visibility: hidden; }
+    .hello .fine a { color: inherit; text-decoration: underline; text-decoration-color: rgba(86,98,122,.35); text-underline-offset: 3px; }
+    .hello .fine a:hover { color: var(--ink); text-decoration-color: currentColor; }

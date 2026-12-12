@@ -6,17 +6,17 @@ vi.mock("@anthropic-ai/sdk", () => ({
     beta = { messages: { create } };
   },
 }));
-vi.mock("../src/chain.js", () => ({
+vi.mock("../src/chain", () => ({
   getChain: () => Promise.resolve({ env: { network: "preprod" }, demo: { user: { kind: "demo" } } }),
   balances: vi.fn(),
   proposeSwap: vi.fn(async (_c: unknown, ada: number) => ({ id: "s1", kind: "swap", adaIn: ada })),
   proposeStake: vi.fn(),
 }));
-vi.mock("../src/data.js", () => ({ bestStakingPools: vi.fn(async () => []) }));
-vi.mock("../src/quote.js", () => ({ swapQuote: vi.fn(async (ada: number) => ({ adaIn: ada, expectedOut: 4.2 })) }));
+vi.mock("../src/data", () => ({ bestStakingPools: vi.fn(async () => []) }));
+vi.mock("../src/quote", () => ({ swapQuote: vi.fn(async (ada: number) => ({ adaIn: ada, expectedOut: 4.2 })) }));
 
 process.env.ANTHROPIC_API_KEY = "test";
-const { ask, chat } = await import("../src/agent.js");
+const { ask, chat } = await import("../src/agent");
 
 describe("Claude tool loop", () => {
   beforeEach(() => create.mockReset());
@@ -51,7 +51,7 @@ describe("Claude tool loop", () => {
         content: [{ type: "tool_use", id: "t2", name: "prepare_stake", input: { pool_id: "nope" } }],
       })
       .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "That pool id looks wrong." }] });
-    const { proposeStake } = await import("../src/chain.js");
+    const { proposeStake } = await import("../src/chain");
     vi.mocked(proposeStake).mockRejectedValueOnce(new Error("Not a pool id."));
     const r = await chat([{ role: "user", content: "stake to nope" }]);
     expect(r.reply).toMatch(/wrong/);
@@ -85,7 +85,7 @@ describe("paid inference (ask)", () => {
         content: [{ type: "tool_use", id: "q2", name: "prepare_swap", input: { ada_amount: 10 } }],
       })
       .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "I can't do that." }] });
-    const { proposeSwap } = await import("../src/chain.js");
+    const { proposeSwap } = await import("../src/chain");
     vi.mocked(proposeSwap).mockClear();
     await ask("swap 10 ada for me");
     expect(proposeSwap).not.toHaveBeenCalled();

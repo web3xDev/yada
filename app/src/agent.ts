@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-import { balances, getChain, type Proposal, proposeStake, proposeSwap, type Session, type User } from "./chain.js";
-import { bestStakingPools, type Network } from "./data.js";
-import { swapQuote } from "./quote.js";
+import { balances, getChain, type Proposal, proposeStake, proposeSwap, type Session, type User } from "./chain";
+import { bestStakingPools, type Network } from "./data";
+import { swapQuote } from "./quote";
 
 // Yada's brain: Claude with a handful of tools. Claude only reads data and
 // *prepares* actions; nothing moves until the person confirms (in wallet
