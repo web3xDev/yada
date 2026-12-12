@@ -194,3 +194,12 @@ footer .clouds { height: 140px; }
   .foot-grid { grid-template-columns: 1fr 1fr; }
   .dark { margin: 0; border-radius: 0; }
 }
+
+/* phones: the two hero buttons sit side by side, 10% smaller */
+@media (max-width: 600px) {
+  .hero .cta { flex-wrap: nowrap; gap: 10px; }
+  .hero .cta .btn { padding: 12.6px 23.4px; font-size: 14.4px; gap: 7px; white-space: nowrap; }
+}
+@media (max-width: 380px) {
+  .hero .cta .btn { padding-left: 18px; padding-right: 18px; }
+}
