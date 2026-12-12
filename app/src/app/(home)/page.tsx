@@ -8,7 +8,7 @@ export default function Home() {
       <header className="nav">
         <div className="wrap">
           <a className="brand" href="/">
-            <img src="img/head.png" alt="" />
+            <img src="img/head-sm.webp" alt="" width="68" height="60" />
             Yada
           </a>
           <nav>
@@ -56,7 +56,14 @@ export default function Home() {
                 </svg>
                 <span className="txt">Hi! I&apos;m Yada, your friendly Cardano agent.</span>
               </div>
-              <img className="mascot" src="img/wave.jpg" alt="Yada, a fluffy blue baby alien" />
+              <img
+                className="mascot"
+                src="img/wave.webp"
+                alt="Yada, a fluffy blue baby alien"
+                width="840"
+                height="840"
+                fetchPriority="high"
+              />
             </div>
           </div>
           <div className="clouds" aria-hidden="true">
@@ -82,7 +89,7 @@ export default function Home() {
                   Confirm.
                 </p>
                 <div className="art">
-                  <img src="img/swap.jpg" alt="" />
+                  <img src="img/swap.webp" alt="" width="960" height="720" loading="lazy" decoding="async" />
                 </div>
               </div>
               <div className="feature pink">
@@ -92,7 +99,7 @@ export default function Home() {
                   and you can stop any time.
                 </p>
                 <div className="art">
-                  <img src="img/stake.jpg" alt="" />
+                  <img src="img/stake.webp" alt="" width="960" height="720" loading="lazy" decoding="async" />
                 </div>
               </div>
               <div className="feature mint">
@@ -102,7 +109,7 @@ export default function Home() {
                   advice.
                 </p>
                 <div className="art">
-                  <img src="img/find.jpg" alt="" />
+                  <img src="img/find.webp" alt="" width="960" height="720" loading="lazy" decoding="async" />
                 </div>
               </div>
             </div>
@@ -138,7 +145,7 @@ export default function Home() {
                 <div className="who you">You</div>
                 <div className="msg user">Swap 10 ADA to USDM</div>
                 <div className="who">
-                  <img src="img/head.png" alt="" />
+                  <img src="img/head-sm.webp" alt="" width="68" height="60" loading="lazy" decoding="async" />
                   Yada
                 </div>
                 <div className="msg yada">Here&apos;s the offer. Tap Confirm if it looks right.</div>
@@ -191,10 +198,10 @@ export default function Home() {
                 role="img"
                 aria-label="A robot agent pays Yada a coin at a counter, and Yada hands it a data card"
               >
-                <img src="img/agents-1.webp" alt="" />
-                <img className="f2" src="img/agents-2.webp" alt="" />
-                <img className="f3" src="img/agents-3.webp" alt="" />
-                <img className="f4" src="img/agents-4.webp" alt="" />
+                <img src="img/agents-1.webp" alt="" width="660" height="550" loading="lazy" decoding="async" />
+                <img className="f2" src="img/agents-2.webp" alt="" width="660" height="550" loading="lazy" decoding="async" />
+                <img className="f3" src="img/agents-3.webp" alt="" width="660" height="550" loading="lazy" decoding="async" />
+                <img className="f4" src="img/agents-4.webp" alt="" width="660" height="550" loading="lazy" decoding="async" />
               </div>
               <span className="pill">x402 &middot; Masumi</span>
               <h2 style={{ fontSize: "clamp(28px,3.2vw,38px)", margin: "12px 0 10px" }}>Built for agents, too.</h2>
@@ -273,7 +280,7 @@ export default function Home() {
 
         <section className="closing white">
           <div className="wrap">
-            <img src="img/rest.jpg" alt="Yada relaxing on a cloud" />
+            <img src="img/rest.webp" alt="Yada relaxing on a cloud" width="960" height="720" loading="lazy" decoding="async" />
             <h2>Cardano, as easy as a chat.</h2>
             <p style={{ color: "var(--muted)", fontSize: 18 }}>
               Swap, stake and earn in plain words. Try it free on testnet.
@@ -312,7 +319,7 @@ export default function Home() {
           <div className="foot-grid">
             <div>
               <a className="brand" href="/">
-                <img src="img/head.png" alt="" />
+                <img src="img/head-sm.webp" alt="" width="68" height="60" loading="lazy" decoding="async" />
                 Yada
               </a>
               <p style={{ color: "var(--muted)", maxWidth: 260 }}>Your friendly AI agent for Cardano.</p>

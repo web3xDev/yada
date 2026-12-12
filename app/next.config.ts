@@ -23,6 +23,17 @@ const config: NextConfig = {
   ],
   // The agent API answers at /api/agent and /api/agent/ alike.
   skipTrailingSlashRedirect: true,
+  // Pictures: browsers keep them for a day and, for a week after, show the kept
+  // copy at once while quietly checking for a newer one. Without this, every
+  // visit asks the server again for each picture before showing it.
+  async headers() {
+    return [
+      {
+        source: "/img/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+    ];
+  },
 };
 
 export default config;
