@@ -1,5 +1,6 @@
 // Landing page behaviour (moved from index.html): the mascot's speech bubble,
-// the shrinking nav, the agent-kit tabs and the feature cards' entrance.
+// the shrinking nav, the agent-kit tabs, the feature cards' entrance and the
+// example chat that plays out like real messaging.
 {
   const say=document.getElementById('say');
   const draw=()=>{
@@ -69,5 +70,39 @@
       cs.forEach(c=>obs.observe(c));
     }
     addEventListener('resize',()=>{if(left&&wide()!==(mode==='deck'))cs.forEach(open);},{passive:true});
+  }
+}
+{
+  // The example chat in "Safe by design" plays out like real messaging once it
+  // scrolls into view: your message, Yada typing, Yada's reply, then the offer.
+  // Without JS, with reduced motion or without IntersectionObserver it simply shows.
+  const p=document.querySelector('.panel[data-chat]');
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(p&&!still&&'IntersectionObserver' in window){
+    const q=s=>p.querySelector(s);
+    const you=q('.who.you'),mine=q('.msg.user'),yada=[...p.querySelectorAll('.who')].find(w=>!w.classList.contains('you')),reply=q('.msg.yada'),offer=q('.offer-a'),ok=q('.btn.confirm');
+    p.classList.add('chat-play');
+    const dots=document.createElement('div');
+    dots.className='msg yada typing';dots.setAttribute('aria-hidden','true');dots.innerHTML='<b></b><b></b><b></b>';
+    p.appendChild(dots);
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    const show=e=>e&&e.classList.add('in');
+    const play=async()=>{
+      show(you);show(mine);
+      await wait(650);
+      show(yada);
+      dots.style.top=reply.offsetTop+'px';dots.style.left=reply.offsetLeft+'px';
+      show(dots);
+      await wait(1300);
+      dots.classList.remove('in');show(reply);
+      await wait(550);
+      show(offer);
+      await wait(380);
+      show(ok);
+      await wait(600);
+      dots.remove();
+    };
+    const obs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){obs.disconnect();play();}},{threshold:.6});
+    obs.observe(p);
   }
 }

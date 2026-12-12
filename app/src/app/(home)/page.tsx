@@ -134,7 +134,7 @@ export default function Home() {
                   Read the smart wallet rules &rarr;
                 </a>
               </div>
-              <div className="panel">
+              <div className="panel" data-chat>
                 <div className="who you">You</div>
                 <div className="msg user">Swap 10 ADA to USDM</div>
                 <div className="who">
