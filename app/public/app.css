@@ -515,3 +515,29 @@
     .connect-link { all: unset; display: inline; cursor: pointer; color: #1f6fe0; font-weight: 600; border-radius: 4px; transition: color .2s var(--ease); }
     .connect-link:hover { color: #3aa0ff; }
     .connect-link:focus-visible { outline: 2px solid rgba(31,111,224,.55); outline-offset: 2px; }
+
+/* Yada wallet setup: a window in the middle of the screen, two steps. */
+.setup-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(13, 27, 61, .42); backdrop-filter: blur(3px); }
+.setup { width: min(440px, 100%); background: var(--card); border-radius: 22px; padding: 26px 26px 22px; box-shadow: 0 30px 80px -20px rgba(13, 27, 61, .45); }
+.setup h3 { margin: 0 0 6px; font: 600 22px "Outfit", sans-serif; color: var(--ink); }
+.setup > p { margin: 0 0 18px; color: var(--muted); line-height: 1.5; font-size: 14.5px; }
+.setup .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.setup .steps li { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; opacity: .55; }
+.setup .steps li.now { opacity: 1; border-color: var(--blue); background: var(--raise); }
+.setup .steps li.done { opacity: 1; }
+.setup .steps b { display: block; color: var(--ink); font-weight: 600; font-size: 15px; }
+.setup .steps small { color: var(--muted); font-size: 13px; }
+.setup .dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 13px "Outfit", sans-serif; background: var(--raise); color: var(--muted); }
+.setup .now .dot { background: var(--blue); color: white; }
+.setup .done .dot { background: #1fa463; color: white; }
+.setup .status { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 14px; border-radius: 12px; background: var(--raise); color: var(--ink); font-size: 14px; }
+.setup .status.bad { background: #fff6e0; color: #7a5200; }
+.setup .status.ok { background: #eaf8f0; color: #126b40; }
+.setup .status .spin { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--blue); animation: setup-spin .8s linear infinite; }
+.setup .status.bad .spin, .setup .status.ok .spin { display: none; }
+.setup .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.setup .actions:empty { display: none; }
+.setup .btn.small { padding: 10px 20px; font-size: 15px; box-shadow: none; }
+.setup .btn.ghost { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+@keyframes setup-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .setup .status .spin { animation: none; } }
