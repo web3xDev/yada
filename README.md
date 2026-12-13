@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.jpg" alt="Yada: Say it. Yada does it." width="100%">
+  <img src="app/public/img/og.jpg" alt="Yada: a friendly AI agent for Cardano. Humans chat to swap and stake; agents pay via x402, MCP, CLI and SDK." width="100%">
 </p>
 
 # Yada
