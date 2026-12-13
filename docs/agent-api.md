@@ -67,7 +67,7 @@ hash, and refuses if Yada names another script. Its channels are kept in `~/.yad
 (`YADA_CHANNEL_FILE`); `yada refund` (or `refund()` in the SDK) takes back any channel whose deadline
 passed and that Yada did not close. When a Yada takes no channels, or with `YADA_CHANNEL=off`
 (`--no-channel` in the CLI), it pays each request with [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch)
-instead: in ADA only and never more than 5 ADA per payment (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
+instead: in ADA only and never more than 5 ADA per payment (`YADA_MAX_ADA`). The kit pays with an agent token from the site (`YADA_AGENT_TOKEN`), else the wallet `AGENT_MNEMONIC` (or `MNEMONIC`), account
 `AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default: the live Yada, `https://heyyada.xyz`; use `http://localhost:5173` for a local one).
 
 MCP server (tools `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_ask`), for example in

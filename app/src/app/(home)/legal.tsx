@@ -12,7 +12,7 @@ const PAGES = [
   { href: "/risk", label: "Risk disclosure" },
 ];
 
-export const UPDATED = "December 12, 2026";
+export const UPDATED = "December 13, 2026";
 
 export function LegalPage(props: {
   current: string;

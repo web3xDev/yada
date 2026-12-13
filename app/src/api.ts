@@ -94,7 +94,7 @@ export const rateLimitEntries = () => hits.size;
 // What a person sees when their free messages or transactions for today are used up (always English).
 const LIMIT_REPLIES = {
   guest:
-    "That's all the free messages for today without a wallet. Connect your wallet (top right) for more, or come back tomorrow.",
+    "That's all the free messages for today without a wallet. Connect your wallet for more, or come back tomorrow.",
   wallet: "That's all the free messages for today. Come back tomorrow and I'll be here.",
   tx: "That's all the free transactions for today. Try again tomorrow.",
 };
