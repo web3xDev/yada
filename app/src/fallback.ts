@@ -24,7 +24,8 @@ export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatR
   const stakeTo = /(pool1[0-9a-z]{50,})/.exec(text);
   if (stakeTo) {
     const p = await proposeStake(c, stakeTo[1], null);
-    return { reply: "Here's the staking offer. Your ADA stays in your wallet. Tap Confirm if it looks right.", proposals: [p] };
+    const stays = c.user.kind === "demo" ? "The ADA stays in the shared test wallet." : "Your ADA stays in your wallet.";
+    return { reply: `Here's the staking offer. ${stays} Tap Confirm if it looks right.`, proposals: [p] };
   }
 
   if (/(stake|staking|pool|yield|earn|getiri|faiz)/.test(text)) {

@@ -60,6 +60,19 @@ describe("Claude tool loop", () => {
     expect(create.mock.calls[1][0].system).not.toMatch(/shared test wallet/);
   });
 
+  it("returns the pools it listed so the app can show them as buttons", async () => {
+    const { bestStakingPools } = await import("../src/data");
+    vi.mocked(bestStakingPools).mockResolvedValueOnce([{ poolId: "pool1x", ticker: "SKY" } as never]);
+    create
+      .mockResolvedValueOnce({
+        stop_reason: "tool_use",
+        content: [{ type: "tool_use", id: "t1", name: "find_staking_pools", input: { count: 1 } }],
+      })
+      .mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "Pick one." }] });
+    const r = await chat([{ role: "user", content: "best place to stake" }]);
+    expect(r.pools).toEqual([{ poolId: "pool1x", ticker: "SKY" }]);
+  });
+
   it("turns a refusal into a polite answer", async () => {
     create.mockResolvedValueOnce({ stop_reason: "refusal", content: [] });
     const r = await chat([{ role: "user", content: "…" }]);

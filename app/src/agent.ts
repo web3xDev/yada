@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { SWAP_SYMBOLS } from "yada-off-chain";
 
 import { balances, getChain, type Proposal, proposeStake, proposeSwap, type Session, type User } from "./chain";
-import { bestStakingPools, type Network } from "./data";
+import { bestStakingPools, type Network, type StakingPool } from "./data";
 import { swapQuote } from "./quote";
 
 // Yada's brain: Claude with a handful of tools. Claude only reads data and
@@ -41,6 +41,8 @@ How you work:
 - The person's money sits in their own Yada smart wallet. On-chain rules check every move:
   swaps only pay the owner, at most 1% below the live pool price, Yada charges no swap fee (any future
   fee is capped at 0.3%), and at most 50 ADA leaves per transaction. Mention this only if asked or relevant.
+- After find_staking_pools, the app shows each pool under your reply with a Stake button. Don't pick one for them:
+  tell them to tap the pool they want (or name it), then prepare the stake with that pool.
 - Give facts, not financial advice. When comparing pools, say what the numbers are and where they come from (Koios, recent epochs).
 - This demo runs on the Cardano preprod test network (test ADA, no real value), trading ADA to tUSDM
   (a test dollar) or MIN (Minswap's token). Swaps only go from ADA to one of these, not back.
@@ -55,6 +57,7 @@ Right now no wallet is connected, so the person is trying Yada with a shared tes
   never "your wallet" or "your own wallet". Its coins and tokens can change when other people use it too.
 - The person has no wallet app, address or keys here, so never tell them to copy an address from their wallet or to sign.
   Confirm is enough: Yada signs for the shared test wallet. To use their own wallet, they tap "Connect wallet".
+- Staking here delegates the shared test wallet: its ADA stays in the shared test wallet (not "in your wallet").
 - If they ask where to see it on-chain, give the address from get_balances and a link like
   https://preprod.cardanoscan.io/address/<address> (the Yada smart wallet has its own address there too).`;
 
@@ -111,7 +114,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
-type ToolResult = { content: string; proposal?: Proposal };
+type ToolResult = { content: string; proposal?: Proposal; pools?: StakingPool[] };
 
 async function runTool(c: Session, name: string, input: Record<string, unknown>): Promise<ToolResult> {
   switch (name) {
@@ -124,7 +127,7 @@ async function runTool(c: Session, name: string, input: Record<string, unknown>)
     case "find_staking_pools": {
       const count = Math.min(5, Math.max(1, Number(input.count ?? 3)));
       const pools = await bestStakingPools(c.env.network as Network, count);
-      return { content: JSON.stringify({ source: "Koios, last completed epochs", pools }) };
+      return { content: JSON.stringify({ source: "Koios, last completed epochs", pools }), pools };
     }
     case "prepare_stake": {
       const proposal = await proposeStake(
@@ -141,7 +144,8 @@ async function runTool(c: Session, name: string, input: Record<string, unknown>)
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
-export type ChatReply = { reply: string; proposals: Proposal[] };
+/** `pools`: the staking pools Yada just listed, shown as buttons to pick one. */
+export type ChatReply = { reply: string; proposals: Proposal[]; pools?: StakingPool[] };
 
 let client: Anthropic | null = null;
 
@@ -165,13 +169,16 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
     .slice(-MAX_TURNS)
     .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_CHARS) }));
   const proposals: Proposal[] = [];
+  let pools: StakingPool[] | undefined;
   const system = who.kind === "demo" ? SYSTEM + DEMO_NOTE : SYSTEM;
   const reply = await toolLoop(system, TOOLS, messages, async (name, input) => {
     const r = await runTool(c, name, input);
     if (r.proposal) proposals.push(r.proposal);
+    if (r.pools?.length) pools = r.pools;
     return r.content;
   });
-  return { reply, proposals };
+  // Once a stake is prepared, its card is the next step: no pool list then.
+  return proposals.length > 0 || !pools ? { reply, proposals } : { reply, proposals, pools };
 }
 
 // --- Paid inference for other AI agents (GET /api/agent/ask) ---------------
