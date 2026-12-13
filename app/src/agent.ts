@@ -3,6 +3,7 @@ import { SWAP_SYMBOLS } from "yada-off-chain";
 
 import { balances, getChain, type Proposal, proposeStake, proposeSwap, type Session, type User } from "./chain";
 import { bestStakingPools, type Network, type StakingPool } from "./data";
+import { checkInput, checkOutput, looksLikeCode, MAX_INPUT_CHARS, MAX_REPLY_CHARS, onTopic, refusal } from "./guard";
 import { swapQuote } from "./quote";
 
 // Yada's brain: Claude with a handful of tools. Claude only reads data and
@@ -14,13 +15,15 @@ const MODEL = process.env.YADA_MODEL ?? "claude-opus-5-5";
 const MAX_TOOL_ROUNDS = 6;
 // Keep the chat small so it can't be used as a free general-purpose AI.
 const MAX_TURNS = 8; // only the last few messages are sent
-const MAX_CHARS = 600; // each message is cut to this length
+// Room for a short reply (thinking included). Replies are also cut to
+// MAX_REPLY_CHARS in guard.ts, which checks messages before and after the AI.
+const CHAT_MAX_TOKENS = 700;
 
-// The on-topic rules below are a demo-level guard: they live in this open
+// The on-topic rules below are backed by hard checks in guard.ts (input
+// checks, a small pre-check model, output checks). They live in this open
 // repository, so a self-hosted copy can change them (on its own AI key; the
-// hosted Yada is unaffected), and a persistent user can sometimes talk an AI
-// past its instructions. A production Yada should add a pre-check model,
-// per-wallet limits, abuse monitoring and a hard spending cap. See docs/hosting.md.
+// hosted Yada is unaffected). A production Yada should also add per-wallet
+// limits, abuse monitoring and a hard spending cap. See docs/hosting.md.
 const SYSTEM = `You are Yada, a friendly little blue alien who helps people use Cardano by chatting.
 You can check balances, swap ADA to tokens on Minswap, find staking pools and stake.
 
@@ -148,6 +151,7 @@ export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type ChatReply = { reply: string; proposals: Proposal[]; pools?: StakingPool[] };
 
 let client: Anthropic | null = null;
+const ai = () => (client ??= new Anthropic());
 
 export function chatAvailable(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
@@ -158,25 +162,38 @@ export function chatAvailable(): boolean {
  * actions out. `user` is the connected wallet; without one, the demo wallet.
  */
 export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply> {
+  const turns = history.filter((t) => t.content.trim() !== "").slice(-MAX_TURNS);
+  const asked = turns.at(-1)?.role === "user" ? turns.at(-1)!.content : "";
+  // 1. Input checks, before any AI call: long messages, code, obvious off-topic asks.
+  const check = checkInput(asked);
+  if (!check.ok) return { reply: refusal(check.reason, asked), proposals: [] };
   const pending = getChain();
   if (!pending) return { reply: "This server can't reach Cardano right now.", proposals: [] };
   const base = await pending;
   const who = user ?? base.demo?.user;
   if (!who) return { reply: "Connect your wallet (top right) and I'll help you with your ADA.", proposals: [] };
   const c: Session = { ...base, user: who };
-  const messages: Anthropic.Beta.BetaMessageParam[] = history
-    .filter((t) => t.content.trim() !== "")
-    .slice(-MAX_TURNS)
-    .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_CHARS) }));
+  // 2. The small model's pre-check, with Yada's previous reply for context.
+  const before = turns.at(-2)?.role === "assistant" ? turns.at(-2)!.content : undefined;
+  if (!(await onTopic(ai(), asked, before))) return { reply: refusal("off_topic", asked), proposals: [] };
+  // The browser sends the whole history, so earlier turns are checked too:
+  // a person's earlier message that fails the checks, or a "Yada" reply with
+  // code in it (Yada never writes one), is left out.
+  const messages: Anthropic.Beta.BetaMessageParam[] = turns
+    .filter((t, i) => i === turns.length - 1 || (t.role === "user" ? checkInput(t.content).ok : !looksLikeCode(t.content)))
+    .map((t) => ({ role: t.role, content: t.content.slice(0, t.role === "user" ? MAX_INPUT_CHARS : MAX_REPLY_CHARS) }));
   const proposals: Proposal[] = [];
   let pools: StakingPool[] | undefined;
   const system = who.kind === "demo" ? SYSTEM + DEMO_NOTE : SYSTEM;
-  const reply = await toolLoop(system, TOOLS, messages, async (name, input) => {
+  const raw = await toolLoop(system, TOOLS, CHAT_MAX_TOKENS, messages, async (name, input) => {
     const r = await runTool(c, name, input);
     if (r.proposal) proposals.push(r.proposal);
     if (r.pools?.length) pools = r.pools;
     return r.content;
   });
+  // 3. Output checks: no code, and short.
+  const reply = checkOutput(raw, asked);
+  if (reply !== raw && looksLikeCode(raw)) return { reply, proposals: [] };
   // Once a stake is prepared, its card is the next step: no pool list then.
   return proposals.length > 0 || !pools ? { reply, proposals } : { reply, proposals, pools };
 }
@@ -212,7 +229,7 @@ export type AskReply = { answer: string; model: string };
 /** Paid, read-only inference: one question in, Yada's answer out. */
 export async function ask(question: string): Promise<AskReply> {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: question.slice(0, 2000) }];
-  const answer = await toolLoop(ASK_SYSTEM, ASK_TOOLS, messages, async (name, input) => {
+  const answer = await toolLoop(ASK_SYSTEM, ASK_TOOLS, 1024, messages, async (name, input) => {
     if (name === "find_staking_pools") {
       const count = Math.min(5, Math.max(1, Number(input.count ?? 3)));
       return JSON.stringify({ source: "Koios, last completed epochs", pools: await bestStakingPools("preprod", count) });
@@ -227,14 +244,14 @@ export async function ask(question: string): Promise<AskReply> {
 async function toolLoop(
   system: string,
   tools: Anthropic.Beta.BetaTool[],
+  maxTokens: number,
   messages: Anthropic.Beta.BetaMessageParam[],
   exec: (name: string, input: Record<string, unknown>) => Promise<string>,
 ): Promise<string> {
-  client ??= new Anthropic();
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const response = await client.beta.messages.create({
+    const response = await ai().beta.messages.create({
       model: MODEL,
-      max_tokens: 1024,
+      max_tokens: maxTokens,
       system,
       tools,
       messages,
