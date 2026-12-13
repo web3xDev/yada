@@ -74,6 +74,13 @@ section { padding: 96px 0; }
 .section-head p { color: var(--muted); font-size: 18px; margin: 0; }
 
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.features-more { display: flex; justify-content: center; align-items: center; gap: 10px; width: fit-content; margin: 36px auto 0; padding: 10px 20px; border-radius: 999px; background: white; box-shadow: var(--shadow); color: var(--ink); font-weight: 600; font-size: 15px; }
+.features-more .dots { display: inline-flex; gap: 4px; }
+.features-more .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); animation: more-dot 1.4s infinite ease-in-out; }
+.features-more .dots i:nth-child(2) { animation-delay: 0.2s; }
+.features-more .dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes more-dot { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .features-more .dots i { animation: none; opacity: 0.7; } }
 .feature { border-radius: var(--radius); padding: 34px 30px 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); }
 .feature h3 { font-size: 26px; margin: 0 0 10px; }
 .feature p { color: var(--ink); opacity: 0.75; margin: 0 0 20px; }

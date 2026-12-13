@@ -155,6 +155,14 @@ export default function Home() {
                 </div>
               </div>
             </div>
+            <p className="features-more">
+              <span className="dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              And more on the way
+            </p>
           </div>
         </section>
 
