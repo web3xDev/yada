@@ -15,7 +15,13 @@ export const metadata: Metadata = {
     siteName: "Yada",
     title: "Yada · App",
     description: "Chat with Yada to swap, stake and find the best yields on Cardano.",
-    images: [{ url: "https://yada-production-84acdd8a.up.railway.app/img/yada.png", width: 577, height: 800 }],
+    images: [{ url: "https://yada-production-84acdd8a.up.railway.app/img/og.jpg", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Yada · App",
+    description: "Chat with Yada to swap, stake and find the best yields on Cardano.",
+    images: ["https://yada-production-84acdd8a.up.railway.app/img/og.jpg"],
   },
 };
 
