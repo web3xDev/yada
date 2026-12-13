@@ -1,7 +1,7 @@
 {
   "name": "yada-agent",
   "version": "0.1.0",
-  "description": "Pay Yada on Cardano (a payment channel, or x402 per request) and get its data: SDK, CLI (yada) and MCP server (yada-mcp) for AI agents",
+  "description": "Pay Yada on Cardano (a payment channel, or x402 per request) and get its data: MCP server (yada-mcp), CLI (yada) and SDK for AI agents",
   "license": "Apache-2.0",
   "author": "Muhammed Alparslan Emanet",
   "repository": {
