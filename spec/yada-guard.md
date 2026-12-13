@@ -100,7 +100,6 @@ Also in `spenders`: net lovelace outflow per transaction < 50 ADA.
 | Deposit | anyone | Adds value to the wallet UTxO. |
 | Swap | member | Spends the wallet; runs both spenders; outputs: a Minswap order paying the owner, the fee to the treasury (left out when the owner is the member and pays the transaction: the 1 ADA minimum of a treasury output would cost them more than the fee), the wallet continuation. Pool as reference input. |
 | Send to owner | member | Spends the wallet; pays the owner (the app's "Withdraw"). |
-| Upgrade guard | owner (admin) | Two library `UpdatePermissions`: first register the new `yada_guard` and list it beside the old one, then unregister the old one and drop it. Value and NFT stay in place. The old guard's code must be kept (`off-chain/deployments/retired-guards/`), since it has to run to unregister, also on `Close`. |
 | Update / close | owner (admin) | Library `UpdatePermissions` / `Close`: change the rules or take everything back. The guard does not run here. |
 
 ## Invariants
