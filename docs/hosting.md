@@ -27,7 +27,7 @@ midnight UTC and are kept in `usage.json` (see below), so a deploy doesn't hand 
 | AI messages a day per connected wallet | 30 | `YADA_FREE_CHATS_WALLET` |
 | AI messages a day per visitor address, whatever wallets it names | 40 | `YADA_FREE_CHATS_PER_ADDRESS` |
 | Transactions a day Yada prepares or signs, per wallet and per address | 10 | `YADA_FREE_TRANSACTIONS` |
-| Dollars a day the free chat spends on AI, for the whole server | 1 | `YADA_AI_DAILY_USD` |
+| Dollars a day the free chat spends on AI, for the whole server | 5 | `YADA_AI_DAILY_USD` |
 
 A wallet address costs nothing to make up, so the cap per address stops someone from naming a new wallet
 for every message. The dollar figure is worked out from the tokens each AI call used (the main model and

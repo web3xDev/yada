@@ -31,7 +31,7 @@ export function limits() {
     /** Transactions a day Yada prepares or signs, per wallet and per address. */
     transactions: num("YADA_FREE_TRANSACTIONS", 10),
     /** Dollars a day the free chat may spend on AI, for the whole server. */
-    dailyUsd: num("YADA_AI_DAILY_USD", 1),
+    dailyUsd: num("YADA_AI_DAILY_USD", 5),
   };
 }
 
