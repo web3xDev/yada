@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/yada-agent)](https://www.npmjs.com/package/yada-agent)
 
-Let your AI agent buy data and answers from [Yada](https://yada-production-84acdd8a.up.railway.app),
+Let your AI agent buy data and answers from [Yada](https://heyyada.xyz),
 an AI assistant for Cardano, and pay for them on-chain by itself.
 
 One package, three ways to use it:
@@ -73,7 +73,7 @@ Free calls (`routes`, `channel`) need nothing. Paid calls need a way to pay. Pic
 
 ### Option A: an agent token from the Yada site (recommended, no mnemonic)
 
-1. Open the [Yada app](https://yada-production-84acdd8a.up.railway.app/app), connect your own
+1. Open the [Yada app](https://heyyada.xyz/app), connect your own
    **preprod** wallet (Eternl, Lace, ...) and go to **Agents**.
 2. Pick a budget (for example 20 test ADA) and press **Connect an agent**. Your wallet signs one
    transaction that locks the budget for 30 days. The agent's key is made in your browser; Yada's
@@ -231,7 +231,7 @@ SDK options of the same name override them.
 | `AGENT_MNEMONIC` | `mnemonic` | (none) | 24-word **preprod** wallet that pays (when there is no token). Without either, only free calls work. |
 | `MNEMONIC` | | (none) | Used only if `AGENT_MNEMONIC` is not set. |
 | `AGENT_ACCOUNT` | `accountIndex` | `0` | Account inside that wallet. |
-| `YADA_URL` | `baseUrl` | the token's Yada, else `https://yada-production-84acdd8a.up.railway.app` | Yada's address. Set `http://localhost:5173` for a local Yada. |
+| `YADA_URL` | `baseUrl` | the token's Yada, else `https://heyyada.xyz` | Yada's address. Set `http://localhost:5173` for a local Yada. |
 | `YADA_CHANNEL` | `channel` | on | `off` pays every request with x402. |
 | `YADA_CHANNEL_ADA` | `channelAda` | `10` | ADA to lock when opening a channel (Yada's minimum is 5). |
 | `YADA_CHANNEL_HOURS` | `channelHours` | `72` | How long a new channel runs (at least 24). |

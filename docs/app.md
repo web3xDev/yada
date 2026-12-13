@@ -5,13 +5,16 @@
 The web app is built with [Next.js](https://nextjs.org): the landing page (`/`) and the app (`/app`) are
 pages in `app/src/app/`, and one route (`app/src/app/api/[...path]/route.ts`) hands every `/api/*` request
 to Yada's API in `app/src/api.ts`. The app has a two-tone look: a navy menu on the left and a light chat
-area. The menu holds four pages and your recent chats, and on phones it opens from a button:
+area. The menu holds five pages and your recent chats, and on phones it opens from a button:
 
 - **Chat:** the opening shows Yada, a big question and the message box in the middle, with suggestions
   under it. Swap offers show "You give" and "You get" side by side; staking offers show the pool.
   Chats are kept in this browser and can be reopened from the menu.
 - **Wallet:** set up the Yada wallet, add ADA to it or take ADA back.
 - **Activity:** the moves confirmed in this browser, with links to the explorer.
+- **Agents:** connect an AI agent with a budget from your own wallet: sign one transaction that opens a
+  payment channel, get a `yada_agent_...` token for the agent kit, and stop the agent at any time (see
+  [agent-api.md](agent-api.md)).
 - **Rules:** the wallet's limits. Changing them and letting Yada act on its own are marked "Coming soon".
 
 The account sits at the bottom of the menu: "Connect wallet" there opens the browser wallet. Once
@@ -19,6 +22,7 @@ connected, it opens a small menu with the Yada wallet's balance, add money, with
 and disconnect. The server routes behind it are `/api/me`
 (status), `/api/me/setup`, `/api/me/deposit`, `/api/me/withdraw` and `/api/me/confirm`, which return
 unsigned transactions, and `/api/me/submit`, which takes the person's signature and sends the transaction.
+The Agents page uses `/api/me/agents`, `/api/me/agents/open` and `/api/me/agents/stop`.
 
 ## The chat agent
 

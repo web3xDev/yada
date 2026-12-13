@@ -13,8 +13,8 @@ balance; the transactions stay real preprod ones) and says so in a banner. With 
 ## Hosting
 
 Yada is hosted from the `Dockerfile`, which builds the validators, the off-chain library and the
-Next.js app, then serves them with `npm start`. The live demo runs on
-[Railway](https://yada-production-84acdd8a.up.railway.app); `render.yaml` sets up the same image on
+Next.js app, then serves them with `npm start`. The live demo, [heyyada.xyz](https://heyyada.xyz), runs
+on Railway; `render.yaml` sets up the same image on
 [Render](https://render.com). The AI key and the demo wallet's mnemonic are set in the host's dashboard,
 never in this repository.
 
@@ -36,9 +36,8 @@ The dollar figure is worked out from the tokens each AI call used (the main mode
 the on-topic pre-check) at list prices; answers that agents pay for are not counted. Past the dollar cap,
 or if the AI is unreachable, the chat falls back to the simulated replies until the next day. There is
 also a short-term cap of 40 messages per hour per address. Keep a monthly spend limit on the AI key in the
-Anthropic Console as well: it holds whatever the code does. Requests that local Yadas hand over count against the same
-limits, by the visitor's public address. Requests that local
-Yadas hand over count against the same limits, by the visitor's public address.
+Anthropic Console as well: it holds whatever the code does. Requests that local Yadas hand over count
+against the same limits, by the visitor's public address.
 
 **The visitor's address.** The limits count by the address the host's proxy appended to
 `x-forwarded-for` (the last entry), never by the first one, which a visitor can write themselves.

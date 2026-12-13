@@ -67,7 +67,7 @@ const withReceipt = (p: Paid<unknown>) => ({
 });
 
 export function createServer(yada = new Yada()): McpServer {
-  const server = new McpServer({ name: "yada", version: "0.1.0" });
+  const server = new McpServer({ name: "yada", version: "0.1.1" });
   const paidNote = (price: string) =>
     yada.token
       ? ` Costs ${price} per call in test ADA at Yada's live rate, paid from the budget the owner gave this agent on the Yada site.`
