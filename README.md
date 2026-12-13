@@ -6,7 +6,7 @@
 
 **A friendly AI agent for Cardano. Chat to swap, stake and find the best yields.**
 
-**Try it live: [heyyada.xyz](https://heyyada.xyz)** · Pitch deck: [docs/yada-pitch.pdf](docs/yada-pitch.pdf)
+**Try it live: [heyyada.xyz](https://heyyada.xyz)** · Pitch deck: [docs/yada-pitch.pdf](docs/yada-pitch.pdf) · Intro video (80 s): [docs/yada-intro.mp4](docs/yada-intro.mp4)
 
 **Cardano, without the hard parts.** Pools, slippage, datums, batcher fees: Yada handles them. Just say
 "swap 10 ADA to USDM" or "where should I stake?". Yada finds the route, builds the transaction, and you
