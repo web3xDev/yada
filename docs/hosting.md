@@ -16,9 +16,26 @@ Yada is hosted from the `Dockerfile`, which builds the validators, the off-chain
 Next.js app, then serves them with `npm start`. The live demo runs on
 [Railway](https://yada-production-84acdd8a.up.railway.app); `render.yaml` sets up the same image on
 [Render](https://render.com). The AI key and the demo wallet's mnemonic are set in the host's dashboard,
-never in this repository. The chat allows 40
-messages per hour per visitor and `YADA_AI_DAILY_LIMIT` (default 500) AI replies per day in total; past
-that, or if the AI is unreachable, the chat falls back to the simulated replies. Requests that local
+never in this repository.
+
+**The free plan's limits** (`app/src/limits.ts`), so visitors can't run up the AI bill. They reset at
+midnight UTC and are kept in `usage.json` (see below), so a deploy doesn't hand out a fresh day:
+
+| What | Default | Setting |
+|------|---------|---------|
+| AI messages a day without a wallet, per visitor address | 10 | `YADA_FREE_CHATS_GUEST` |
+| AI messages a day per connected wallet | 30 | `YADA_FREE_CHATS_WALLET` |
+| AI messages a day per visitor address, whatever wallets it names | 40 | `YADA_FREE_CHATS_PER_ADDRESS` |
+| Transactions a day Yada prepares or signs, per wallet and per address | 10 | `YADA_FREE_TRANSACTIONS` |
+| Dollars a day the free chat spends on AI, for the whole server | 5 | `YADA_AI_DAILY_USD` |
+
+A wallet address costs nothing to make up, so the cap per address stops someone from naming a new wallet
+for every message. The dollar figure is worked out from the tokens each AI call used (the main model and
+the on-topic pre-check) at list prices; answers that agents pay for are not counted. Past the dollar cap,
+or if the AI is unreachable, the chat falls back to the simulated replies until the next day. There is
+also a short-term cap of 40 messages per hour per address. Keep a monthly spend limit on the AI key in the
+Anthropic Console as well: it holds whatever the code does. Requests that local Yadas hand over count against the same
+limits, by the visitor's public address. Requests that local
 Yadas hand over count against the same limits, by the visitor's public address.
 
 **The visitor's address.** The limits count by the address the host's proxy appended to
@@ -27,10 +44,11 @@ Behind more than one proxy (say a CDN in front of Railway), set `YADA_PROXY_HOPS
 append an entry (default 1).
 
 **Data that must survive a deploy.** `channels.json` (the latest voucher of each agent channel, which
-Yada needs to get paid) and `wallets.json` (which Yada wallet belongs to which address) live in
+Yada needs to get paid), `wallets.json` (which Yada wallet belongs to which address) and `usage.json`
+(today's free-plan counts and spend) live in
 `app/data`, or in `YADA_DATA_DIR`. On Railway,
 attach a volume and either mount it at `/yada/app/data` or set `YADA_DATA_DIR` to its mount path;
-otherwise both files are lost on every deploy. Wallet records a browser sends back are never trusted as
+otherwise these files are lost on every deploy. Wallet records a browser sends back are never trusted as
 they are: the server plans the wallet again from its seeds, and marks it ready only once it is on-chain.
 
 **Keeping the chat on topic.** The hosted chat only talks about Yada and Cardano, and this is checked in
@@ -38,7 +56,7 @@ code (`app/src/guard.ts`), not only in Claude's instructions (`SYSTEM` in `app/s
 
 1. **Before any AI call**, a message is refused right away if it is longer than 600 characters, contains
    code (a code block or code-like lines), or is an obvious off-topic ask: writing essays, poems or code,
-   translations, homework, or asking Yada to ignore or reveal its rules (English and Turkish patterns).
+   translations, homework, or asking Yada to ignore or reveal its rules.
 2. **A small, cheap model checks each message** (`YADA_GUARD_MODEL`, default `claude-haiku-5-5`) and
    answers only "on topic or not", seeing Yada's previous reply so "yes" or "the second one" still pass.
    Off-topic messages never reach the main model. If this check itself fails, the message goes through
@@ -47,12 +65,10 @@ code (`app/src/guard.ts`), not only in Claude's instructions (`SYSTEM` in `app/s
    capped (700 output tokens, cut to 700 characters at a sentence end).
 
 Earlier messages the browser sends back are checked the same way, so a forged history can't slip code or
-an off-topic ask in. Refusals are written in English or Turkish, picked from the person's message; Yada's
-normal replies follow the person's language. Only the last 8 messages are sent.
+an off-topic ask in. Refusals and Yada's replies are always in English. Only the last 8 messages are sent.
 These rules live in this open repository, so anyone running their own copy can change them; that only
-affects their copy and their own AI key, never the hosted Yada. A production Yada should still add limits
-per connected wallet rather than per address, abuse monitoring with blocking, and a hard monthly spending
-cap on the AI account.
+affects their copy and their own AI key, never the hosted Yada. A production Yada should still add abuse
+monitoring with blocking, on top of the free plan's limits above and a monthly spend limit on the AI key.
 
 ## The shared demo wallet
 
