@@ -24,14 +24,14 @@ Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
 
 ## Business model
 
-- **For people: free.** Chat, swap and stake, with no swap fee today. The guard caps any future swap fee
+- **For people: free to start.** Chat, swap and stake, within daily free limits, with no swap fee today. The guard caps any future swap fee
   on-chain at 0.3%.
 - **Pro (coming soon):** $10 a month, paid in ADA or USDM, for scheduled swaps and better-pool alerts.
 - **For agents:** prices in dollars: $0.016 per data request, $0.80 per AI question, paid in ADA at the
   live ADA/USD rate through a Yada payment channel (10 ADA deposit, the rest comes back); or x402 per
   request, in USDM or ADA.
 
-Details: [docs/business.md](docs/business.md). Pitch deck (users, revenue model, costs and break-even):
+Details: [docs/business.md](docs/business.md). Pitch deck (users, architecture, revenue model, costs and break-even; source in [docs/pitch/](docs/pitch/)):
 [docs/yada-pitch.pdf](docs/yada-pitch.pdf).
 
 ## Team

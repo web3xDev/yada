@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yada pitch deck</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+@page { size: 1920px 1080px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --ink:#0c1a3d; --muted:#55657f; --blue:#3aa0ff; --deep:#1769e0; }
+body { font-family: Inter, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.slide { width:1920px; height:1080px; position:relative; overflow:hidden; page-break-after:always;
+  background: linear-gradient(160deg,#f4f9ff 0%,#e9f3fe 55%,#dfecfd 100%); padding:90px 130px 0; }
+.eyebrow { display:inline-block; background:#fff; color:var(--deep); font:600 26px/1 Inter; padding:14px 22px; border-radius:999px; }
+h1 { font:700 67px/1.08 Outfit, sans-serif; letter-spacing:-.025em; margin-top:34px; }
+h1 em { font-style:normal; color:var(--blue); }
+.lead { font-size:34px; line-height:1.42; color:var(--muted); margin-top:24px; max-width:1420px; }
+.foot { position:absolute; left:130px; right:130px; bottom:44px; display:flex; justify-content:space-between; align-items:center; font-size:22px; color:var(--muted); }
+.brand { display:flex; align-items:center; gap:12px; font:700 26px Outfit; color:var(--deep); }
+.brand img { width:36px; }
+.cards { display:grid; gap:36px; margin-top:56px; }
+.card { border-radius:30px; padding:42px 44px; box-shadow:0 18px 40px -20px rgba(40,90,170,.25); }
+.card .ic { font-size:58px; line-height:1; margin-bottom:22px; }
+.card h3 { font:700 38px/1.15 Outfit; letter-spacing:-.015em; margin-bottom:14px; }
+.card p { font-size:28px; line-height:1.45; color:#34425c; }
+.card p + p { margin-top:18px; }
+.two p + p { margin-top:0; }
+.b { background:#d5e9ff; } .g { background:#d7f5e7; } .y { background:#fff0c8; } .p { background:#ffdde9; } .w { background:#fff; }
+.soon { display:inline-block; font:600 20px/1 Inter; color:#9a5b00; background:#ffe2a8; border-radius:999px; padding:7px 12px; vertical-align:middle; margin-left:8px; }
+table { border-collapse:collapse; width:100%; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide">
+  <span class="eyebrow">Cardano DevX Hackathon</span>
+  <h1 style="font-size:150px;line-height:1;margin-top:60px;font-weight:800">Say it.<br><em>Yada does it.</em></h1>
+  <p class="lead" style="max-width:860px;font-size:36px;margin-top:44px">A friendly AI agent for Cardano. Tell it what you want in plain words, and it makes it happen, safely.</p>
+  <img src="mascot.png" style="position:absolute;right:250px;top:80px;height:820px">
+  <div style="position:absolute;right:640px;top:170px;background:#fff;border-radius:20px;padding:18px 26px;font:600 28px Outfit;box-shadow:0 10px 30px -14px rgba(40,90,170,.3)">Hi! I'm Yada.</div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>Muhammed Alparslan Emanet · solo builder</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <span class="eyebrow">The problem</span>
+  <h1>Cardano is powerful, but <em>hard to use.</em></h1>
+  <p class="lead">Cardano works differently from other chains. For most ADA holders, doing anything beyond "send" feels risky and confusing.</p>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card b"><div class="ic">🧩</div><h3>Too many steps</h3><p>Swapping, staking or using an app means pools, slippage, fees and unfamiliar screens. New users give up or make costly mistakes.</p></div>
+    <div class="card p"><div class="ic">🔐</div><h3>AI can't be trusted with money</h3><p>AI assistants could do this for people, but handing an AI the keys to your wallet is a real risk. One wrong move, and the funds are gone.</p></div>
+    <div class="card y"><div class="ic">🤖</div><h3>AI agents have no easy door</h3><p>Other AI agents want Cardano data and answers, but there is no simple way for them to pay per use without signing up for an account.</p></div>
+  </div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>2</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <span class="eyebrow">The solution</span>
+  <div style="display:grid;grid-template-columns:760px 1fr;gap:70px;align-items:start">
+    <div>
+      <h1>Just say it. <em>Yada handles the rest.</em></h1>
+      <p class="lead" style="font-size:30px">You type what you want. Yada finds the best route, prepares everything, and shows a clear offer. You approve it in your own wallet.</p>
+      <ul style="list-style:none;margin-top:36px;font-size:26px;line-height:1.45;color:#34425c">
+        <li style="margin-bottom:20px;padding-left:34px;position:relative"><span style="position:absolute;left:0;top:10px;width:14px;height:14px;border-radius:50%;background:var(--blue)"></span><b style="color:var(--ink)">Safety built into the wallet.</b> Your money sits in your own smart wallet. Its rules are locked on Cardano itself, so even Yada can only send funds back to you or into a fair swap.</li>
+        <li style="margin-bottom:20px;padding-left:34px;position:relative"><span style="position:absolute;left:0;top:10px;width:14px;height:14px;border-radius:50%;background:var(--blue)"></span><b style="color:var(--ink)">Limits you can see.</b> At most 50 ADA per transaction, swaps at most 1% below the pool price, and fees can never go above 0.3%.</li>
+        <li style="padding-left:34px;position:relative"><span style="position:absolute;left:0;top:10px;width:14px;height:14px;border-radius:50%;background:var(--blue)"></span><b style="color:var(--ink)">Starting with swap and stake.</b> More Cardano actions come next, all through the same simple chat.</li>
+      </ul>
+    </div>
+    <img src="shot.png" style="width:100%;margin-top:120px;border-radius:22px;box-shadow:0 30px 60px -24px rgba(20,60,130,.4)">
+  </div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>3</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <span class="eyebrow">Who uses Yada, and who pays</span>
+  <h1>Three kinds of <em>customers.</em></h1>
+  <p class="lead">People start for free and, once Pro opens, upgrade when Yada saves them time. AI agents pay from their first request.</p>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card b"><div class="ic">🌱</div><h3>New ADA holders</h3><p>Bought ADA, never used it. Want to swap or earn staking rewards without learning how Cardano apps work.</p><p><b>Pays:</b> nothing to start.</p></div>
+    <div class="card g"><div class="ic">⏱️</div><h3>Busy investors</h3><p>Know what they want, but don't have time to watch pools and rates. Want automatic swaps and alerts.</p><p><b>Pays:</b> Pro, $10 / month <span class="soon">coming soon</span></p></div>
+    <div class="card y"><div class="ic">🤖</div><h3>AI agents &amp; builders</h3><p>Other AI agents that need live Cardano data, swap quotes and expert answers, on demand.</p><p><b>Pays:</b> per request, priced in dollars, paid in ADA.</p></div>
+  </div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>4</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <span class="eyebrow">Why choose Yada</span>
+  <h1>The gap Yada <em>fills.</em></h1>
+  <p class="lead">Wallets make you do the work. AI chatbots can't safely touch your money. Yada does both: it acts for you, inside rules it cannot break.</p>
+  <div class="card w" style="margin-top:50px;padding:18px 40px">
+    <table style="font-size:26px">
+      <tr style="color:var(--muted);font-size:21px;font-weight:600"><td style="padding:14px 0;width:30%"></td><td style="width:34%">Popular wallets</td><td style="width:15%">AI chatbots</td><td style="color:var(--deep)">Yada</td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:20px 0;font-weight:600">Do it by just asking</td><td>No</td><td>Explains only</td><td><b>Yes</b></td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:20px 0;font-weight:600">Safety rules enforced on Cardano</td><td>No</td><td>No</td><td><b>Yes</b></td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:20px 0;font-weight:600">Swap fee</td><td>~0.85% (MetaMask 0.875%, Phantom 0.85%)</td><td>n/a</td><td><b>0% today, never above 0.3%</b></td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:20px 0;font-weight:600">Account sign-up needed</td><td>Varies</td><td>Yes</td><td><b>No</b></td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:20px 0;font-weight:600">Sells its engine to other AI agents</td><td>No</td><td>No</td><td><b>Yes</b></td></tr>
+    </table>
+  </div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>5</span></div>
+</section>
+
+<!-- 6 architecture -->
+<section class="slide">
+  <span class="eyebrow">How it works</span>
+  <h1 style="margin-top:24px">Two doors, <em>one engine.</em></h1>
+  <p class="lead" style="font-size:28px;margin-top:16px">People chat and sign in their own wallet. AI agents pay per request. Both meet the same app, and every move of money is checked by a script on Cardano.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:28px;font-size:24px;line-height:1.4">
+    <div class="card b" style="padding:26px 34px"><h3 style="font-size:30px;margin-bottom:6px">👤 People</h3><p style="font-size:24px">Browser wallet (Lace, Eternl, Yoroi, VESPR). Chat, then sign the offer.</p></div>
+    <div class="card y" style="padding:26px 34px"><h3 style="font-size:30px;margin-bottom:6px">🤖 Other AI agents</h3><p style="font-size:24px"><b>yada-agent</b> on npm: MCP server, CLI and SDK. Pay with a signed voucher or x402.</p></div>
+  </div>
+  <div class="card w" style="margin:20px 0;padding:22px 34px;border:3px solid #bcdcff">
+    <h3 style="font-size:30px;margin-bottom:8px">Yada app <span style="font:500 22px Inter;color:var(--muted)">(Next.js on preprod, heyyada.xyz)</span></h3>
+    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:36px;font-size:23px;color:#34425c;line-height:1.4">
+      <p>Chat agent: Claude with tools, an on-topic guard in code, free-plan limits. Builds <b>unsigned</b> transactions only: the server never holds a person's key.</p>
+      <p>Agent API <code>/api/agent/*</code>: live staking data, swap quotes, AI answers. Own x402 facilitator; keeps the latest voucher; prices in dollars at the live ADA rate.</p>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:36px">
+    <div class="card g" style="padding:26px 34px"><h3 style="font-size:30px;margin-bottom:6px">⛓️ Smart wallet + yada_guard</h3><p style="font-size:23px">Contracts-library wallet. Every spend must pass <b>yada_guard</b> (to the owner, a fair Minswap swap, or a fee ≤ 0.3%) and a 50 ADA per-transaction limit.</p></div>
+    <div class="card g" style="padding:26px 34px"><h3 style="font-size:30px;margin-bottom:6px">⛓️ yada_channel</h3><p style="font-size:23px">One-way payment channel: the agent locks ADA once, signs a voucher per request; Yada cashes the latest one and the rest goes back.</p></div>
+  </div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>6</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <span class="eyebrow">How Yada makes money</span>
+  <h1>Free to start. <em>Paid by value.</em></h1>
+  <p class="lead">Prices are set in dollars, so they stay stable when ADA moves.</p>
+  <div class="cards" style="grid-template-columns:repeat(4,1fr);gap:28px;margin-top:48px">
+    <div class="card w"><div style="font:700 64px/1 Outfit;color:var(--deep)">$0</div><h3 style="font-size:30px;margin:12px 0 10px">Free</h3><p style="font-size:24px">Chat, swap, stake and find the best yields. No sign-up, no swap fee today. Daily free limits.</p></div>
+    <div class="card b"><div style="font:700 64px/1 Outfit;color:var(--deep)">$10</div><h3 style="font-size:30px;margin:12px 0 10px">Pro / month <span class="soon">coming soon</span></h3><p style="font-size:24px">Scheduled swaps and alerts when a better pool appears. Paid in ADA or USDM.</p></div>
+    <div class="card y"><div style="font:700 64px/1 Outfit;color:var(--deep)">$0.016</div><h3 style="font-size:30px;margin:12px 0 10px">Per data request</h3><p style="font-size:24px">AI agents pay ~0.1 ADA for staking rankings or a live swap quote.</p></div>
+    <div class="card g"><div style="font:700 64px/1 Outfit;color:var(--deep)">$0.80</div><h3 style="font-size:30px;margin:12px 0 10px">Per AI question</h3><p style="font-size:24px">AI agents pay ~5 ADA for an answer from Yada's AI, which reads live Cardano data.</p></div>
+  </div>
+  <p style="font-size:22px;line-height:1.45;color:var(--muted);margin-top:30px"><b style="color:var(--ink)">Agents pay today</b> through a prepaid tab (a payment channel: lock a deposit once, the unused part comes back) or per request with x402. <b style="color:var(--ink)">Later:</b> an optional swap fee, capped at 0.3% by the wallet's own on-chain rules.</p>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>7</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <span class="eyebrow">Costs and break-even</span>
+  <h1>Small costs. <em>Break-even early.</em></h1>
+  <p class="lead">Yada runs lean: no staff, no paid data provider, no stored user funds.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:50px">
+    <div class="card w">
+      <h3>Monthly costs (estimate)</h3>
+      <table style="font-size:25px;margin-top:10px">
+        <tr style="color:var(--muted);font-size:20px;font-weight:600"><td style="padding:10px 0"></td><td>Today</td><td>Growing</td></tr>
+        <tr style="border-top:1px solid #e6eef8"><td style="padding:14px 0">Hosting (site and server)</td><td>$5–20</td><td>~$40</td></tr>
+        <tr style="border-top:1px solid #e6eef8"><td style="padding:14px 0">AI usage (free chat capped at $5 / day)</td><td>a few $</td><td>~$55</td></tr>
+        <tr style="border-top:1px solid #e6eef8"><td style="padding:14px 0">Domain</td><td>~$2</td><td>~$2</td></tr>
+        <tr style="border-top:1px solid #e6eef8"><td style="padding:14px 0">Cardano data, npm</td><td>free</td><td>free</td></tr>
+        <tr style="border-top:2px solid #cfdcee;font-weight:700"><td style="padding:14px 0">Total</td><td>~$20</td><td>~$100</td></tr>
+      </table>
+    </div>
+    <div class="card b">
+      <h3>What covers ~$100 / month</h3>
+      <ul style="font-size:26px;line-height:1.5;color:#34425c;margin:16px 0 0 28px">
+        <li><b style="color:var(--ink)">125 AI questions</b> from agents at $0.80, or</li>
+        <li><b style="color:var(--ink)">6,250 data requests</b> from agents at $0.016, or</li>
+        <li><b style="color:var(--ink)">10 Pro users</b> at $10, once Pro opens</li>
+      </ul>
+      <p style="font-size:24px;margin-top:22px">Today's ~$20 is covered by just 25 AI questions from agents. The free chat runs on a lighter model and agents' answers on the strongest one, so each paid answer costs Yada far less than the $0.80 it charges.</p>
+    </div>
+  </div>
+  <p style="font-size:19px;color:var(--muted);margin-top:22px">All figures are conservative estimates from current hosting and AI pricing, not audited numbers.</p>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>8</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <span class="eyebrow">What works today</span>
+  <h1>Live, tested, <em>on Cardano.</em></h1>
+  <p class="lead">Built during the hackathon and running on Cardano's test network (preprod).</p>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr);gap:28px;margin-top:40px">
+    <div class="card w" style="padding:30px 36px"><h3 style="font-size:31px">🌐 Live web app</h3><p style="font-size:23px">Chat, swap, stake and the wallet rules page at heyyada.xyz. Works with Lace, Eternl, Yoroi and VESPR. Free plan with daily limits and an on-topic guard.</p></div>
+    <div class="card w" style="padding:30px 36px"><h3 style="font-size:31px">⛓️ Real transactions</h3><p style="font-size:23px">Wallet created, funds deposited, a guarded swap done, and a payment to a stranger rejected by the wallet's rules.</p></div>
+    <div class="card w" style="padding:30px 36px"><h3 style="font-size:31px">📦 Agent kit on npm</h3><p style="font-size:23px">yada-agent: MCP server, CLI and SDK. Checks Yada's channel script itself before locking any ADA.</p></div>
+    <div class="card w" style="padding:30px 36px"><h3 style="font-size:31px">🛡️ Safety, tested</h3><p style="font-size:23px">87 tests on the on-chain rules, plus full test-chain runs where every cheating attempt fails.</p></div>
+    <div class="card w" style="padding:30px 36px"><h3 style="font-size:31px">💸 Agent payments</h3><p style="font-size:23px">Payment channel and x402 per request both working. Connect an agent from the site: pick a budget (5 to 1000 ADA, 30 days), get a token, stop it any time. Refunds go only to you.</p></div>
+    <div class="card w" style="padding:30px 36px"><h3 style="font-size:31px">📖 Open source</h3><p style="font-size:23px">Apache-2.0, built on the Cardano contracts library, Aiken and MeshJS.</p></div>
+  </div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>9</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <span class="eyebrow">Roadmap</span>
+  <h1>From test network to <em>every Cardano action.</em></h1>
+  <p class="lead">Swap and stake are the start. The same chat, and the same safety rules, will cover more of Cardano.</p>
+  <div class="cards" style="grid-template-columns:repeat(4,1fr);gap:28px">
+    <div class="card b"><div style="font:700 40px Outfit;color:var(--deep)">Next</div><h3 style="font-size:31px">Mainnet and Pro</h3><p style="font-size:24px">Launch on Cardano mainnet with real ADA. Build scheduled swaps and pool alerts, then open Pro.</p></div>
+    <div class="card g"><div style="font:700 40px Outfit;color:var(--deep)">Then</div><h3 style="font-size:31px">More actions</h3><p style="font-size:24px">More tokens, more exchanges, lending and other Cardano apps, all by chat.</p></div>
+    <div class="card y"><div style="font:700 40px Outfit;color:var(--deep)">Then</div><h3 style="font-size:31px">Mobile</h3><p style="font-size:24px">Yada in your pocket, with mobile wallet support.</p></div>
+    <div class="card p"><div style="font:700 40px Outfit;color:var(--deep)">Later</div><h3 style="font-size:31px">Agent network</h3><p style="font-size:24px">More data and answers sold to AI agents, as more agents use Cardano.</p></div>
+  </div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>10</span></div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <span class="eyebrow">Team and links</span>
+  <h1 style="margin-top:110px">Muhammed Alparslan Emanet</h1>
+  <p class="lead" style="max-width:1050px">Solo builder. Designed and built Yada end to end: the on-chain rules, the app, the AI agent and the agent kit.</p>
+  <div class="card w" style="width:1050px;margin-top:40px;padding:10px 36px">
+    <table style="font-size:26px">
+      <tr><td style="padding:16px 0;font-weight:700;width:220px">Try Yada</td><td>heyyada.xyz</td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:16px 0;font-weight:700">Code</td><td>github.com/web3xDev/yada</td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:16px 0;font-weight:700">Agent kit</td><td>npmjs.com/package/yada-agent</td></tr>
+      <tr style="border-top:1px solid #e6eef8"><td style="padding:16px 0;font-weight:700">Builder</td><td>github.com/web3xDev · web3xdev.computer</td></tr>
+    </table>
+  </div>
+  <img src="mascot.png" style="position:absolute;right:170px;top:150px;height:600px">
+  <div style="position:absolute;right:130px;bottom:120px;font:700 46px Outfit">Say it. <span style="color:var(--blue)">Yada does it.</span></div>
+  <div class="foot"><span class="brand"><img src="logo.png">Yada</span><span>11</span></div>
+</section>
+
+</body>
+</html>
