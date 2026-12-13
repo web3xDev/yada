@@ -112,7 +112,7 @@ export default function App() {
       <div id="log">
         <div className="wrap" id="msgs">
           <div className="hello">
-            <img className="mascot" src="img/wave.jpg" alt="" />
+            <img className="mascot" src="img/hello.jpg" alt="" />
             <h1>What would you like to do on Cardano?</h1>
             <div id="slot" />
             <div className="chips">
