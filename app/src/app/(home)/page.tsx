@@ -285,14 +285,22 @@ export default function Home() {
                   {"  "}-- npx -y -p yada-agent yada-mcp
                 </div>
                 <div className="code" role="tabpanel" data-panel="cli" hidden>
+                  <span className="c"># 1. install</span>
+                  {"\n"}
                   <span className="k">npm</span> install -g yada-agent{"\n"}
+                  <span className="c"># 2. add your token (app, Agents page)</span>
+                  {"\n"}
                   <span className="k">export</span> YADA_AGENT_TOKEN=<span className="s">yada_agent_...</span>
+                  {"\n"}
+                  <span className="c"># 3. ask Yada</span>
                   {"\n"}
                   <span className="k">yada</span> staking 3{"\n"}
                   <span className="k">yada</span> ask <span className="s">&quot;Which pool is best?&quot;</span>
                 </div>
                 <div className="code" role="tabpanel" data-panel="sdk" hidden>
-                  <span className="c">{"// reads YADA_AGENT_TOKEN from your env"}</span>
+                  <span className="c">{"// first run: npm install yada-agent"}</span>
+                  {"\n"}
+                  <span className="c">{"// and set YADA_AGENT_TOKEN"}</span>
                   {"\n"}
                   <span className="k">import</span> {"{ Yada }"} <span className="k">from</span>{" "}
                   <span className="s">&quot;yada-agent&quot;</span>
