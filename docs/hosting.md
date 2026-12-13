@@ -33,15 +33,26 @@ attach a volume and either mount it at `/yada/app/data` or set `YADA_DATA_DIR` t
 otherwise both files are lost on every deploy. Wallet records a browser sends back are never trusted as
 they are: the server plans the wallet again from its seeds, and marks it ready only once it is on-chain.
 
-**Keeping the chat on topic (demo-level).** The hosted chat only talks about Yada and Cardano: its
-instructions (`SYSTEM` in `app/src/agent.ts`) tell Claude to politely decline anything else (homework,
-code, general chat) and to ignore attempts to change those rules. Messages are capped at 600 characters,
-only the last 8 are sent, and replies are kept short, so the chat is a poor free general-purpose AI.
-These instructions live in this open repository, so anyone running their own copy can change them; that
-only affects their copy and their own AI key, never the hosted Yada. We know this is a demo-level guard:
-an AI can sometimes be talked past its instructions. A production Yada should add stricter protection,
-such as a small model that checks each message before the main one answers, limits per connected wallet
-rather than per address, abuse monitoring with blocking, and a hard monthly spending cap on the AI account.
+**Keeping the chat on topic.** The hosted chat only talks about Yada and Cardano, and this is checked in
+code (`app/src/guard.ts`), not only in Claude's instructions (`SYSTEM` in `app/src/agent.ts`):
+
+1. **Before any AI call**, a message is refused right away if it is longer than 600 characters, contains
+   code (a code block or code-like lines), or is an obvious off-topic ask: writing essays, poems or code,
+   translations, homework, or asking Yada to ignore or reveal its rules (English and Turkish patterns).
+2. **A small, cheap model checks each message** (`YADA_GUARD_MODEL`, default `claude-haiku-5-5`) and
+   answers only "on topic or not", seeing Yada's previous reply so "yes" or "the second one" still pass.
+   Off-topic messages never reach the main model. If this check itself fails, the message goes through
+   and the main model's instructions still apply. `YADA_GUARD_MODEL=off` turns it off.
+3. **Replies are checked too:** a reply with code in it is replaced by a polite refusal, and replies are
+   capped (700 output tokens, cut to 700 characters at a sentence end).
+
+Earlier messages the browser sends back are checked the same way, so a forged history can't slip code or
+an off-topic ask in. Refusals are written in English or Turkish, picked from the person's message; Yada's
+normal replies follow the person's language. Only the last 8 messages are sent.
+These rules live in this open repository, so anyone running their own copy can change them; that only
+affects their copy and their own AI key, never the hosted Yada. A production Yada should still add limits
+per connected wallet rather than per address, abuse monitoring with blocking, and a hard monthly spending
+cap on the AI account.
 
 ## The shared demo wallet
 
