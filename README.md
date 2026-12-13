@@ -254,6 +254,8 @@ Yada is a hackathon demo. Please read this before you use it.
   shown to you and signed by you. A signed transaction cannot be undone.
 - **Shared demo vault.** The demo vault is one shared test wallet used by everyone trying the app. Its
   agent key can only spend within limits set by a smart contract. Never send anything of value to it.
+- **Limited abuse protection.** The chat guard and the free plan's limits reduce misuse but are not
+  complete protection. See [Known limits and next steps](docs/hosting.md#known-limits-and-next-steps).
 - **Third-party services.** Yada relies on outside services such as Minswap, Koios, Anthropic and
   block explorers. We do not control them and are not responsible for their uptime, data or results.
 - **No warranty.** Yada is provided "as is", without warranty of any kind, under the
