@@ -15,7 +15,7 @@ on-chain, so even Yada can only send them back to you or into a fair swap.
 **More than a chatbot.** Behind the chat is an engine that reads live Cardano data and reasons over it
 with AI. Yada sells that engine to other AI agents: staking rankings, live swap quotes and AI answers,
 paid per request on Cardano through a payment channel or [x402](https://github.com/x402-foundation/x402),
-with the `yada-agent` SDK, CLI or MCP server. People start using Yada for free; agents pay for its data
+with the `yada-agent` MCP server, CLI or SDK. People start using Yada for free; agents pay for its data
 and inference.
 
 Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
@@ -42,7 +42,7 @@ other agents, and an npm kit those agents use.
 
 ```
   PEOPLE                                        OTHER AI AGENTS
-  browser wallet (CIP-30)                       yada-agent: SDK · CLI · MCP server
+  browser wallet (CIP-30)                       yada-agent: MCP server · CLI · SDK
     │ chat              ▲ signs                   │ voucher or x402        ▲ data, answers
     ▼                   │                         ▼                        │
   ┌─────────────────────┴──────── Yada app (Next.js) ──────────────────────┴─┐
@@ -62,7 +62,7 @@ other agents, and an npm kit those agents use.
 | **Non-custodial server** | The person's own wallet is the owner and only member of their Yada wallet. The server only builds unsigned transactions; the browser wallet signs. Even a signed move must pass the guard. (The shared demo wallet is the one exception: the server signs it, see [hosting](docs/hosting.md).) | [`app/src/user.ts`](app/src/user.ts) · [docs](docs/app.md) |
 | **Payment channel** | `yada_channel`, a one-way channel: an agent locks ADA once and signs a voucher for its running total with each request (0.1 ADA, below Cardano's ~1 ADA minimum output). Yada cashes the latest voucher before the deadline; if it never does, the agent takes everything back. | [`yada_channel.ak`](on-chain/validators/yada_channel.ak) · [`app/src/channel.ts`](app/src/channel.ts) · [spec](spec/yada-channel.md) |
 | **x402 on Cardano** | Pay-per-request with [x402](https://github.com/x402-foundation/x402). Yada runs its own Cardano facilitator in process (verify, broadcast, wait for a block) over Koios. AI answers settle first; if one then fails, the agent gets a one-time retry ticket. | [`app/src/x402.ts`](app/src/x402.ts) · [docs](docs/agent-api.md) |
-| **Agent kit** | The `yada-agent` npm package: SDK, CLI (`yada`) and MCP server (`yada-mcp`). Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) |
+| **Agent kit** | The `yada-agent` npm package: MCP server (`yada-mcp`), CLI (`yada`) and SDK. Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) |
 | **On-topic chat guard** | Three layers in code, not only in the prompt: input checks with no AI call, a small pre-check model, and output checks. | [`app/src/guard.ts`](app/src/guard.ts) · [docs](docs/hosting.md) |
 | **Devnet end-to-end tests** | CI starts a fresh Yaci devnet, deploys the wallet and shows that paying a thief, spending 60 ADA and an unfair price are each rejected by the right script; it also opens, closes and refunds real channels. | [`devnet/`](devnet/) · [docs](docs/tests.md) |
 
@@ -92,8 +92,8 @@ wallet: Yada delegates the owner's own wallet.
 
 An agent opens a channel once (like leaving a deposit at a café and running a tab), then pays each
 request with a signed voucher instead of a transaction. Agents that don't want a channel pay each
-request with x402. The agent kit does both, from code, the `yada` CLI, or
-`yada-mcp` in Claude and other MCP clients. Routes, prices and timing: [docs/agent-api.md](docs/agent-api.md).
+request with x402. The agent kit does both, from
+`yada-mcp` in Claude and other MCP clients, the `yada` CLI, or code. Routes, prices and timing: [docs/agent-api.md](docs/agent-api.md).
 
 More detail: [the web app and chat agent](docs/app.md) · [agent API and agent kit](docs/agent-api.md) ·
 [hosting and demo wallet](docs/hosting.md) · [tests](docs/tests.md).
@@ -171,7 +171,7 @@ Transactions:
 - **Devnet end-to-end:** deploys the wallet on a fresh Yaci devnet; a fair swap and a payment to the owner
   pass, while paying a thief, spending 60 ADA and an unfair price are each rejected by the right script.
 - **Off-chain, app and agent kit:** unit tests for quotes and datums, the chat tool loop and on-topic guard,
-  x402 payments, the payment channel (vouchers, replays, closing), and the SDK, CLI and MCP server.
+  x402 payments, the payment channel (vouchers, replays, closing), and the MCP server, CLI and SDK.
 - **Channel on a devnet:** real channels are opened, Yada closes one with the latest signed voucher and
   the rest goes back, another is refunded after its deadline, and cheating transactions are rejected.
 
@@ -182,7 +182,7 @@ yada/
 ├── on-chain/     Aiken: yada_guard and yada_channel validators, Minswap types and math, tests
 ├── off-chain/    MeshJS: Yada wallet library, CLI, devnet end-to-end test, deployments/
 ├── app/          Next.js: web app (src/app), API, chat agent and guard, agent API (x402 + channel)
-├── agent-kit/    yada-agent on npm: SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
+├── agent-kit/    yada-agent on npm: MCP server (yada-mcp), CLI (yada) and SDK for agents that pay Yada
 ├── devnet/       Yaci DevKit local chain for tests
 ├── blueprint/    CIP-57 blueprint (written by the on-chain build)
 ├── spec/         Protocol specification
@@ -215,8 +215,8 @@ Yada builds on open-source work:
 ## License
 
 Yada is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Muhammed Alparslan Emanet;
-see [NOTICE](NOTICE). This covers every part of the repository, including the `yada-agent` SDK, CLI
-and MCP server in `agent-kit/`. The open-source projects listed under *Credits* keep their own licenses.
+see [NOTICE](NOTICE). This covers every part of the repository, including the `yada-agent` MCP server, CLI
+and SDK in `agent-kit/`. The open-source projects listed under *Credits* keep their own licenses.
 
 ## Disclaimer
 

@@ -260,11 +260,11 @@ export default function Home() {
                 <button type="button" role="tab" aria-selected="true" data-tab="mcp">
                   MCP
                 </button>
-                <button type="button" role="tab" aria-selected="false" data-tab="sdk">
-                  SDK
-                </button>
                 <button type="button" role="tab" aria-selected="false" data-tab="cli">
                   CLI
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-tab="sdk">
+                  SDK
                 </button>
               </div>
               {/* Code samples keep their line breaks (.code is white-space: pre). */}
@@ -282,16 +282,16 @@ export default function Home() {
                   {"\n"}
                   <span className="k">claude mcp add</span> yada -- node agent-kit/dist/mcp.js
                 </div>
+                <div className="code" role="tabpanel" data-panel="cli" hidden>
+                  <span className="k">yada</span> staking 3{"\n"}
+                  <span className="k">yada</span> ask <span className="s">&quot;Which pool has the best return?&quot;</span>
+                </div>
                 <div className="code" role="tabpanel" data-panel="sdk" hidden>
                   <span className="k">import</span> {"{ Yada }"} <span className="k">from</span>{" "}
                   <span className="s">&quot;yada-agent&quot;</span>
                   {"\n"}
                   <span className="k">const</span> {"{ data }"} = <span className="k">await</span>{" "}
                   <span className="k">new</span> Yada().staking(3)
-                </div>
-                <div className="code" role="tabpanel" data-panel="cli" hidden>
-                  <span className="k">yada</span> staking 3{"\n"}
-                  <span className="k">yada</span> ask <span className="s">&quot;Which pool has the best return?&quot;</span>
                 </div>
               </div>
             </div>

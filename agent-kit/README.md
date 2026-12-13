@@ -5,9 +5,9 @@ an AI assistant for Cardano, and pay for them on-chain by itself.
 
 One package, three ways to use it:
 
-- **SDK**: `import { Yada } from "yada-agent"` in your own TypeScript/JavaScript code.
-- **CLI**: `yada staking 3` in a terminal.
 - **MCP server**: `yada-mcp`, so Claude (or any MCP client) can call Yada as tools.
+- **CLI**: `yada staking 3` in a terminal.
+- **SDK**: `import { Yada } from "yada-agent"` in your own TypeScript/JavaScript code.
 
 > [!WARNING]
 > **Please read before you use it.**
@@ -27,12 +27,12 @@ One package, three ways to use it:
 
 ## What Yada sells
 
-| What | SDK | CLI | MCP tool | Price |
+| What | MCP tool | CLI | SDK | Price |
 |---|---|---|---|---|
-| List of routes and prices | `routes()` | `yada routes` | `yada_routes` | free |
-| Best staking pools by recent return | `staking(count)` | `yada staking 3` | `yada_staking_pools` | 0.1 test ADA |
-| Live Minswap quote, ADA to tUSDM or MIN | `quote(ada, token)` | `yada quote 25 MIN` | `yada_swap_quote` | 0.1 test ADA |
-| Ask Yada's AI a Cardano question | `ask(question)` | `yada ask "..."` | `yada_ask` | 5 test ADA |
+| List of routes and prices | `yada_routes` | `yada routes` | `routes()` | free |
+| Best staking pools by recent return | `yada_staking_pools` | `yada staking 3` | `staking(count)` | 0.1 test ADA |
+| Live Minswap quote, ADA to tUSDM or MIN | `yada_swap_quote` | `yada quote 25 MIN` | `quote(ada, token)` | 0.1 test ADA |
+| Ask Yada's AI a Cardano question | `yada_ask` | `yada ask "..."` | `ask(question)` | 5 test ADA |
 
 Prices are for the payment channel (the default, see below). Without a channel, each request costs
 1 test ADA (5 for `ask`). All routes are read-only: Yada never moves your funds for you.
@@ -45,7 +45,7 @@ Needs Node.js 20 or newer.
 # Try it without installing
 npx -p yada-agent yada routes
 
-# Or install the CLI and MCP server globally
+# Or install the MCP server and CLI globally
 npm install -g yada-agent
 
 # Or add the SDK to your project
@@ -68,47 +68,6 @@ AGENT_MNEMONIC="word1 word2 ... word24"
 ```
 
 ## Quick start
-
-### SDK
-
-```ts
-import { Yada } from "yada-agent";
-
-const yada = new Yada(); // reads AGENT_MNEMONIC and YADA_URL from the environment
-
-const { data, payment, channel } = await yada.staking(3);
-console.log(data);               // the pools
-console.log(payment?.explorer);  // the on-chain transaction made by this call, if any
-console.log(channel?.left);      // lovelace left in your channel
-
-await yada.quote(10, "MIN");
-await yada.ask("Which pool has the best return right now?");
-await yada.routes();             // free
-await yada.channelStatus();      // free: deposit, paid so far, left, deadline
-await yada.refund();             // take back expired channels Yada did not close
-```
-
-Every paid method returns `{ data, payment, channel }`. Options can also be passed in code:
-
-```ts
-new Yada({ mnemonic: "...", baseUrl: "https://...", channelAda: 10, channelHours: 72 });
-```
-
-### CLI
-
-```bash
-yada routes                       # what Yada sells (free)
-yada staking 3                    # top 3 staking pools
-yada quote 25 MIN                 # quote for 25 ADA to MIN
-yada ask "Is it a good time to stake?"
-yada call /api/agent/staking count=3
-yada channel                      # your channel: deposit, paid, left (free)
-yada refund                       # take back expired channels
-yada help
-```
-
-Flags: `--url <url>`, `--max-ada <n>`, `--json` (print only JSON), `--no-channel` (pay this request
-on its own with x402).
 
 ### MCP server (Claude and other MCP clients)
 
@@ -137,6 +96,47 @@ claude mcp add yada -e AGENT_MNEMONIC="word1 ... word24" -- npx -y -p yada-agent
 
 Restart Claude, then ask something like *"Use Yada to find the 3 best staking pools."* The first paid
 call takes about 20 to 60 seconds while the channel deposit lands in a block; later calls answer right away.
+
+### CLI
+
+```bash
+yada routes                       # what Yada sells (free)
+yada staking 3                    # top 3 staking pools
+yada quote 25 MIN                 # quote for 25 ADA to MIN
+yada ask "Is it a good time to stake?"
+yada call /api/agent/staking count=3
+yada channel                      # your channel: deposit, paid, left (free)
+yada refund                       # take back expired channels
+yada help
+```
+
+Flags: `--url <url>`, `--max-ada <n>`, `--json` (print only JSON), `--no-channel` (pay this request
+on its own with x402).
+
+### SDK
+
+```ts
+import { Yada } from "yada-agent";
+
+const yada = new Yada(); // reads AGENT_MNEMONIC and YADA_URL from the environment
+
+const { data, payment, channel } = await yada.staking(3);
+console.log(data);               // the pools
+console.log(payment?.explorer);  // the on-chain transaction made by this call, if any
+console.log(channel?.left);      // lovelace left in your channel
+
+await yada.quote(10, "MIN");
+await yada.ask("Which pool has the best return right now?");
+await yada.routes();             // free
+await yada.channelStatus();      // free: deposit, paid so far, left, deadline
+await yada.refund();             // take back expired channels Yada did not close
+```
+
+Every paid method returns `{ data, payment, channel }`. Options can also be passed in code:
+
+```ts
+new Yada({ mnemonic: "...", baseUrl: "https://...", channelAda: 10, channelHours: 72 });
+```
 
 ## How payment works
 

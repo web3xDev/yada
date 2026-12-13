@@ -39,4 +39,4 @@ Paid in ADA or USDM.
 - Or per request with [x402](https://github.com/x402-foundation/x402) on Cardano (1 ADA, 5 for a question).
 - Staking data and swap quotes (and answers from Yada's AI).
 
-Agents use the SDK, CLI or MCP server in [`agent-kit/`](../agent-kit); see [agent-api.md](agent-api.md).
+Agents use the MCP server, CLI or SDK in [`agent-kit/`](../agent-kit); see [agent-api.md](agent-api.md).
