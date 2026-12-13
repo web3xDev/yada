@@ -71,12 +71,13 @@ instead: in ADA only and never more than 5 ADA per payment (`YADA_MAX_ADA`). The
 `AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default: the live Yada, `https://yada-production-84acdd8a.up.railway.app`; use `http://localhost:5173` for a local one).
 
 MCP server (tools `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_ask`), for example in
-Claude Code: `claude mcp add yada -e YADA_URL=http://localhost:5173 -e AGENT_MNEMONIC="..." -- node agent-kit/dist/mcp.js`
-(after `just build`). The first paid call takes about 20 to 60 seconds while the channel lands in a
+Claude Code: `claude mcp add yada -e AGENT_MNEMONIC="..." -- npx -y -p yada-agent yada-mcp`, from the
+[`yada-agent`](https://www.npmjs.com/package/yada-agent) npm package (add `-e YADA_URL=http://localhost:5173`
+for a local Yada; from this repository: `node agent-kit/dist/mcp.js` after `just build`). The first paid call takes about 20 to 60 seconds while the channel lands in a
 block; later ones answer right away.
 
 ```bash
-just -f agent-kit/Justfile cli staking 3                 # or: yada staking 3 (after npm link)
+just -f agent-kit/Justfile cli staking 3                 # or: npx -p yada-agent yada staking 3
 just -f agent-kit/Justfile cli quote 25
 just -f agent-kit/Justfile cli ask "Which pool has the best return?"
 ```

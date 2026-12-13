@@ -1,5 +1,7 @@
 # yada-agent
 
+[![npm](https://img.shields.io/npm/v/yada-agent)](https://www.npmjs.com/package/yada-agent)
+
 Let your AI agent buy data and answers from [Yada](https://yada-production-84acdd8a.up.railway.app),
 an AI assistant for Cardano, and pay for them on-chain by itself.
 
