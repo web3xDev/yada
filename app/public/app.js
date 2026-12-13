@@ -607,6 +607,12 @@ function renderVault() {
 
 // -------------------------------------------------------------------- chat
 
+/** Offers being confirmed right now, in this page (their chat-history entries). */
+const sending = new Set();
+// A reload or a closed tab cuts the request off; that isn't a failed send.
+let leaving = false;
+for (const ev of ["beforeunload", "pagehide"]) addEventListener(ev, () => (leaving = true));
+
 /**
  * An offer card. `saved` is its entry in the chat history: a confirmed offer
  * keeps its link there. Offers reopened from history can't be confirmed again
@@ -639,20 +645,47 @@ function offerCard(p, saved, restored = false) {
   if (own) btn.append(el("small", "", "in your wallet"));
   const note = el("div", "status");
   card.append(btn, note);
+  // While a confirm is in flight the note carries a spinner.
+  const busy = (on) => note.classList.toggle("busy", on);
+  const showDone = (link) => {
+    busy(false);
+    note.textContent = "Done ✓ ";
+    note.append(txLinkEl(link));
+  };
   if (restored) {
     btn.remove();
-    if (saved?.done) {
-      note.textContent = "Done ✓ ";
-      note.append(txLinkEl(saved.done));
+    if (saved?.done) showDone(saved.done);
+    else if (saved && sending.has(saved)) {
+      // Reopened while this offer is still being sent: follow it to the end.
+      note.textContent = "Sending… this takes about a minute.";
+      busy(true);
+      const timer = setInterval(() => {
+        if (saved.done) showDone(saved.done);
+        else if (!sending.has(saved)) {
+          busy(false);
+          note.textContent = "This didn't go through. Ask again for a fresh offer.";
+        } else return;
+        clearInterval(timer);
+      }, 1000);
+    } else if (saved?.sending) {
+      // The page was closed or reloaded while sending, so the answer was lost.
+      note.textContent = "Sent while the page was closed. Check your balance in a minute to see it arrive.";
     } else note.textContent = "This offer has expired. Ask again for a fresh one.";
   }
   btn.onclick = async () => {
     btn.disabled = true;
+    busy(true);
+    if (saved) {
+      sending.add(saved);
+      saved.sending = Date.now();
+      saveChats();
+    }
     try {
       let sent;
       if (own) {
         if (!wallet) throw new Error("Connect your wallet first.");
         notBusy();
+        note.textContent = "Preparing…";
         const { tx } = await post("/api/me/confirm", { wallet: wallet.ident, id: p.id });
         sent = await signAndSend(tx, (t) => (note.textContent = t));
         setTimeout(refresh, 3000);
@@ -660,17 +693,25 @@ function offerCard(p, saved, restored = false) {
         note.textContent = "Sending… this takes about a minute.";
         sent = await post("/api/confirm", { id: p.id });
       }
-      note.textContent = "Done ✓ ";
-      note.append(txLinkEl(sent.link));
+      showDone(sent.link);
       if (saved) {
         saved.done = sent.link;
+        delete saved.sending;
+        sending.delete(saved);
         saveChats();
       }
       logActivity(p.kind === "swap" ? `Swapped ${p.adaIn} ADA → ${p.quote.toFixed(2)} ${p.symbol.replace(/^t/, "")}` : `Staking with ${p.ticker ?? "a pool"}`, sent.link);
       btn.remove();
     } catch (e) {
+      if (leaving) return;
+      busy(false);
       note.textContent = errorText(e);
       btn.disabled = false;
+      if (saved) {
+        delete saved.sending;
+        sending.delete(saved);
+        saveChats();
+      }
     }
   };
   msgs.append(card);
@@ -680,7 +721,7 @@ function offerCard(p, saved, restored = false) {
 // ----------------------------------------------------------- chat history
 
 // Past chats live in this browser (localStorage), newest first. Each is
-// { id, title, at, items: [{ t: "user" | "yada", text } | { t: "offer", p, done? }] }.
+// { id, title, at, items: [{ t: "user" | "yada", text } | { t: "offer", p, done?, sending? }] }.
 const CHATS = "yada.chats";
 const chatList = document.getElementById("chats");
 let chats = [];

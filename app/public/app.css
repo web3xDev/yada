@@ -50,6 +50,10 @@
     .offer-a .btn.confirm { display: flex; justify-content: center; width: 100%; padding: 12px 20px; margin-top: 12px; }
     .offer-a .status { margin-top: 10px; font-size: 14px; color: var(--muted); }
     .offer-a .status:empty { display: none; }
+    .offer-a .status.busy { display: flex; align-items: center; gap: 8px; }
+    .offer-a .status.busy::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line, #dbe6f5); border-top-color: var(--blue); animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .offer-a .status.busy::before { animation-duration: 2.4s; } }
     .typing { color: var(--muted); font-size: 14px; margin: 12px 4px; }
 
     .hello { text-align: center; padding: 28px 0 10px; }
