@@ -323,8 +323,8 @@ export default function Home() {
             <div className="plans">
               <div className="plan">
                 <h3>For people</h3>
-                <p className="big">Free</p>
-                <p className="sub">No sign-up, no swap fee.</p>
+                <p className="big">$0</p>
+                <p className="sub">Free to start. No sign-up, no swap fee.</p>
                 <a className="plan-btn" href="/app">
                   Open the app
                 </a>
@@ -340,6 +340,10 @@ export default function Home() {
                   <li>
                     <Tick />
                     Your wallet&rsquo;s limits live on-chain
+                  </li>
+                  <li>
+                    <Tick />
+                    Daily free limits
                   </li>
                 </ul>
               </div>
@@ -358,6 +362,10 @@ export default function Home() {
                   <li>
                     <Tick />
                     Everything in Free
+                  </li>
+                  <li>
+                    <Tick />
+                    Higher daily limits
                   </li>
                   <li>
                     <Tick />

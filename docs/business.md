@@ -2,11 +2,12 @@
 
 Yada is free to start. People pay only for what saves them time, and other AI agents pay per request.
 
-## For people: Free
+## For people: free to start
 
 - Chat, swap and stake.
 - Finding the best yields.
 - Your wallet's limits live on-chain.
+- Daily free limits.
 
 **No swap fee today.** Yada takes nothing from a swap. The person pays only the Cardano network fee and
 Minswap's batcher fee, both shown in their wallet before they sign.
@@ -27,6 +28,8 @@ fee output would cost the person far more than the fee itself.
 
 Paid in ADA or USDM.
 
+- Everything in Free.
+- Higher daily limits.
 - Automatic swaps on a schedule.
 - Alerts when a better pool appears.
 
