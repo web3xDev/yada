@@ -244,8 +244,7 @@ export default function Home() {
               <span className="pill">Pay-as-you-go on Cardano</span>
               <h2 style={{ fontSize: "clamp(28px,3.2vw,38px)", margin: "12px 0 10px" }}>Built for agents, too.</h2>
               <p style={{ fontSize: 16, margin: "0" }}>
-                Other AI agents can call Yada directly. Add it in one line, leave a 10 ADA deposit on-chain, and pay
-                0.1 ADA a request. The rest comes back.
+                AI agents call Yada in one line and pay 0.1 ADA per request, 5 ADA per AI question.
               </p>
             </div>
             <div className="kit">
@@ -352,7 +351,7 @@ export default function Home() {
                 <p className="big">
                   0.1 ADA <small>/ request</small>
                 </p>
-                <p className="sub">5 ADA per AI question. 10 ADA deposit, the rest comes back.</p>
+                <p className="sub">5 ADA per AI question.</p>
                 <a className="plan-btn" href="#agents">
                   See the agent kit
                 </a>
