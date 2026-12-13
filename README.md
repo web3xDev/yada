@@ -94,8 +94,8 @@ as a Bearer token to `preprod.koios.rest`. With neither, Yada uses Koios's publi
 
 ## Preprod deployment
 
-Full record: [`off-chain/deployments/preprod.json`](off-chain/deployments/preprod.json). Retired first
-wallet and Minswap script hashes: [docs/deployment.md](docs/deployment.md).
+Full record: [`off-chain/deployments/preprod.json`](off-chain/deployments/preprod.json). Minswap script
+hashes: [docs/deployment.md](docs/deployment.md).
 
 | Script | Hash |
 |---|---|

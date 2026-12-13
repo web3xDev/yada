@@ -3,12 +3,6 @@
 The addresses and transactions of the live wallet are in the [README](../README.md#preprod-deployment).
 The full record is [`off-chain/deployments/preprod.json`](../off-chain/deployments/preprod.json).
 
-## The retired first wallet
-
-The current wallet was set up on 2026-12-11 with the guard that checks each order holds what it swaps.
-The first wallet, whose guard lacked that check, is kept for reference in
-[`preprod-v1-retired.json`](../off-chain/deployments/preprod-v1-retired.json) and is no longer used.
-
 ## Minswap V2 on preprod
 
 Used by the guard's parameters:
