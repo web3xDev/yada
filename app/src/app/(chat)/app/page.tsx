@@ -71,7 +71,7 @@ export default function App() {
             <path d="M16 12h2" />
           </svg>
           <em className="more" id="acct-more" hidden aria-hidden="true">
-            &ctdot;
+            {"\u22EF"}
           </em>
         </button>
       </aside>
