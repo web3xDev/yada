@@ -151,8 +151,8 @@ describe.skipIf(!channelScriptFor("11".repeat(28)))("SDK, paying through a Yada 
     const r = await yada.staking(1);
     expect(wallet.opened).toHaveLength(2);
     expect(r.channel?.paid).toBe("100000");
-    // 10 ADA deposit, 0.1 paid: three questions fit (9.1 ADA), the fourth needs a new channel.
-    for (let i = 0; i < 4; i++) await yada.ask("q");
+    // 10 ADA deposit, 0.1 paid: one question fits (5.1 ADA), the second needs a new channel.
+    for (let i = 0; i < 2; i++) await yada.ask("q");
     expect(wallet.opened).toHaveLength(3);
   });
 
