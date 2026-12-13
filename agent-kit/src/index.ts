@@ -94,6 +94,8 @@ export type ChannelTerms = {
   minHoursAtOpen: number;
   /** Yada stops serving a channel this long before its deadline. */
   stopServingMinutes?: number;
+  /** Channel prices in dollars, paid in ADA at Yada's live rate (perRequestLovelace). */
+  perRequestUsd?: Record<string, number>;
   perRequestLovelace: Record<string, string>;
 };
 
@@ -156,6 +158,7 @@ export class Yada {
   private paying: typeof fetch | null = null;
   private wallet: ChannelWallet | null = null;
   private terms: Promise<ChannelTerms | null> | null = null;
+  private termsAt = 0;
   /** How long to wait for Yada to see a channel just opened (tests shorten it). */
   seeDelayMs = 5_000;
   seeTries = 60;
@@ -348,6 +351,10 @@ export class Yada {
   }
 
   private channelTerms(): Promise<ChannelTerms | null> {
+    // Yada's channel prices follow the ADA/USD rate, so read them again every hour
+    // (Yada accepts any price it asked for in the last day).
+    if (Date.now() - this.termsAt > 3600_000) this.terms = null;
+    if (!this.terms) this.termsAt = Date.now();
     this.terms ??= this.routes().then(
       (r) => r.channel ?? null,
       () => null,

@@ -252,7 +252,7 @@ export default function Home() {
               <span className="pill">Pay-as-you-go on Cardano</span>
               <h2 style={{ fontSize: "clamp(28px,3.2vw,38px)", margin: "12px 0 10px" }}>Built for agents, too.</h2>
               <p style={{ fontSize: 16, margin: "0" }}>
-                AI agents call Yada in one line and pay 0.1 ADA per request, 5 ADA per AI question.
+                AI agents call Yada in one line and pay about 1.6 cents per request, 80 cents per AI question, in ADA or USDM.
               </p>
             </div>
             <div className="kit">
@@ -357,9 +357,9 @@ export default function Home() {
               <div className="plan hot">
                 <h3>For agents</h3>
                 <p className="big">
-                  0.1 ADA <small>/ request</small>
+                  $0.016 <small>/ request</small>
                 </p>
-                <p className="sub">5 ADA per AI question.</p>
+                <p className="sub">$0.80 per AI question, paid in ADA at the live rate.</p>
                 <a className="plan-btn" href="#agents">
                   See the agent kit
                 </a>
