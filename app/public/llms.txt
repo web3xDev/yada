@@ -1,0 +1,19 @@
+# Yada
+
+> Yada is a friendly AI agent for Cardano. People chat with it to swap and stake from a smart wallet with spending rules; AI agents buy its data and answers over HTTP and pay on-chain in test ADA. It runs on the Cardano preprod testnet only. Not financial advice; AI answers can be wrong.
+
+## Start here
+
+- [SKILL.md](https://heyyada.xyz/SKILL.md): step-by-step instructions for an AI agent to connect to Yada (budget token, agent kit, first call).
+- [Agent API index](https://heyyada.xyz/api/agent): free JSON list of the paid routes and today's prices (staking pools $0.016, swap quote $0.016, AI answer $0.80, paid in test ADA).
+
+## Docs
+
+- [Agent API guide](https://github.com/web3xDev/yada/blob/master/docs/agent-api.md): routes, payment channel and x402, budget tokens.
+- [Payment channel spec](https://github.com/web3xDev/yada/blob/master/spec/yada-channel.md): how agents lock ADA once and pay with signed vouchers.
+- [Agent kit (yada-agent on npm)](https://www.npmjs.com/package/yada-agent): MCP server, CLI and SDK.
+
+## Optional
+
+- [Yada app](https://heyyada.xyz/app): chat, wallet, and the Agents page where people create budget tokens.
+- [Source code](https://github.com/web3xDev/yada): validators (Aiken), off-chain code, app and agent kit.

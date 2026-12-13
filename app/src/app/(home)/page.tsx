@@ -278,11 +278,9 @@ export default function Home() {
                   <span>Copy</span>
                 </button>
                 <div className="code" role="tabpanel" data-panel="mcp">
-                  <span className="c"># get a token in the app, under Agents</span>
+                  <span className="c"># paste this to your AI agent</span>
                   {"\n"}
-                  <span className="k">claude</span> mcp add yada \{"\n"}
-                  {"  "}-e YADA_AGENT_TOKEN=<span className="s">yada_agent_...</span> \{"\n"}
-                  {"  "}-- npx -y -p yada-agent yada-mcp
+                  Read <span className="s">heyyada.xyz/SKILL.md</span> and connect to Yada.
                 </div>
                 <div className="code" role="tabpanel" data-panel="cli" hidden>
                   <span className="c"># 1. install</span>
