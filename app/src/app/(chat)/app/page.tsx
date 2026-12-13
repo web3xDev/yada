@@ -105,7 +105,7 @@ export default function App() {
         <div className="wrap" id="msgs">
           <div className="hello">
             <img className="mascot" src="img/wave.jpg" alt="" />
-            <h1>What shall we do with your ADA?</h1>
+            <h1>What would you like to do on Cardano?</h1>
             <div id="slot" />
             <div className="chips">
               <button className="chip">Swap 10 ADA to USDM</button>

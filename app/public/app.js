@@ -136,6 +136,27 @@ function say(role, text, flow = false) {
   });
 }
 
+/** The pools Yada listed, each with a Stake button that asks Yada to prepare it. */
+function poolsCard(pools) {
+  const card = el("div", "offer-a pools");
+  card.append(el("h4", "", "Pick a pool"));
+  for (const p of pools) {
+    const name = p.ticker ?? p.poolId.slice(0, 14) + "…";
+    const line = el("div", "pool");
+    const info = el("div", "info");
+    info.append(el("b", "", name), el("small", "", `${p.avgRosPct}% a year lately · ${Math.round(p.margin * 100)}% margin · ${p.saturationPct}% full`));
+    const btn = el("button", "btn", "Stake");
+    btn.onclick = () => {
+      for (const b of card.querySelectorAll("button")) b.disabled = true;
+      ask(`Stake with ${name} (${p.poolId})`, `Stake with ${name}`);
+    };
+    line.append(info, btn);
+    card.append(line);
+  }
+  msgs.append(card);
+  scroll();
+}
+
 /** A token line of an offer card: coin logo, label, amount. */
 function tok(coin, logo, label, amount, unit) {
   const t = el("div", "tok");
@@ -691,7 +712,7 @@ function offerCard(p, saved, restored = false) {
       el("h4", "", "Stake"),
       tok("pool", "img/head.png", "Pool", p.ticker ?? p.poolId.slice(0, 14) + "…", ""),
       el("hr"),
-      row("Your ADA", "stays in your wallet"),
+      p.mode === "wallet" ? row("Your ADA", "stays in your wallet") : row("The ADA", "stays in the shared test wallet"),
     );
     if (p.needsRegistration) card.append(row("One-time deposit", "2 ADA (refundable)"));
   }
@@ -826,8 +847,9 @@ function openChat(id) {
   for (const it of c.items) {
     if (it.t === "user" || it.t === "yada") {
       say(it.t, it.text);
-      history.push({ role: it.t === "user" ? "user" : "assistant", content: it.text });
+      history.push({ role: it.t === "user" ? "user" : "assistant", content: it.said ?? it.text });
     } else if (it.t === "offer") offerCard(it.p, it, true);
+    else if (it.t === "pools") poolsCard(it.pools);
   }
   show("chat");
   renderChats();
@@ -864,17 +886,18 @@ function leaveOpening() {
 }
 
 const title = document.getElementById("title");
-async function ask(text) {
-  if (history.length === 0) title.textContent = text.length > 48 ? text.slice(0, 47) + "…" : text;
+/** Send `text` to Yada; `shown` is what the chat shows instead (e.g. a pool's name without its long id). */
+async function ask(text, shown = text) {
+  if (history.length === 0) title.textContent = shown.length > 48 ? shown.slice(0, 47) + "…" : shown;
   leaveOpening();
   history.push({ role: "user", content: text });
-  say("user", text);
+  say("user", shown);
   if (!chat) {
     chat = { id: Date.now().toString(36), title: title.textContent, at: Date.now(), items: [] };
     chats.unshift(chat);
   }
   const mine = chat;
-  mine.items.push({ t: "user", text });
+  mine.items.push(shown === text ? { t: "user", text } : { t: "user", text: shown, said: text });
   const typing = el("div", "typing");
   typing.setAttribute("aria-label", "Yada is thinking");
   typing.append(el("i"), el("i"), el("i"));
@@ -892,6 +915,10 @@ async function ask(text) {
       mine.items.push(item);
       offerCard(p, item);
       await wait(120);
+    }
+    if (data.pools?.length) {
+      mine.items.push({ t: "pools", pools: data.pools });
+      poolsCard(data.pools);
     }
     mine.at = Date.now();
     chats = [mine, ...chats.filter((x) => x !== mine)];
