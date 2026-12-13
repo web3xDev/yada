@@ -23,7 +23,7 @@ Why there is no fee today: every Cardano output must hold a minimum amount of AD
 payment). With the wallet's 50 ADA per-transaction limit, a 0.3% fee is at most ~0.15 ADA, so a separate
 fee output would cost the person far more than the fee itself.
 
-## Pro (coming soon): $5 / month
+## Pro (coming soon): $10 / month
 
 Paid in ADA or USDM.
 
