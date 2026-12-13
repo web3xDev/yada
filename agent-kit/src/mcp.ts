@@ -112,7 +112,7 @@ export function createServer(yada = new Yada()): McpServer {
       title: "Ask Yada's AI",
       description:
         "Ask Yada's AI a Cardano question (staking, swaps). It looks up live data and answers in plain words. Read-only." +
-        paidNote("3"),
+        paidNote("5"),
       inputSchema: { question: z.string().min(1).max(1000).describe("Your question") },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

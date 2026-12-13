@@ -51,7 +51,7 @@ hash, and refuses if Yada names another script. Its channels are kept in `~/.yad
 passed and that Yada did not close. When a Yada takes no channels, or with `YADA_CHANNEL=off`
 (`--no-channel` in the CLI), it pays each request with [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch)
 instead: in ADA only and never more than 5 ADA per payment (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
-`AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default `http://localhost:5173`).
+`AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default: the live Yada, `https://yada-production-84acdd8a.up.railway.app`; use `http://localhost:5173` for a local one).
 
 ```ts
 import { Yada } from "yada-agent";

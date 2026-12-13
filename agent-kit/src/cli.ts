@@ -19,7 +19,7 @@ Usage:
   yada refund                 Take back channels whose deadline has passed and Yada did not close
 
 Options:
-  --url <url>      Yada's address (default: YADA_URL or http://localhost:5173)
+  --url <url>      Yada's address (default: YADA_URL or the live Yada, https://yada-production-84acdd8a.up.railway.app)
   --max-ada <n>    Never pay more than this for a request paid on its own (default: YADA_MAX_ADA or 5)
   --json           Print only the JSON answer
   --no-channel     Pay this request on its own with x402 (1 ADA, 5 for ask) instead of the channel

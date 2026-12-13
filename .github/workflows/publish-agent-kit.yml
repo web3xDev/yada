@@ -1,0 +1,76 @@
+name: Publish agent kit
+
+# Publishes agent-kit/ to npm as `yada-agent`. Runs only when started by hand:
+# Actions -> "Publish agent kit" -> Run workflow. Needs the repository secret
+# NPM_TOKEN (an npm access token allowed to publish). Bump "version" in
+# agent-kit/package.json before each new release: npm refuses a version twice.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: build, test and pack, but do not publish"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # npm provenance: links the published package to this build
+
+concurrency:
+  group: publish-agent-kit
+  cancel-in-progress: false
+
+env:
+  AIKEN_VERSION: v1.1.24
+  JUST_VERSION: 1.40.0
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: agent-kit/package-lock.json
+
+      - name: Install Aiken ${{ env.AIKEN_VERSION }} and just ${{ env.JUST_VERSION }}
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL "https://github.com/aiken-lang/aiken/releases/download/${AIKEN_VERSION}/aiken-x86_64-unknown-linux-musl.tar.gz" \
+            | tar xz --strip-components=1 -C "$HOME/.local/bin" aiken-x86_64-unknown-linux-musl/aiken
+          curl -sSfL "https://github.com/casey/just/releases/download/${JUST_VERSION}/just-${JUST_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar xz -C "$HOME/.local/bin" just
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v4
+        with:
+          path: on-chain/build/packages
+          key: aiken-${{ env.AIKEN_VERSION }}-${{ hashFiles('on-chain/aiken.toml', 'on-chain/aiken.lock') }}
+
+      # The kit bundles the yada_channel validator from blueprint/plutus.json.
+      - name: Build the blueprint
+        run: just -f on-chain/Justfile build
+
+      - name: Install and test the agent kit
+        working-directory: agent-kit
+        run: |
+          npm ci --no-fund --no-audit
+          npm test
+
+      - name: Check the package contents
+        working-directory: agent-kit
+        run: npm pack --dry-run
+
+      # prepublishOnly builds dist/ and stops if the channel validator is missing.
+      - name: Publish to npm
+        if: ${{ !inputs.dry_run }}
+        working-directory: agent-kit
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
