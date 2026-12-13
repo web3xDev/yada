@@ -296,7 +296,7 @@ export default function Home() {
             <div className="section-head">
               <span className="eyebrow">Pricing</span>
               <h2>Free to start.</h2>
-              <p>Pay for what saves you time.</p>
+              <p>Simple pricing for people and agents.</p>
             </div>
             <div className="plans">
               <div className="plan">
@@ -326,7 +326,7 @@ export default function Home() {
                   Pro <span className="soon">coming soon</span>
                 </h3>
                 <p className="big">
-                  $5 <small>/ month</small>
+                  $10 <small>/ month</small>
                 </p>
                 <p className="sub">Paid in ADA or USDM.</p>
                 <span className="plan-btn off" aria-disabled="true">
@@ -363,7 +363,7 @@ export default function Home() {
                   </li>
                   <li>
                     <Tick />
-                    No sign-up
+                    No sign-up, no API keys
                   </li>
                   <li>
                     <Tick />
