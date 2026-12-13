@@ -257,10 +257,7 @@ export default function Home() {
             </div>
             <div className="kit">
               <div className="tabs" role="tablist" aria-label="Ways to add Yada">
-                <button type="button" role="tab" aria-selected="true" data-tab="prompt">
-                  Prompt
-                </button>
-                <button type="button" role="tab" aria-selected="false" data-tab="mcp">
+                <button type="button" role="tab" aria-selected="true" data-tab="mcp">
                   MCP
                 </button>
                 <button type="button" role="tab" aria-selected="false" data-tab="cli">
@@ -280,17 +277,10 @@ export default function Home() {
                   </svg>
                   <span>Copy</span>
                 </button>
-                <div className="code" role="tabpanel" data-panel="prompt">
+                <div className="code" role="tabpanel" data-panel="mcp">
                   <span className="c"># paste this to your AI agent</span>
                   {"\n"}
                   Read <span className="s">heyyada.xyz/SKILL.md</span> and connect to Yada.
-                </div>
-                <div className="code" role="tabpanel" data-panel="mcp" hidden>
-                  <span className="c"># get a token in the app, under Agents</span>
-                  {"\n"}
-                  <span className="k">claude</span> mcp add yada \{"\n"}
-                  {"  "}-e YADA_AGENT_TOKEN=<span className="s">yada_agent_...</span> \{"\n"}
-                  {"  "}-- npx -y -p yada-agent yada-mcp
                 </div>
                 <div className="code" role="tabpanel" data-panel="cli" hidden>
                   <span className="c"># 1. install</span>
