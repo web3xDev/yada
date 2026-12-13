@@ -48,14 +48,12 @@ unsigned transactions and holds no key of theirs. Every spend must pass two scri
 
 So a compromised signer can only make swaps that pay the owner, within the per-transaction cap.
 
-**Known limit (found 12 Dec, not yet fixed on-chain):** the guard checks the price against the first
-genuine Minswap pool that holds the order's LP token, but it does not check that this pool's pair matches
-the order. On preprod there is already a genuine pool that trades the ADA/MIN *LP token* itself. A
-compromised signer could point the guard at such a pool and pass a swap with an unfair minimum. The owner
-still gets the proceeds and losses stay within the 50 ADA cap, but the "at most 1% below the live price"
-promise does not hold in that case. Yada's own off-chain code picks the right pool (checks the pair). The
-on-chain fix is to derive the LP token name from the pool's pair and compare. Staking does not touch the
-smart wallet: Yada delegates the owner's own wallet. Full rules: [`spec/yada-guard.md`](spec/yada-guard.md).
+**Fixed on 13 Dec:** the guard used to check the price against the first genuine Minswap pool holding
+the order's LP token, without checking that pool's pair. A pool that trades the LP token itself could then
+pass a swap with an unfair minimum. The guard now derives the LP token name from the pool's pair and
+requires it to match the order. The preprod wallet below was set up again on 13 Dec with this guard.
+
+Staking does not touch the smart wallet: Yada delegates the owner's own wallet. Full rules: [`spec/yada-guard.md`](spec/yada-guard.md).
 
 More detail: [the web app and chat agent](docs/app.md) · [agent API and agent kit](docs/agent-api.md) ·
 [hosting and demo wallet](docs/hosting.md) · [tests](docs/tests.md).
@@ -99,33 +97,33 @@ hashes: [docs/deployment.md](docs/deployment.md).
 
 | Script | Hash |
 |---|---|
-| `yada_guard` (spender) | `d7d3d27e0b741b7ea1993db68111bfbc26967e82bae488aad8c1c76d` |
-| `lovelace_spending_limit` (contracts library) | `ec4f5ce53861c60c420cc8285e5a0aac9e8602e81dce4ba29339b334` |
-| Smart wallet (contracts library) | `13dedf600c9875ecb2b9cf836ef5e9fbe5e707fbd7071c5e3c6eeb64` |
-| Settings policy (contracts library) | `bf9bd06d6f67d323c32a951fe48144c28c16f32e557b78f4c1ad1b10` |
+| `yada_guard` (spender) | `c23aceb98e0118e95d3bd1a587bc4aa22d913d39c708ba87866f5ed2` |
+| `lovelace_spending_limit` (contracts library) | `0e1b72dcc41f055a028385fedee24f8decdbde9d4bbd11fb95a5d80f` |
+| Smart wallet (contracts library) | `7f986076e474ae37e743d3d6ff6b305a05fd3f9bf719580036e8934d` |
+| Settings policy (contracts library) | `933508da5122f3cda3ba2d2020df00ef48edfeb5fc708d87367f534b` |
 
 | Address | |
 |---|---|
-| Smart wallet | `addr_test1wqfaahmqpjv8tm9jh88cxmh4a8a7tec8l0tsw8z783hwkeq60j75m` |
-| Settings | `addr_test1wzleh5rddanaxg7r9223leypgnpgc9hn9e2hk785cxk3kyq6czwer` |
-| Treasury | `addr_test1qrwzx8cq2cv9fpcz3lwxg74ms8krds2l3maurnd8qmtc4ms9txxsc2x5t35utu62jv7cz2flk5t3sqyq47mung32gvrskccfrh` |
+| Smart wallet | `addr_test1wplescrku362udl8g0fadlmtxpdqtlfln0m3jkqqxm5fxngxpy3mg` |
+| Settings | `addr_test1wzfn2zx62y308ndrhgkjqgxlqrh53m07kh78prv8xel4xjctzudzk` |
+| Treasury | `addr_test1qqw4symkuk0lr9heegank5mk87u2s9ve6t4jr9ujr96a5v99qnku3szfl7tskhzdk9zz7hm6e5qf2g63jk3cg9ky2gxs3yclxm` |
 
 Transactions:
 
 | What | Transaction |
 |---|---|
-| Settings launched | [46d77efc…1839](https://preprod.cardanoscan.io/transaction/46d77efc82ae46e5061f4b081cbafeb6c6c9299b549f9a6b6e9b7e5026361839) |
-| Wallet minted | [f8f8d235…20c0](https://preprod.cardanoscan.io/transaction/f8f8d235a34caa5a24f37d7dc9fe6caed86dc8caa2f07675f33c97f03f6120c0) |
-| 50 ADA deposited | [81439487…48a6](https://preprod.cardanoscan.io/transaction/81439487346e3d92803e2bab35b1cf216c9d0e18967b1c580138d4aeeb0e48a6) |
-| Agent sends 2 ADA back to the owner | [31539cfe…9fad](https://preprod.cardanoscan.io/transaction/31539cfe77783284a90e3a64ec5e669e48514946577f79b0e3087105d5259fad) |
-| Agent tries to pay a stranger 2 ADA | rejected by `yada_guard` (`d7d3d27e…`), not submitted |
-| Agent swaps 10 ADA for tUSDM (guard checked) | [5aecce08…7773](https://preprod.cardanoscan.io/transaction/5aecce0899b83cd3bb37dc739842875c6e92bbf2325a60039666bec356917773) |
+| Settings launched | [a70e3600…a243](https://preprod.cardanoscan.io/transaction/a70e3600bd6fccd1226f3c63f8d75dd6e81c10866fa05372acc6fd11dccba243) |
+| Wallet minted | [846f2092…72c2](https://preprod.cardanoscan.io/transaction/846f209270e0887f6ad1cbae6bac89043d0ddd38e7e468ed7185cc05f86072c2) |
+| 50 ADA deposited | [c4532a91…2033](https://preprod.cardanoscan.io/transaction/c4532a91762c1e2b5edba13ac3258fe7c8e456f33062922dc9245c14d39d2033) |
+| Agent swaps 5 ADA for tUSDM (guard checked) | [bda40881…4919](https://preprod.cardanoscan.io/transaction/bda4088121e338ba0d2c6ec636f73a1f11c7a9105b20a3eb6b7d46af36024919) |
+| Agent sends 2 ADA back to the owner | [66872e2c…4be1](https://preprod.cardanoscan.io/transaction/66872e2c3f45a165e7acc9936aeaa12c73483648092a1424e689686e210a4be1) |
+| Agent tries to pay a stranger 2 ADA | rejected by `yada_guard` (`c23aceb9…`), not submitted |
 
 ## Tests
 
 `just test` runs everything, including the devnet end-to-end test. Details: [docs/tests.md](docs/tests.md).
 
-- **Validators** (Aiken): 27 unit and property tests for `yada_guard`, plus 11 in `on-chain/lib/yada/`.
+- **Validators** (Aiken): 31 unit and property tests for `yada_guard`, plus 12 in `on-chain/lib/yada/`.
 - **Devnet end-to-end:** deploys the wallet on a fresh Yaci devnet; a fair swap and a payment to the owner
   pass, while paying a thief, spending 60 ADA and an unfair price are each rejected by the right script.
 - **Off-chain, app and agent kit:** unit tests for quotes and datums, the chat tool loop, x402 payments,

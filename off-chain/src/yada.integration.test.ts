@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
@@ -106,7 +107,9 @@ describe.skipIf(!canRun)("Yada wallet on a Yaci devnet", () => {
       const poolLockScript: NativeScript = { type: "any", scripts: [sig] };
       const orderLockScript: NativeScript = { type: "atLeast", required: 1, scripts: [sig] };
       const poolPolicy = resolveNativeScriptHash(poolPolicyScript);
-      const lpName = "aa".repeat(32);
+      // The guard checks the LP token name against the pool's pair, as Minswap V2 derives it.
+      const sha3 = (hex: string) => createHash("sha3-256").update(Buffer.from(hex, "hex")).digest("hex");
+      const lpName = sha3(sha3("") + sha3(poolPolicy + "55534454"));
       const deployment: MinswapDeployment = {
         orderAddress: serializeNativeScript(orderLockScript, O.stakeKeyHash, 0).address,
         orderScript: resolveNativeScriptHash(orderLockScript),

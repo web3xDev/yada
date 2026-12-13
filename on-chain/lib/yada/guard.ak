@@ -61,25 +61,37 @@ type Checked {
 }
 
 /// Find the pool that backs an order: a reference input at the pool script,
-/// carrying the pool NFT and the order's LP token.
+/// carrying the pool NFT and the order's LP token, whose pair is the one that
+/// LP token stands for. The pair check matters: a genuine pool can also hold
+/// another pool's LP token as a reserve (an "LP token / X" pool), and its
+/// price says nothing about the order's pair.
 fn find_pool(
   reference_inputs: List<Input>,
   config: GuardConfig,
   lp_name: AssetName,
 ) -> PoolDatum {
-  expect Some(pool_input) = list.find(
+  expect Some(pool) = list.find_map(
     reference_inputs,
     fn(input) {
       let out = input.output
-      and {
+      if and {
         out.address.payment_credential == Script(config.pool_script),
         assets.quantity_of(out.value, config.pool_policy, minswap.pool_nft_name) == 1,
         assets.quantity_of(out.value, config.pool_policy, lp_name) > 0,
+      } {
+        // Only genuine pools (pool NFT) get here, so the datum decodes.
+        expect InlineDatum(raw) = out.datum
+        expect pool: PoolDatum = raw
+        if minswap.lp_name(pool.asset_a, pool.asset_b) == lp_name {
+          Some(pool)
+        } else {
+          None
+        }
+      } else {
+        None
       }
     },
   )
-  expect InlineDatum(raw) = pool_input.output.datum
-  expect pool: PoolDatum = raw
   pool
 }
 

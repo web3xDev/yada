@@ -66,7 +66,12 @@ input must be present.
      - LP asset under `pool_policy`, batcher fee ≤ `max_batcher_fee`;
      - step = `SwapExactIn` with a specific amount > 0;
      - a **reference input** at `pool_script` holding the pool NFT and the
-       order's LP token, whose datum gives the pair, reserves and fee;
+       order's LP token, whose datum gives the pair, reserves and fee, and
+       whose pair is the one the LP token stands for:
+       `sha3_256(sha3_256(policy_a ++ name_a) ++ sha3_256(policy_b ++ name_b))`
+       (Minswap V2's LP name) must equal the order's LP token name. Pools of
+       other pairs that merely hold the LP token (e.g. an "LP token / ADA"
+       pool) are skipped;
      - the order output really funds its swap: it holds at least the amount
        in of the input asset (asset A for `AToB`, asset B for `BToA`) plus
        `max_batcher_fee` lovelace. Without this an order could claim a larger
@@ -121,12 +126,4 @@ Also in `spenders`: net lovelace outflow per transaction < 50 ADA.
 - The quote uses the pool's base fee, not Minswap's dynamic fee.
 - The guard trusts that the pool NFT under `pool_policy` marks genuine pools,
   as Minswap itself does.
-- **Open issue:** the guard reads the first reference input with the pool NFT
-  that holds *some* of the order's LP token, without checking that the pool's
-  pair is the one the LP token belongs to. A genuine pool that trades that LP
-  token (one exists on preprod for ADA/MIN) can stand in for the real pool, so
-  the fair-minimum check (invariant 2) can be bypassed by a compromised
-  signer. Proceeds still go to the owner and the spending limit still holds.
-  Fix: derive the LP name from the pool datum's pair and require it to equal
-  `order.lp_asset.name`. Off-chain code already selects the pool by pair.
 - Staking is done from the owner's normal wallet, not the smart wallet.
