@@ -476,7 +476,15 @@ export default function Home() {
           </div>
           <div className="foot-note">
             <span>&copy; 2026 Yada &middot; Built on Cardano</span>
-            <span>Demo runs on the preprod test network</span>
+            <span>
+              Demo runs on the preprod test network{" "}
+              <span className="foot-credit">
+                <span className="foot-sep">&middot; </span>Built by{" "}
+                <a href="https://github.com/web3xDev" target="_blank" rel="noopener noreferrer">
+                  web3xDev
+                </a>
+              </span>
+            </span>
           </div>
           <p className="disclaimer">
             <b>Disclaimer:</b> Testnet demo. Not financial advice. AI can make mistakes. <a href="/risk">Read the risk disclosure</a>

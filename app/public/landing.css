@@ -159,6 +159,10 @@ footer { position: relative; overflow: hidden; background: linear-gradient(#eaf6
 .foot-grid a:hover { color: var(--ink); }
 .foot-tagline { color: var(--muted); max-width: 260px; }
 .foot-note { position: relative; z-index: 1; border-top: 1px solid rgba(20, 33, 66, 0.1); margin-top: 48px; padding: 22px 0; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.foot-note a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.foot-note a:hover { text-decoration: underline; }
+.foot-credit { white-space: nowrap; }
+@media (max-width: 600px) { .foot-credit { display: block; } .foot-sep { display: none; } }
 .disclaimer { position: relative; z-index: 1; color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0; padding: 0 0 18px; max-width: 900px; }
 .disclaimer b { color: var(--ink); }
 .disclaimer a { color: #3aa0ff; font-weight: 600; white-space: nowrap; text-decoration: none; }
