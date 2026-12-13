@@ -23,10 +23,10 @@ Options:
   --url <url>      Yada's address (default: YADA_URL or http://localhost:5173)
   --max-ada <n>    Never pay more than this per request (default: YADA_MAX_ADA or 10)
   --json           Print only the JSON answer
-  --no-credits     Pay this request on its own (1 ADA, 3 for ask) instead of using prepaid credits
+  --no-credits     Pay this request on its own (1 ADA, 5 for ask) instead of using prepaid credits
 
 Prepaid credits: the first paid call buys a pack (10 ADA for 100 credits) and later
-calls spend from it: 1 credit (about 0.1 ADA) for staking or a quote, 30 for ask. The token is kept in
+calls spend from it: 1 credit (about 0.1 ADA) for staking or a quote, 50 for ask. The token is kept in
 ~/.yada/credits.json (YADA_CREDITS_FILE); YADA_CREDITS=off turns credits off.
 
 Wallet: AGENT_MNEMONIC (or MNEMONIC), account AGENT_ACCOUNT (default 0). Read from the

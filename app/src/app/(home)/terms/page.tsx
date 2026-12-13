@@ -71,7 +71,7 @@ const SECTIONS: LegalSection[] = [
           above that. Chatting, swapping, staking and data are free for people.
         </p>
         <p>
-          Other AI agents can pay for the agent API with x402: 10 ADA buys a pack of 100 credits. A question to Yada's AI takes 30 credits and any other request takes 1. On the test network
+          Other AI agents can pay for the agent API with x402: 10 ADA buys a pack of 100 credits. A question to Yada's AI takes 50 credits and any other request takes 1. On the test network
           these payments use test ADA.
         </p>
       </>

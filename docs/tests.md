@@ -14,7 +14,7 @@
   and an unfair price (`yada_guard`) are each rejected by the right script.
 - **App tests** (`app/test`): the Claude tool loop (mocked), the keyless mode, the x402 402 response, and
   that paid inference only gets read-only tools and checks the question before asking for payment;
-  prepaid credits: a pack is sold for 10 ADA, a token pays each request's credits (30 for a question), a used-up or unknown token
+  prepaid credits: a pack is sold for 10 ADA, a token pays each request's credits (50 for a question), a used-up or unknown token
   gets the 402 again, a bad request or a failure gives the credit back, and only a hash is stored;
   live mode: only chat and wallet requests go to the hosted Yada, and the same request is answered locally
   when it can't be reached.

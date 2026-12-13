@@ -5,7 +5,7 @@
 //
 // Prepaid credits (on by default): a single Cardano payment must move ~1 ADA,
 // so instead of paying per request the client buys a pack once (10 ADA for 100
-// credits; ask takes 30, other routes 1), keeps the token it gets, and sends it
+// credits; ask takes 50, other routes 1), keeps the token it gets, and sends it
 // with each later request.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -36,8 +36,8 @@ export type YadaOptions = {
   /** Wait before signing again when Yada refused a payment at its check. Default 15 s. */
   retryDelayMs?: number;
   /**
-   * Prepaid credits: buy a pack once (10 ADA for 100 credits) and spend from it per call (1, or 30 for ask).
-   * Default: on, unless YADA_CREDITS=off. Off pays every request separately (1 ADA, or 3 for ask).
+   * Prepaid credits: buy a pack once (10 ADA for 100 credits) and spend from it per call (1, or 50 for ask).
+   * Default: on, unless YADA_CREDITS=off. Off pays every request separately (1 ADA, or 5 for ask).
    */
   credits?: boolean;
   /** Where the credits token is kept between runs. Default: YADA_CREDITS_FILE, else ~/.yada/credits.json. */
@@ -177,7 +177,7 @@ export class Yada {
     return ((await this.read(res)) as { credits: number }).credits;
   }
 
-  /** Pays this one request on its own (1 ADA, or 3 for ask). */
+  /** Pays this one request on its own (1 ADA, or 5 for ask). */
   private async payOnce<T>(url: string): Promise<Paid<T>> {
     const res = await this.payingFetch()(url);
     const data = (await this.read(res)) as T;

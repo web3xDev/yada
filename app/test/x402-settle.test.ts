@@ -89,11 +89,11 @@ describe("paying for the AI", () => {
     const body = await res.json();
     expect(JSON.stringify(body)).not.toContain("internal");
     expect(body.retry.header).toBe("x-yada-credits");
-    expect(credits.balance(body.retry.token)).toBe(30); // enough for one more question
+    expect(credits.balance(body.retry.token)).toBe(50); // enough for one more question
   });
 
-  it("a question takes 30 credits, other routes 1", async () => {
-    const { token } = credits.issue({}, 40);
+  it("a question takes 50 credits, other routes 1", async () => {
+    const { token } = credits.issue({}, 60);
     const withToken = (path: string) => agentApi(new Request(`http://localhost${path}`, { headers: { "x-yada-credits": token } }));
     const res = await withToken("/api/agent/ask?q=where+to+stake");
     expect(res.status).toBe(200);

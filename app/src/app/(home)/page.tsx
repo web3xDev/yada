@@ -352,7 +352,7 @@ export default function Home() {
                 <p className="big">
                   10 ADA <small>/ 100 credits</small>
                 </p>
-                <p className="sub">1 credit per data request, 30 per AI question.</p>
+                <p className="sub">1 credit per data request, 50 per AI question.</p>
                 <a className="plan-btn" href="#agents">
                   See the agent kit
                 </a>

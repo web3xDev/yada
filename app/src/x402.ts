@@ -25,11 +25,11 @@ import { swapQuote } from "./quote";
 // Yada runs its own facilitator (verify + broadcast) over Koios.
 //
 // Every Cardano payment must move ~1 ADA (the minimum an output holds), so a
-// single data request costs 1 ADA and a question to the AI 3 ADA. To make
+// single data request costs 1 ADA and a question to the AI 5 ADA. To make
 // requests cheap, an agent can instead buy a pack of credits once
 // (GET /api/agent/credits, 10 ADA for 100 credits) and send the token it gets in
 // the x-yada-credits header: each request then takes its credits (1 for data,
-// 30 for the AI) and needs no payment of its own. See credits.ts.
+// 50 for the AI) and needs no payment of its own. See credits.ts.
 
 const NETWORK = "cardano:preprod";
 const KOIOS_URL = KOIOS.preprod;
@@ -69,8 +69,8 @@ type PaidRoute = {
 };
 
 const MAX_QUESTION = 1000;
-/** The AI costs Yada the most, so a question costs about $0.50: 30 credits, or 3 ADA on its own. */
-const ASK_CREDITS = 30;
+/** The AI costs Yada the most, so a question costs about $0.80: 50 credits, or 5 ADA on its own. */
+const ASK_CREDITS = 50;
 const costOf = (r: PaidRoute) => r.credits ?? 1;
 
 const PAID: Record<string, PaidRoute> = {
@@ -102,8 +102,8 @@ const PAID: Record<string, PaidRoute> = {
     },
     settleFirst: true,
     credits: ASK_CREDITS,
-    usdm: "$0.50",
-    ada: 3,
+    usdm: "$0.80",
+    ada: 5,
     handler: async (url) => ({ network: "preprod", ...(await ask((url.searchParams.get("q") ?? "").trim())) }),
   },
 };

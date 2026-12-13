@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // yada-mcp: Yada as MCP tools, so an AI agent (Claude Desktop, Claude Code, ...)
 // can buy Yada's data and answers itself. Paid tools spend prepaid credits: the
-// first one buys a pack (10 ADA for 100 credits; yada_ask takes 30, the others 1,
+// first one buys a pack (10 ADA for 100 credits; yada_ask takes 50, the others 1,
 // x402 on Cardano preprod) from
 // the configured wallet and returns that transaction id.
 import { existsSync } from "node:fs";
@@ -113,7 +113,7 @@ export function createServer(yada = new Yada()): McpServer {
       title: "Ask Yada's AI",
       description:
         "Ask Yada's AI a Cardano question (staking, swaps). It looks up live data and answers in plain words. Read-only." +
-        paidNote(30, "3"),
+        paidNote(50, "5"),
       inputSchema: { question: z.string().min(1).max(1000).describe("Your question") },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

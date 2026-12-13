@@ -1,7 +1,7 @@
 // Prepaid credits for the agent API. One x402 payment of 10 ADA buys a pack of
 // credits (100 by default), so a data request costs about 0.1 ADA instead of the
 // ~1 ADA that every separate Cardano payment needs (the minimum an output must
-// hold); a question to the AI takes 30. The agent gets a secret token and sends
+// hold); a question to the AI takes 50. The agent gets a secret token and sends
 // it with later requests; each one takes its credits. Only a hash of the token is stored.
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";

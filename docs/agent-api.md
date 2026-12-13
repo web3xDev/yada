@@ -10,7 +10,7 @@
 | `GET /api/agent/credits/balance` | Free: prepaid credits left on the token in `x-yada-credits` |
 
 An unpaid request gets `402 Payment Required` with the price: $0.01 in tUSDM or 1 ADA for staking and
-quote, $0.50 in tUSDM or 3 ADA for `ask` (each answer costs Yada an AI call). The calling
+quote, $0.80 in tUSDM or 5 ADA for `ask` (each answer costs Yada an AI call). The calling
 agent signs a payment to Yada's treasury and retries; Yada's own facilitator verifies it, broadcasts it,
 waits for it to be included in a block, then answers. A bad request (no question, bad amount) or a
 missing service is refused before any payment is asked for. `app/scripts/agent-pays.ts` is a small agent
@@ -21,7 +21,7 @@ so paying a data request on its own costs 1 ADA. Instead an agent can buy a pack
 `GET /api/agent/credits` costs 10 ADA through the same x402 flow and answers
 `{ token, credits: 100 }`. The agent then sends the token in the `x-yada-credits` header with any paid
 route; each request takes its credits and needs no payment of its own, and the answer carries
-`x-yada-credits-left`. Staking and quote take 1 credit (about 0.1 ADA); `ask` takes 30 (about $0.50), so a pack holds three questions and ten data requests.
+`x-yada-credits-left`. Staking and quote take 1 credit (about 0.1 ADA); `ask` takes 50 (about $0.80), so a pack holds two questions, or one question and fifty data requests.
 The free index lists this under `credits.perRequest`. A token with fewer credits left than a route takes
 is left alone and the route asks for payment.
 A bad request or a failure on Yada's side does not take a credit. When the credits run out, the route
@@ -36,7 +36,7 @@ next step once those are ready for x402.
 So other AI agents can buy from Yada in one step, `agent-kit/` wraps the agent API with
 [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch): on a 402 it signs the Cardano payment,
 retries, and returns the data with the payment's transaction. It uses prepaid credits by default: the
-first paid call buys a pack (10 ADA for 100 credits), later calls spend their credits (1, or 30 for `ask`), and the token is
+first paid call buys a pack (10 ADA for 100 credits), later calls spend their credits (1, or 50 for `ask`), and the token is
 kept in `~/.yada/credits.json` (`YADA_CREDITS_FILE`); `YADA_CREDITS=off` (or `--no-credits` in the CLI)
 pays every request on its own instead. It pays in ADA only and never more than 10 ADA per payment
 (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
