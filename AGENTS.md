@@ -90,7 +90,8 @@ library's `lovelace_spending_limit`. Its specification is
 Agents pay Yada through the **Yada channel** (`on-chain/validators/yada_channel.ak`),
 a one-way payment channel: the agent locks ADA, signs cumulative vouchers off-chain,
 and Yada closes with the latest one. Spec: [`spec/yada-channel.md`](spec/yada-channel.md).
-Not yet wired into `app/` or `agent-kit/`.
+Server side: `app/src/channel.ts`; agent side: `agent-kit/src/channel.ts` (which bundles the
+validator from `blueprint/plutus.json` to check Yada's script before locking ADA).
 
 ## Cardano knowledge: use cardano-dev-skills
 

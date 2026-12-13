@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { toFacilitatorCardanoSigner } from "@x402/cardano";
 import { ExactCardanoScheme as CardanoFacilitatorScheme } from "@x402/cardano/exact/facilitator";
 import { ExactCardanoScheme as CardanoServerScheme } from "@x402/cardano/exact/server";
@@ -13,7 +15,7 @@ import {
 import { SWAP_SYMBOLS, swapPool } from "yada-off-chain";
 
 import { ask, chatAvailable } from "./agent";
-import { balance, CREDITS_HEADER, CREDITS_LEFT_HEADER, issue, packSize, refund, spend } from "./credits";
+import { CHANNEL_HEADER, channelBackend, channelStatus, charge, MIN_LOCK_LOVELACE, timings, VOUCHER_HEADER } from "./channel";
 import { getChain } from "./chain";
 import { publicError } from "./errors";
 import { bestStakingPools, KOIOS, koiosToken } from "./data";
@@ -25,11 +27,11 @@ import { swapQuote } from "./quote";
 // Yada runs its own facilitator (verify + broadcast) over Koios.
 //
 // Every Cardano payment must move ~1 ADA (the minimum an output holds), so a
-// single data request costs 1 ADA and a question to the AI 5 ADA. To make
-// requests cheap, an agent can instead buy a pack of credits once
-// (GET /api/agent/credits, 10 ADA for 100 credits) and send the token it gets in
-// the x-yada-credits header: each request then takes its credits (1 for data,
-// 50 for the AI) and needs no payment of its own. See credits.ts.
+// single data request costs 1 ADA and a question to the AI 3 ADA. To make
+// requests cheap, an agent can instead open a Yada channel once (lock ADA in
+// the yada_channel script) and send a signed voucher with each request in the
+// x-yada-channel / x-yada-voucher headers: 0.1 ADA a data request, no payment
+// of its own. See channel.ts.
 
 const NETWORK = "cardano:preprod";
 const KOIOS_URL = KOIOS.preprod;
@@ -39,16 +41,19 @@ const PRICE_USDM = "$0.01";
 const PRICE_ADA = 1;
 const lovelace = (ada: number) => ({ amount: String(Math.round(ada * 1_000_000)), asset: "lovelace" });
 
-/** A pack of credits costs 10 ADA and holds packSize() credits (100 by default): 0.1 ADA a credit. */
-const PACK_ADA = 10;
+/** Free: what Yada holds for the channel named in x-yada-channel. */
+const CHANNEL_STATUS_PATH = "/api/agent/channel";
 
-/** Buys a pack of credits; priced in ADA only. */
-const CREDITS_PATH = "/api/agent/credits";
-const CREDITS_BALANCE_PATH = "/api/agent/credits/balance";
-const creditsDescription = () =>
-  `Buy ${packSize()} prepaid credits for ${PACK_ADA} ADA (about ${(PACK_ADA / packSize()).toFixed(3)} ADA each; ` +
-  `a data request takes 1, a question to Yada's AI ${ASK_CREDITS}). ` +
-  `Answers { token, credits }; send the token in the ${CREDITS_HEADER} header with any paid route instead of paying again.`;
+/** A one-time retry after a paid question failed on Yada's side (kept in memory for an hour). */
+const RETRY_HEADER = "x-yada-retry";
+const retries = new Map<string, { path: string; created: number }>();
+function retryTicket(path: string): string {
+  const now = Date.now();
+  for (const [t, r] of retries) if (now - r.created > 3600_000) retries.delete(t);
+  const ticket = randomBytes(18).toString("base64url");
+  retries.set(ticket, { path, created: now });
+  return ticket;
+}
 
 type PaidRoute = {
   description: string;
@@ -58,9 +63,9 @@ type PaidRoute = {
    * never gets a free answer.
    */
   settleFirst?: boolean;
-  /** Credits one request takes (default 1). */
-  credits?: number;
-  /** Price paid on its own, without credits (default PRICE_USDM in tUSDM, or PRICE_ADA). */
+  /** Price through a channel, in lovelace (default CHANNEL_PRICE). */
+  channel?: bigint;
+  /** Price paid on its own with x402 (default PRICE_USDM in tUSDM, or PRICE_ADA). */
   usdm?: string;
   ada?: number;
   /** Checked before asking for payment, so a bad request or a missing service never costs the agent. */
@@ -69,9 +74,9 @@ type PaidRoute = {
 };
 
 const MAX_QUESTION = 1000;
-/** The AI costs Yada the most, so a question costs about $0.80: 50 credits, or 5 ADA on its own. */
-const ASK_CREDITS = 50;
-const costOf = (r: PaidRoute) => r.credits ?? 1;
+/** A data request through a channel: 0.1 ADA. */
+const CHANNEL_PRICE = 100_000n;
+const priceOf = (r: PaidRoute) => r.channel ?? CHANNEL_PRICE;
 
 const PAID: Record<string, PaidRoute> = {
   "/api/agent/staking": {
@@ -101,9 +106,10 @@ const PAID: Record<string, PaidRoute> = {
       return chatAvailable() ? null : "Yada's AI is not configured on this server.";
     },
     settleFirst: true,
-    credits: ASK_CREDITS,
-    usdm: "$0.80",
-    ada: 5,
+    // The AI costs Yada the most: about $0.50 either way.
+    channel: 3_000_000n,
+    usdm: "$0.50",
+    ada: 3,
     handler: async (url) => ({ network: "preprod", ...(await ask((url.searchParams.get("q") ?? "").trim())) }),
   },
 };
@@ -148,12 +154,6 @@ async function httpServer(): Promise<x402HTTPResourceServer> {
       ],
     };
   }
-  routes[`GET ${CREDITS_PATH}`] = {
-    description: creditsDescription(),
-    mimeType: "application/json",
-    serviceName: "Yada",
-    accepts: [{ scheme: "exact", network: NETWORK, payTo, price: lovelace(PACK_ADA), maxTimeoutSeconds: 600, extra }],
-  };
   const s = new x402HTTPResourceServer(server, routes);
   await s.initialize();
   return s;
@@ -181,14 +181,33 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-function write(r: HTTPResponseInstructions, extraHeaders: Record<string, string> = {}): Response {
+function write(r: HTTPResponseInstructions): Response {
   const isJson = !r.isHtml && typeof r.body !== "string";
   const headers = new Headers({ "content-type": r.isHtml ? "text/html; charset=utf-8" : "application/json; charset=utf-8" });
-  for (const [k, v] of Object.entries({ ...r.headers, ...extraHeaders })) headers.set(k, v);
+  for (const [k, v] of Object.entries(r.headers ?? {})) headers.set(k, v);
   return new Response(r.body === undefined ? "" : isJson ? JSON.stringify(r.body) : String(r.body), {
     status: r.status,
     headers,
   });
+}
+
+/** The channel block of the free index, or null when this Yada takes no channels. */
+async function channelInfo(): Promise<Record<string, unknown> | null> {
+  const b = await channelBackend();
+  if (!b) return null;
+  return {
+    spec: "https://github.com/web3xDev/yada/blob/master/spec/yada-channel.md",
+    script: "yada_channel",
+    yadaKeyHash: b.keyHash,
+    scriptHash: b.scriptHash,
+    address: b.address,
+    minLockLovelace: MIN_LOCK_LOVELACE.toString(),
+    minHoursAtOpen: timings().minHoursAtOpen,
+    stopServingMinutes: timings().stopServingMinutes,
+    headers: { channel: CHANNEL_HEADER, voucher: VOUCHER_HEADER },
+    status: `GET ${CHANNEL_STATUS_PATH}`,
+    perRequestLovelace: Object.fromEntries(Object.entries(PAID).map(([p, r]) => [`GET ${p}`, priceOf(r).toString()])),
+  };
 }
 
 /** GET /api/agent (free index) and the paid /api/agent/* routes. */
@@ -204,50 +223,48 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
           Object.entries(PAID).map(([p, r]) => [`GET ${p}`, [`${r.usdm ?? PRICE_USDM} (tUSDM)`, `${r.ada ?? PRICE_ADA} ADA`]]),
         ),
       },
-      credits: {
-        buy: `GET ${CREDITS_PATH}`,
-        price: `${PACK_ADA} ADA`,
-        requests: packSize(),
-        header: CREDITS_HEADER,
-        balance: `GET ${CREDITS_BALANCE_PATH}`,
-        perRequest: Object.fromEntries(Object.entries(PAID).map(([p, r]) => [`GET ${p}`, costOf(r)])),
-      },
+      channel: await channelInfo(),
       routes: Object.fromEntries([
         ...Object.entries(PAID).map(([p, r]) => [`GET ${p}`, r.description]),
-        [`GET ${CREDITS_PATH}`, creditsDescription()],
+        [`GET ${CHANNEL_STATUS_PATH}`, `Free: what Yada holds for the channel in the ${CHANNEL_HEADER} header`],
       ]),
     });
   }
-  const token = req.headers.get(CREDITS_HEADER)?.trim() || undefined;
-  if (url.pathname === CREDITS_BALANCE_PATH && req.method === "GET") {
-    if (!token) return json(400, { error: `Send your token in the ${CREDITS_HEADER} header` });
-    const left = balance(token);
-    return left === null ? json(404, { error: "Unknown token" }) : json(200, { credits: left });
+  if (url.pathname === CHANNEL_STATUS_PATH && req.method === "GET") {
+    const st = channelStatus(req.headers.get(CHANNEL_HEADER));
+    return st.ok ? json(200, st.body) : json(st.status, { error: st.error });
   }
-  const buying = url.pathname === CREDITS_PATH;
   const route = PAID[url.pathname];
-  if ((!route && !buying) || req.method !== "GET") return json(404, { error: "Not found" });
-  const problem = route?.precheck?.(url);
+  if (!route || req.method !== "GET") return json(404, { error: "Not found" });
+  const problem = route.precheck?.(url);
   if (problem) return json(problem.includes("not configured") ? 503 : 400, { error: problem });
 
-  // Prepaid: a token with enough credits left pays for this request, with no new payment.
-  if (route && token) {
-    const left = spend(token, costOf(route));
-    if (left !== null) {
-      let body: unknown;
-      try {
-        body = await route.handler(url);
-      } catch (e) {
-        const back = refund(token, costOf(route));
-        const { status, message } = publicError(e, "agent");
-        return json(status, { error: message }, { [CREDITS_LEFT_HEADER]: String(back ?? 0) });
-      }
-      return json(200, body, { [CREDITS_LEFT_HEADER]: String(left) });
+  // Paid through a channel: a voucher for the new total pays this request, with no payment of its own.
+  if (req.headers.has(CHANNEL_HEADER) || req.headers.has(VOUCHER_HEADER)) {
+    const c = await charge(req.headers.get(CHANNEL_HEADER), req.headers.get(VOUCHER_HEADER), priceOf(route));
+    if (!c.ok) return json(c.status, { error: c.error }, c.headers);
+    try {
+      return json(200, await route.handler(url), c.headers);
+    } catch (e) {
+      c.undo();
+      const { status, message } = publicError(e, "agent");
+      return json(status, { error: message });
     }
-    // Unknown, used up or too few left for this route: fall through to the normal 402, which says so.
   }
-  const tokenHeaders: Record<string, string> =
-    route && token ? { [CREDITS_LEFT_HEADER]: String(balance(token) ?? 0) } : {};
+
+  // A one-time retry, given when a paid question failed on Yada's side.
+  const ticket = req.headers.get(RETRY_HEADER)?.trim();
+  if (ticket) {
+    const r = retries.get(ticket);
+    if (!r || r.path !== url.pathname) return json(403, { error: "Unknown or used retry ticket" });
+    retries.delete(ticket);
+    try {
+      return json(200, await route.handler(url));
+    } catch (e) {
+      const { status, message } = publicError(e, "agent");
+      return json(status, { error: message, retry: { header: RETRY_HEADER, ticket: retryTicket(url.pathname) } });
+    }
+  }
 
   http ??= httpServer();
   let s: x402HTTPResourceServer;
@@ -266,8 +283,8 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
     paymentHeader: req.headers.get("payment-signature") ?? req.headers.get("x-payment") ?? undefined,
   };
   const result = await s.processHTTPRequest(context);
-  if (result.type === "payment-error") return write(result.response, tokenHeaders);
-  if (result.type === "no-payment-required") return json(200, route ? await route.handler(url) : {});
+  if (result.type === "payment-error") return write(result.response);
+  if (result.type === "no-payment-required") return json(200, await route.handler(url));
 
   const settle = () =>
     s.processSettlement(
@@ -280,24 +297,22 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
     );
 
   // Costly routes (the AI): settle first, then answer. If the answer then
-  // fails, the agent gets a one-request token to retry without paying again.
-  if (route?.settleFirst) {
+  // fails, the agent gets a one-time ticket to retry without paying again.
+  if (route.settleFirst) {
     const settled = await settle();
     if (!settled.success) return write(settled.response);
     try {
       return json(200, await route.handler(url), settled.headers);
     } catch (e) {
       const { status, message } = publicError(e, "agent");
-      const retry = issue({ payer: settled.payer, transaction: settled.transaction }, costOf(route));
-      return json(status, { error: message, retry: { ...retry, header: CREDITS_HEADER } }, settled.headers);
+      return json(status, { error: message, retry: { header: RETRY_HEADER, ticket: retryTicket(url.pathname) } }, settled.headers);
     }
   }
 
   // Others: compute the answer, then settle (broadcast the payment) before replying.
-  // A credits pack has nothing to compute first: the token is made once the payment settled.
   let body: unknown;
   try {
-    body = route ? await route.handler(url) : null;
+    body = await route.handler(url);
   } catch (e) {
     await result.cancellationDispatcher.cancel({ reason: "handler_threw", error: e }).catch(() => {});
     const { status, message } = publicError(e, "agent");
@@ -305,6 +320,5 @@ export async function agentApi(req: Request, url: URL = new URL(req.url)): Promi
   }
   const settled = await settle();
   if (!settled.success) return write(settled.response);
-  if (buying) body = { ...issue({ payer: settled.payer, transaction: settled.transaction }), header: CREDITS_HEADER };
   return json(200, body, settled.headers);
 }

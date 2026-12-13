@@ -1,7 +1,3 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // /api/agent/ask costs Yada an AI call, so its payment must settle before
@@ -53,9 +49,7 @@ vi.mock("@x402/core/server", () => {
 
 process.env.YADA_TREASURY =
   "addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t";
-process.env.YADA_DATA_DIR = mkdtempSync(join(tmpdir(), "yada-settle-"));
 const { agentApi } = await import("../src/x402");
-const credits = await import("../src/credits");
 
 const paid = (path: string) => agentApi(new Request(`http://localhost${path}`, { headers: { "payment-signature": "x" } }));
 
@@ -88,23 +82,16 @@ describe("paying for the AI", () => {
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(JSON.stringify(body)).not.toContain("internal");
-    expect(body.retry.header).toBe("x-yada-credits");
-    expect(credits.balance(body.retry.token)).toBe(50); // enough for one more question
-  });
-
-  it("a question takes 50 credits, other routes 1", async () => {
-    const { token } = credits.issue({}, 60);
-    const withToken = (path: string) => agentApi(new Request(`http://localhost${path}`, { headers: { "x-yada-credits": token } }));
-    const res = await withToken("/api/agent/ask?q=where+to+stake");
-    expect(res.status).toBe(200);
-    expect(res.headers.get("x-yada-credits-left")).toBe("10");
-    expect((await withToken("/api/agent/staking")).headers.get("x-yada-credits-left")).toBe("9");
-    ask.mockRejectedValueOnce(new Error("overloaded"));
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const failed = await withToken("/api/agent/ask?q=where+to+stake");
-    spy.mockRestore();
-    expect(failed.status).toBe(500);
-    expect(credits.balance(token)).toBe(9); // too few for a question: the token is left alone, a payment pays
+    expect(body.retry.header).toBe("x-yada-retry");
+    // The ticket pays one more try of the same route, without a payment, once.
+    const retry = (path: string) =>
+      agentApi(new Request(`http://localhost${path}`, { headers: { "x-yada-retry": body.retry.ticket } }));
+    expect((await retry("/api/agent/staking")).status).toBe(403);
+    order.length = 0;
+    const again = await retry("/api/agent/ask?q=where+to+stake");
+    expect(again.status).toBe(200);
+    expect(order).toEqual(["handler"]);
+    expect((await retry("/api/agent/ask?q=where+to+stake")).status).toBe(403);
   });
 
   it("cheap routes still answer first and settle after", async () => {

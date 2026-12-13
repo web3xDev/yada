@@ -10,9 +10,9 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 import { type Paid, Yada, YadaError } from "../src/index.js";
 
-// Checks the per-request payment on-chain, so it turns prepaid credits off
-// (for this script and the CLI and MCP server it starts).
-process.env.YADA_CREDITS ??= "off";
+// Checks the per-request x402 payment on-chain, so it turns channels off
+// (for this script and the CLI and MCP server it starts); scripts/channel-devnet.ts checks channels.
+process.env.YADA_CHANNEL ??= "off";
 
 const KOIOS = "https://preprod.koios.rest/api/v1";
 const run = promisify(execFile);
