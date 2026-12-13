@@ -71,6 +71,20 @@ These rules live in this open repository, so anyone running their own copy can c
 affects their copy and their own AI key, never the hosted Yada. A production Yada should still add abuse
 monitoring with blocking, on top of the free plan's limits above and a monthly spend limit on the AI key.
 
+## Known limits and next steps
+
+The chat guard and the free plan's limits above make misuse harder and keep the AI bill bounded, but they
+are not complete protection. They are tuned for a short public demo on a test network, and the monthly
+spend limit on the AI key stays the final backstop.
+
+Next steps for a production Yada:
+
+- **Signed wallet login for the chat**, as the Agents page already uses, so a wallet's free chat allowance
+  belongs to someone who proved they own it.
+- **Lasting abuse monitoring** that spots unusual use and blocks it automatically.
+- **Stronger rate limiting** across the whole service.
+- **Higher limits for Pro** subscribers.
+
 ## The shared demo wallet
 
 The shared demo wallet, where Yada's agent key signs (used by the CLI targets below and by the app when no
