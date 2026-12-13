@@ -79,7 +79,8 @@ spend limit on the AI key stays the final backstop.
 
 Next steps for a production Yada:
 
-- **Signed wallet login**, so a wallet's free allowance belongs to someone who proved they own it.
+- **Signed wallet login for the chat**, as the Agents page already uses, so a wallet's free chat allowance
+  belongs to someone who proved they own it.
 - **Lasting abuse monitoring** that spots unusual use and blocks it automatically.
 - **Stronger rate limiting** across the whole service.
 - **Higher limits for Pro** subscribers.
