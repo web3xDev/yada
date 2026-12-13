@@ -40,8 +40,9 @@ const SECTIONS: LegalSection[] = [
           our hosting provider may keep it in its request logs.
         </li>
         <li>
-          <b>Agent API payments.</b> For agents that pay with x402, we store a scrambled copy (a hash) of the credit
-          token, the paying address and the payment&rsquo;s transaction id.
+          <b>Agent API payments.</b> For agents that pay through a payment channel, we store the channel&rsquo;s
+          on-chain reference, the agent&rsquo;s public key and return address, and the latest voucher it signed. These
+          are already public on the blockchain or needed to collect the payment.
         </li>
       </ul>
     ),

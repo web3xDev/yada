@@ -1,12 +1,15 @@
 // yada-agent: the one core that the SDK, the CLI (yada) and the MCP server
-// (yada-mcp) share. Another AI agent calls one method; if Yada answers
-// "402 Payment Required", this signs a small Cardano payment with x402,
-// retries, and returns the data together with the payment's transaction id.
+// (yada-mcp) share. Another AI agent calls one method and gets Yada's data.
 //
-// Prepaid credits (on by default): a single Cardano payment must move ~1 ADA,
-// so instead of paying per request the client buys a pack once (10 ADA for 100
-// credits; ask takes 30, other routes 1), keeps the token it gets, and sends it
-// with each later request.
+// How it pays (on by default): a Yada channel. Like a tab at a café, the agent
+// leaves a deposit once (locks 10 ADA in Yada's channel script on Cardano) and
+// then signs a slip with each request: "my total so far is X". Requests then
+// cost 0.1 ADA (3 for ask) with no transaction of their own. Yada cashes the
+// last slip before the deadline and the rest comes back to the agent; if Yada
+// never does, the agent takes everything back after the deadline (refund()).
+//
+// Fallback: if this Yada takes no channels (or channels are off), each
+// request is paid on its own with x402 (1 ADA, or 3 for ask).
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,11 +19,25 @@ import { ExactCardanoScheme } from "@x402/cardano/exact/client";
 import type { SchemeNetworkClient } from "@x402/core/types";
 import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@x402/fetch";
 
+import {
+  type ChannelRef,
+  type ChannelWallet,
+  channelDatumHex,
+  channelScriptFor,
+  refString,
+  scriptAddress,
+  seedChannelWallet,
+} from "./channel.js";
+
+export { type ChannelRef, type ChannelWallet, seedChannelWallet, voucherMessage } from "./channel.js";
+
 export const DEFAULT_URL = "http://localhost:5173";
 export const NETWORK = "cardano:preprod";
 const KOIOS_PREPROD = "https://preprod.koios.rest/api/v1";
-export const CREDITS_HEADER = "x-yada-credits";
-const CREDITS_LEFT_HEADER = "x-yada-credits-left";
+export const CHANNEL_HEADER = "x-yada-channel";
+export const VOUCHER_HEADER = "x-yada-voucher";
+const PAID_HEADER = "x-yada-channel-paid";
+const LEFT_HEADER = "x-yada-channel-left";
 
 export type YadaOptions = {
   /** Where Yada runs. Default: YADA_URL, else http://localhost:5173. */
@@ -29,43 +46,76 @@ export type YadaOptions = {
   mnemonic?: string;
   /** Account inside that wallet. Default: AGENT_ACCOUNT, else 0. */
   accountIndex?: number;
-  /** Most this client will ever pay for one request, in ADA. Default: YADA_MAX_ADA, else 10 (a pack). */
+  /** Most this client will ever pay for one request paid on its own (x402), in ADA. Default: YADA_MAX_ADA, else 3. */
   maxAdaPerRequest?: number;
-  /** Chain data source for building the payment. Default: Koios preprod. */
+  /** Chain data source for building transactions. Default: Koios preprod. */
   koiosUrl?: string;
   /** Wait before signing again when Yada refused a payment at its check. Default 15 s. */
   retryDelayMs?: number;
-  /**
-   * Prepaid credits: buy a pack once (10 ADA for 100 credits) and spend from it per call (1, or 30 for ask).
-   * Default: on, unless YADA_CREDITS=off. Off pays every request separately (1 ADA, or 3 for ask).
-   */
-  credits?: boolean;
-  /** Where the credits token is kept between runs. Default: YADA_CREDITS_FILE, else ~/.yada/credits.json. */
-  creditsFile?: string;
+  /** Pay through a Yada channel. Default: on, unless YADA_CHANNEL=off. Off pays every request with x402. */
+  channel?: boolean;
+  /** ADA to lock when opening a channel. Default: YADA_CHANNEL_ADA, else 10. */
+  channelAda?: number;
+  /** How long a new channel runs, in hours (at least Yada's minimum, 24). Default: YADA_CHANNEL_HOURS, else 72. */
+  channelHours?: number;
+  /** Where channels are remembered between runs. Default: YADA_CHANNEL_FILE, else ~/.yada/channels.json. */
+  channelFile?: string;
+  /** Replaces the wallet that opens channels and signs vouchers (tests, devnets). */
+  channelWallet?: ChannelWallet;
   /** For tests or custom transports. */
   fetch?: typeof fetch;
-  /** Replaces the Cardano signer (tests). */
+  /** Replaces the x402 Cardano signer (tests). */
   scheme?: SchemeNetworkClient;
 };
 
 export type Payment = { transaction: string; network: string; payer?: string; explorer?: string };
 
+/** The channel a request was paid through: lovelace paid so far in total, and left of the deposit. */
+export type ChannelUse = { channel: string; paid: string; left: string; expires: number };
+
 /**
- * A paid answer: the data plus how it was paid. `payment` is the Cardano payment made
- * during this call (a credits pack, or this one request), null when a prepaid credit paid.
- * `credits` is how many prepaid credits are left, null when credits were not used.
+ * A paid answer: the data plus how it was paid. `payment` is the Cardano
+ * transaction made during this call (opening a channel, or paying this one
+ * request with x402), null when a voucher on an open channel paid.
+ * `channel` is set when the request was paid through a channel.
  */
 export type Paid<T> = {
   data: T;
   payment: Payment | null;
-  credits: { left: number; bought?: number } | null;
+  channel: ChannelUse | null;
+};
+
+/** The channel terms in Yada's free index. */
+export type ChannelTerms = {
+  yadaKeyHash: string;
+  scriptHash: string;
+  address: string;
+  minLockLovelace: string;
+  minHoursAtOpen: number;
+  /** Yada stops serving a channel this long before its deadline. */
+  stopServingMinutes?: number;
+  perRequestLovelace: Record<string, string>;
 };
 
 export type RouteIndex = {
   service: string;
   payment: { protocol: string; network: string; price: string[] };
-  credits?: { buy: string; price: string; requests: number; header: string; balance: string };
+  channel?: ChannelTerms | null;
   routes: Record<string, string>;
+};
+
+/** A channel this client opened, as remembered on disk. Amounts are lovelace strings. */
+export type StoredChannel = {
+  ref: string;
+  yadaKeyHash: string;
+  locked: string;
+  /** The highest total this client signed a voucher for and Yada accepted. */
+  paid: string;
+  expires: number;
+  /** Set when this client stops using it: why. */
+  retired?: string;
+  /** Set once refunded: the transaction id. */
+  refundTx?: string;
 };
 
 export type StakingPool = Record<string, unknown> & { pool_id_bech32?: string };
@@ -93,14 +143,22 @@ export class YadaError extends Error {
 }
 
 const num = (v: string | undefined) => (v === undefined || v === "" ? undefined : Number(v));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const parseRef = (s: string): ChannelRef => {
+  const [txHash, i] = s.split("#");
+  return { txHash, outputIndex: Number(i) };
+};
 
 export class Yada {
   readonly baseUrl: string;
   private readonly opts: YadaOptions;
   private readonly plainFetch: typeof fetch;
   private paying: typeof fetch | null = null;
-  /** The last token bought, in case it could not be written to disk. */
-  private held: string | undefined;
+  private wallet: ChannelWallet | null = null;
+  private terms: Promise<ChannelTerms | null> | null = null;
+  /** How long to wait for Yada to see a channel just opened (tests shorten it). */
+  seeDelayMs = 5_000;
+  seeTries = 60;
 
   constructor(opts: YadaOptions = {}) {
     this.opts = opts;
@@ -110,7 +168,7 @@ export class Yada {
 
   /** True when this client has a wallet (or test signer) to pay with. */
   get canPay(): boolean {
-    return Boolean(this.opts.scheme ?? this.mnemonic());
+    return Boolean(this.opts.scheme ?? this.opts.channelWallet ?? this.mnemonic());
   }
 
   /** Free: what Yada sells and at what price. */
@@ -138,84 +196,210 @@ export class Yada {
   async call<T = unknown>(path: string, params: Record<string, string | number | undefined> = {}): Promise<Paid<T>> {
     const url = new URL(path.startsWith("/") ? path : `/${path}`, `${this.baseUrl}/`);
     for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v));
-    if (!this.creditsOn()) return this.payOnce<T>(url.toString());
+    const terms = this.channelOn() ? await this.channelTerms() : null;
+    const price = terms?.perRequestLovelace[`GET ${url.pathname}`];
+    if (!terms || !price) return this.payOnce<T>(url.toString());
+    return this.payThroughChannel<T>(url.toString(), terms, BigInt(price));
+  }
 
-    // Try with the token we hold (or none): a bad request fails here for free.
-    const token = this.token();
-    const first = await this.plainFetch(url.toString(), token ? { headers: { [CREDITS_HEADER]: token } } : undefined);
-    if (first.status !== 402) {
-      const data = (await this.read(first)) as T;
-      return { data, payment: null, credits: leftOf(first) };
-    }
-    // No token, or its credits are used up: buy a pack, then use it.
-    const pack = await this.buyCredits();
-    if (!pack) return this.payOnce<T>(url.toString()); // this Yada sells no credits
-    const res = await this.plainFetch(url.toString(), { headers: { [CREDITS_HEADER]: pack.token } });
-    const data = (await this.read(res)) as T;
-    const left = leftOf(res);
-    return { data, payment: pack.payment, credits: left && { ...left, bought: pack.credits } };
+  /** Free: what Yada holds for this client's current channel, or null when there is none. */
+  async channelStatus(): Promise<{ channel: string; locked: string; paid: string; left: string; expires: number; closedTx: string | null } | null> {
+    const current = this.channels().find((c) => !c.retired);
+    if (!current) return null;
+    const res = await this.plainFetch(`${this.baseUrl}/api/agent/channel`, { headers: { [CHANNEL_HEADER]: current.ref } });
+    if (res.status === 404) return null;
+    return (await this.read(res)) as never;
   }
 
   /**
-   * Buys a pack of prepaid credits (10 ADA, x402) and keeps its token for later calls.
-   * Returns null when this Yada does not sell credits.
+   * Takes back every channel of this client whose deadline has passed and that
+   * Yada did not close (Yada closes the ones it was paid through before their
+   * deadline). Returns the refund transactions, and what was skipped and why.
    */
-  async buyCredits(): Promise<{ token: string; credits: number; payment: Payment | null } | null> {
-    const res = await this.payingFetch()(`${this.baseUrl}/api/agent/credits`);
-    if (res.status === 404) return null;
-    const body = (await this.read(res)) as { token: string; credits: number };
-    this.saveToken(body.token);
-    return { token: body.token, credits: body.credits, payment: paymentOf(res) };
+  async refund(): Promise<{ refunded: { channel: string; transaction: string }[]; skipped: { channel: string; reason: string }[] }> {
+    const out = { refunded: [] as { channel: string; transaction: string }[], skipped: [] as { channel: string; reason: string }[] };
+    const all = this.channels();
+    for (const c of all) {
+      if (c.refundTx) continue;
+      if (Date.now() <= c.expires + 60_000) {
+        if (c.retired) out.skipped.push({ channel: c.ref, reason: `deadline not passed yet (${new Date(c.expires).toISOString()})` });
+        continue;
+      }
+      const script = channelScriptFor(c.yadaKeyHash);
+      if (!script) {
+        out.skipped.push({ channel: c.ref, reason: "this build has no channel validator" });
+        continue;
+      }
+      try {
+        c.refundTx = await this.channelWallet().refund(parseRef(c.ref), script.script, BigInt(c.expires), BigInt(c.locked));
+        c.retired ??= "expired";
+        out.refunded.push({ channel: c.ref, transaction: c.refundTx });
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : String(e);
+        // Already spent: Yada closed it (the rest came back then), or an earlier refund.
+        if (/not on-chain|BadInputs|UTxO.*(spent|not found)|unknown.*input/i.test(reason)) {
+          c.refundTx = "spent";
+          c.retired ??= "closed";
+        }
+        out.skipped.push({ channel: c.ref, reason });
+      }
+      this.saveChannels(all);
+    }
+    return out;
   }
 
-  /** Free: prepaid credits left on the token this client holds (0 when it holds none). */
-  async creditsLeft(): Promise<number> {
-    const token = this.token();
-    if (!token) return 0;
-    const res = await this.plainFetch(`${this.baseUrl}/api/agent/credits/balance`, { headers: { [CREDITS_HEADER]: token } });
-    if (res.status === 404) return 0;
-    return ((await this.read(res)) as { credits: number }).credits;
-  }
-
-  /** Pays this one request on its own (1 ADA, or 3 for ask). */
+  /** Pays this one request on its own with x402 (1 ADA, or 3 for ask). */
   private async payOnce<T>(url: string): Promise<Paid<T>> {
     const res = await this.payingFetch()(url);
     const data = (await this.read(res)) as T;
-    return { data, payment: paymentOf(res), credits: null };
+    return { data, payment: paymentOf(res), channel: null };
   }
 
-  private creditsOn(): boolean {
-    return this.opts.credits ?? process.env.YADA_CREDITS?.toLowerCase() !== "off";
+  private async payThroughChannel<T>(url: string, terms: ChannelTerms, price: bigint): Promise<Paid<T>> {
+    let opened: Payment | null = null;
+    // At most twice: if Yada no longer serves our channel, open a new one and try once more.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const all = this.channels();
+      let ch = all.find((c) => !c.retired && c.yadaKeyHash === terms.yadaKeyHash);
+      // Stop a little before Yada does (it serves until stopServingMinutes before the deadline).
+      const stop = terms.stopServingMinutes ?? 180;
+      const stopMs = (stop + Math.max(1, stop / 10)) * 60_000;
+      const tooLate = (c: StoredChannel) => Date.now() > c.expires - stopMs;
+      if (ch && (tooLate(ch) || BigInt(ch.locked) - BigInt(ch.paid) < price)) {
+        ch.retired = tooLate(ch) ? "near its deadline" : "used up";
+        this.saveChannels(all);
+        ch = undefined;
+      }
+      if (!ch) {
+        ch = await this.openChannel(terms, price);
+        opened = {
+          transaction: parseRef(ch.ref).txHash,
+          network: NETWORK,
+          payer: this.channelWallet().address,
+          explorer: `https://preprod.cardanoscan.io/transaction/${parseRef(ch.ref).txHash}`,
+        };
+      }
+      const amount = BigInt(ch.paid) + price;
+      const voucher = `${amount}.${this.channelWallet().signVoucher(parseRef(ch.ref), amount)}`;
+      let res: Response;
+      for (let i = 0; ; i++) {
+        res = await this.plainFetch(url, { headers: { [CHANNEL_HEADER]: ch.ref, [VOUCHER_HEADER]: voucher } });
+        // 409: Yada can't see a channel we just opened yet. Wait for its indexer.
+        if (res.status !== 409 || i >= this.seeTries) break;
+        await sleep(this.seeDelayMs);
+      }
+      const serverPaid = res.headers.get(PAID_HEADER);
+      if (res.ok) {
+        if (serverPaid !== amount.toString()) throw new YadaError(`Yada reported ${serverPaid} paid, expected ${amount}`);
+        const data = (await this.read(res)) as T;
+        const fresh = this.channels();
+        const mine = fresh.find((c) => c.ref === ch!.ref);
+        if (mine && BigInt(mine.paid) < amount) mine.paid = amount.toString();
+        this.saveChannels(fresh);
+        return {
+          data,
+          payment: opened,
+          channel: { channel: ch.ref, paid: amount.toString(), left: res.headers.get(LEFT_HEADER) ?? "", expires: ch.expires },
+        };
+      }
+      // Closed or too near its deadline (410), or Yada holds a different total than we do (402 with
+      // its total): stop using this channel. Yada cashes what it holds; the rest comes back.
+      const mismatch = res.status === 402 && serverPaid !== null && serverPaid !== ch.paid;
+      if (res.status === 410 || mismatch) {
+        const fresh = this.channels();
+        const mine = fresh.find((c) => c.ref === ch!.ref);
+        if (mine) mine.retired = res.status === 410 ? "closed by Yada" : `Yada holds ${serverPaid}, we had ${ch.paid}`;
+        this.saveChannels(fresh);
+        continue;
+      }
+      await this.read(res); // throws with Yada's reason (a bad request, Yada down, ...): nothing was charged
+    }
+    throw new YadaError("Yada did not accept a new channel either.");
   }
 
-  private creditsPath(): string {
-    return this.opts.creditsFile ?? process.env.YADA_CREDITS_FILE ?? join(homedir(), ".yada", "credits.json");
+  /** Locks ADA in a new channel to Yada and remembers it. */
+  private async openChannel(terms: ChannelTerms, price: bigint): Promise<StoredChannel> {
+    const expected = channelScriptFor(terms.yadaKeyHash);
+    if (!expected) throw new YadaError("This yada-agent build has no channel validator; set YADA_CHANNEL=off to pay per request.");
+    // Never trust the address Yada names: rebuild it from the validator in this package and Yada's key.
+    if (expected.scriptHash !== terms.scriptHash.toLowerCase()) {
+      throw new YadaError("Yada's channel script is not the yada_channel validator this client knows; refusing to lock ADA in it.");
+    }
+    const address = scriptAddress(expected.scriptHash, 0);
+    const lovelace = BigInt(Math.round((this.opts.channelAda ?? num(process.env.YADA_CHANNEL_ADA) ?? 10) * 1_000_000));
+    if (lovelace < BigInt(terms.minLockLovelace)) {
+      throw new YadaError(`A channel must lock at least ${Number(terms.minLockLovelace) / 1e6} ADA (channelAda / YADA_CHANNEL_ADA).`);
+    }
+    if (lovelace < price) throw new YadaError("The channel deposit is smaller than one request's price.");
+    const hours = Math.max(this.opts.channelHours ?? num(process.env.YADA_CHANNEL_HOURS) ?? 72, terms.minHoursAtOpen + 0.1);
+    const expires = Date.now() + hours * 3600_000;
+    const wallet = this.channelWallet();
+    const datum = channelDatumHex({ agentKey: wallet.publicKey, agentAddress: wallet.address, expires: BigInt(expires) });
+    const ref = await wallet.open(address, lovelace, datum);
+    const ch: StoredChannel = {
+      ref: refString(ref),
+      yadaKeyHash: terms.yadaKeyHash.toLowerCase(),
+      locked: lovelace.toString(),
+      paid: "0",
+      expires,
+    };
+    this.saveChannels([...this.channels(), ch]);
+    return ch;
   }
 
-  /** Tokens are kept per Yada address, in a file only this user can read. */
-  private tokens(): Record<string, string> {
+  private channelTerms(): Promise<ChannelTerms | null> {
+    this.terms ??= this.routes().then(
+      (r) => r.channel ?? null,
+      () => null,
+    );
+    return this.terms;
+  }
+
+  private channelOn(): boolean {
+    return (this.opts.channel ?? process.env.YADA_CHANNEL?.toLowerCase() !== "off") && Boolean(this.opts.channelWallet ?? this.mnemonic());
+  }
+
+  private channelWallet(): ChannelWallet {
+    if (this.opts.channelWallet) return this.opts.channelWallet;
+    if (this.wallet) return this.wallet;
+    const mnemonic = this.mnemonic();
+    if (!mnemonic) throw new YadaError("No wallet to pay with: set AGENT_MNEMONIC (or MNEMONIC) to a funded preprod wallet.");
+    this.wallet = seedChannelWallet({
+      mnemonic,
+      accountIndex: this.opts.accountIndex ?? num(process.env.AGENT_ACCOUNT) ?? 0,
+      koiosUrl: this.opts.koiosUrl ?? KOIOS_PREPROD,
+    });
+    return this.wallet;
+  }
+
+  private channelPath(): string {
+    return this.opts.channelFile ?? process.env.YADA_CHANNEL_FILE ?? join(homedir(), ".yada", "channels.json");
+  }
+
+  /** All channels this client opened with this Yada. */
+  channels(): StoredChannel[] {
     try {
-      const path = this.creditsPath();
-      return existsSync(path) ? (JSON.parse(readFileSync(path, "utf-8")) as Record<string, string>) : {};
+      const path = this.channelPath();
+      const all = existsSync(path) ? (JSON.parse(readFileSync(path, "utf-8")) as Record<string, StoredChannel[]>) : {};
+      return all[this.baseUrl] ?? [];
     } catch {
-      return {};
+      return [];
     }
   }
 
-  private token(): string | undefined {
-    return this.held ?? this.tokens()[this.baseUrl];
-  }
-
-  private saveToken(token: string): void {
-    this.held = token;
-    const path = this.creditsPath();
+  /** Kept per Yada address, in a file only this user can read. */
+  private saveChannels(list: StoredChannel[]): void {
+    const path = this.channelPath();
+    let all: Record<string, StoredChannel[]> = {};
     try {
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, JSON.stringify({ ...this.tokens(), [this.baseUrl]: token }, null, 2) + "\n", { mode: 0o600 });
-      chmodSync(path, 0o600);
+      if (existsSync(path)) all = JSON.parse(readFileSync(path, "utf-8"));
     } catch {
-      // Not fatal: the token still works for this call; later calls may buy again.
+      /* start afresh */
     }
+    all[this.baseUrl] = list;
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify(all, null, 2) + "\n", { mode: 0o600 });
+    chmodSync(path, 0o600);
   }
 
   private mnemonic(): string | undefined {
@@ -225,7 +409,7 @@ export class Yada {
   private payingFetch(): typeof fetch {
     if (this.paying) return this.paying;
     const scheme = this.opts.scheme ?? this.cardanoScheme();
-    const maxAda = this.opts.maxAdaPerRequest ?? num(process.env.YADA_MAX_ADA) ?? 10;
+    const maxAda = this.opts.maxAdaPerRequest ?? num(process.env.YADA_MAX_ADA) ?? 3;
     const maxLovelace = String(Math.round(maxAda * 1_000_000));
     const client = x402Client.fromConfig({
       schemes: [{ network: NETWORK, client: scheme }],
@@ -290,11 +474,6 @@ function reasonOf(res: Response): string {
   } catch {
     return "";
   }
-}
-
-function leftOf(res: Response): { left: number } | null {
-  const v = res.headers.get(CREDITS_LEFT_HEADER);
-  return v === null || v === "" || Number.isNaN(Number(v)) ? null : { left: Number(v) };
 }
 
 function paymentOf(res: Response): Payment | null {

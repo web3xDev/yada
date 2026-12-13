@@ -1,8 +1,8 @@
 # Yada channel: a one-way payment channel for agents
 
-Agents pay for Yada's `/api/agent/*` routes. Today a 1 ADA x402 payment buys a
-pack of prepaid credits kept in a server file (`app/data/credits.json`). If
-that file is lost or damaged, agents lose credits they paid for.
+Agents pay for Yada's `/api/agent/*` routes. A payment on its own (x402) must
+move about 1 ADA, too much for a 0.1 ADA request; the old fix, prepaid credits
+kept in a server file, meant agents lost what they paid if that file was lost.
 
 The Yada channel moves the "tab" on-chain. In café terms: the agent leaves a
 deposit at the counter (locks ADA in the channel script); after each coffee it
@@ -123,6 +123,34 @@ A spend with no datum, or a datum that is not a `ChannelDatum`, fails.
 - Close well before `expires` (for example 1 h margin), and keep the latest
   voucher on durable storage. If the rest is under the minimum ADA an output
   needs (about 1 ADA), Yada adds its own ADA to that output.
+
+## In Yada (`app/src/channel.ts`, `agent-kit/src/channel.ts`)
+
+- **Yada's key** is account 2 of `MNEMONIC` (the default treasury), so cashed
+  vouchers land with the treasury. No deployment transaction: the script address
+  follows from the validator and that key. The free index (`GET /api/agent`)
+  publishes the key hash, the script hash, the prices and the timing rules.
+- **HTTP:** the agent sends `x-yada-channel: <tx id>#<index>` and
+  `x-yada-voucher: <total lovelace>.<signature hex>`; Yada answers with
+  `x-yada-channel-paid` and `x-yada-channel-left`. `GET /api/agent/channel` is
+  free and tells what Yada holds. A channel Yada can't see yet is answered 409;
+  a closed or nearly expired one 410.
+- **Opening checks** as above, plus: at least 5 ADA locked, and the output's
+  payment credential is this script's hash.
+- **Per request:** a voucher is stored on disk before Yada answers; if the
+  answer then fails on Yada's side, the voucher is taken back (unless a later
+  one replaced it), so the agent is not charged. Checks and the update run with
+  no await between them, so two requests can't both pass on one total.
+- **Timing:** Yada stops serving 3 h before `expires`, closes from 2 h before
+  (checked every 10 minutes), with a validity range of at most 15 minutes that
+  ends at least 2 minutes before `expires`. A channel with nothing paid is left
+  for the agent to refund. The rest output is topped up to 1.5 ADA.
+- **The agent kit** never trusts the address Yada names: it rebuilds the script
+  from the `yada_channel` validator bundled into it and Yada's key hash, and
+  refuses to lock ADA if the hash differs. Its voucher key is the payment key
+  of its wallet, so the same wallet can refund. It stops using a channel a
+  little before Yada does, or when what is left is below one request's price,
+  and opens a new one.
 
 ## Out of scope (known limits)
 

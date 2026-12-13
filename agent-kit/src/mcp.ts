@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 // yada-mcp: Yada as MCP tools, so an AI agent (Claude Desktop, Claude Code, ...)
-// can buy Yada's data and answers itself. Paid tools spend prepaid credits: the
-// first one buys a pack (10 ADA for 100 credits; yada_ask takes 30, the others 1,
-// x402 on Cardano preprod) from
-// the configured wallet and returns that transaction id.
+// can buy Yada's data and answers itself. Paid tools pay through a Yada channel:
+// the first one locks a 10 ADA deposit on Cardano preprod from the configured
+// wallet and returns that transaction id; later ones sign a voucher (0.1 ADA,
+// 3 for yada_ask) with no transaction of their own.
 import { existsSync } from "node:fs";
-
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -54,22 +53,22 @@ async function guarded(run: () => Promise<unknown>, extra?: Extra): Promise<Tool
   }
 }
 
+const ada = (lovelace: string) => Number(lovelace) / 1e6;
 const withReceipt = (p: Paid<unknown>) => ({
   ...p,
-  note: p.credits?.bought
-    ? `Bought ${p.credits.bought} prepaid credits for 10 ADA on Cardano preprod (see payment.explorer); ${p.credits.left} left.`
-    : p.credits
-      ? `Paid with prepaid credits; ${p.credits.left} left.`
-      : p.payment
-        ? "Paid on Cardano preprod, see payment.explorer."
-        : undefined,
+  note: p.channel
+    ? (p.payment ? "Opened a payment channel with Yada on Cardano preprod (see payment.explorer). " : "") +
+      `Paid through the channel: ${ada(p.channel.paid)} ADA in total so far, ${ada(p.channel.left)} ADA left.`
+    : p.payment
+      ? "Paid on Cardano preprod, see payment.explorer."
+      : undefined,
 });
 
 export function createServer(yada = new Yada()): McpServer {
   const server = new McpServer({ name: "yada", version: "0.1.0" });
-  const paidNote = (credits: number, ada: string) =>
-    ` Costs ${credits} prepaid credit${credits > 1 ? "s" : ""} (about ${ada} test ADA) per call: the first paid call buys` +
-    " 100 credits for 10 test ADA (x402 on Cardano preprod), paid automatically from the configured wallet.";
+  const paidNote = (price: string) =>
+    ` Costs ${price} test ADA per call, paid through a Yada payment channel: the first paid call locks a 10 test ADA` +
+    " deposit on Cardano preprod from the configured wallet; the unspent rest comes back to it.";
 
   server.registerTool(
     "yada_routes",
@@ -86,7 +85,7 @@ export function createServer(yada = new Yada()): McpServer {
     "yada_staking_pools",
     {
       title: "Best staking pools",
-      description: "Cardano staking pools ranked by recent return on stake (Koios data)." + paidNote(1, "0.1"),
+      description: "Cardano staking pools ranked by recent return on stake (Koios data)." + paidNote("0.1"),
       inputSchema: { count: z.number().int().min(1).max(10).default(5).describe("How many pools, 1-10") },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -97,7 +96,7 @@ export function createServer(yada = new Yada()): McpServer {
     "yada_swap_quote",
     {
       title: "Swap quote ADA to tUSDM or MIN",
-      description: "Live Minswap V2 quote for swapping ADA to tUSDM or MIN: expected output and minimum at 1% slippage." + paidNote(1, "0.1"),
+      description: "Live Minswap V2 quote for swapping ADA to tUSDM or MIN: expected output and minimum at 1% slippage." + paidNote("0.1"),
       inputSchema: {
         ada: z.number().positive().max(1_000_000).default(10).describe("ADA to swap"),
         token: z.enum(["tUSDM", "MIN"]).default("tUSDM").describe("Token to get for the ADA"),
@@ -113,7 +112,7 @@ export function createServer(yada = new Yada()): McpServer {
       title: "Ask Yada's AI",
       description:
         "Ask Yada's AI a Cardano question (staking, swaps). It looks up live data and answers in plain words. Read-only." +
-        paidNote(30, "3"),
+        paidNote("3"),
       inputSchema: { question: z.string().min(1).max(1000).describe("Your question") },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

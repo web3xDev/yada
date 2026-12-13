@@ -14,11 +14,17 @@
   and an unfair price (`yada_guard`) are each rejected by the right script.
 - **App tests** (`app/test`): the Claude tool loop (mocked), the keyless mode, the x402 402 response, and
   that paid inference only gets read-only tools and checks the question before asking for payment;
-  prepaid credits: a pack is sold for 10 ADA, a token pays each request's credits (30 for a question), a used-up or unknown token
-  gets the 402 again, a bad request or a failure gives the credit back, and only a hash is stored;
+  the Yada channel (`channel.test.ts`): a voucher for the new total pays a request, a low, replayed,
+  too high, foreign or badly signed voucher is refused, a bad request or a failure is not charged, only
+  channels that pass the opening checks are served, and due channels are cashed once with the latest voucher;
   live mode: only chat and wallet requests go to the hosted Yada, and the same request is answered locally
   when it can't be reached.
 - **Agent kit tests** (`agent-kit/test`): SDK, CLI and MCP server against a stand-in Yada server: pays on
-  402 and returns the receipt, refuses a price above the cap, explains a missing wallet; with credits it
-  buys one pack, spends it without new payments, buys again when it runs out, keeps the token between
-  runs, checks a bad request before buying, and falls back to paying per request when Yada sells no credits.
+  402 and returns the receipt, refuses a price above the cap, explains a missing wallet; with a channel it
+  opens one, pays with vouchers and no new payments, waits for Yada to see a new channel, opens another
+  when one is closed or used up, refuses a script that is not `yada_channel`, refunds after the deadline,
+  and falls back to paying per request when Yada takes no channels.
+- **Channel end-to-end on a devnet** (`agent-kit/scripts/channel-devnet.ts`, by hand; steps in the file):
+  against a Yada server on a Yaci devnet, an agent opens a real channel, pays three requests with
+  vouchers, Yada cashes the latest one before the deadline and the rest comes back, and an unused
+  channel is refunded after its deadline (and not before).
