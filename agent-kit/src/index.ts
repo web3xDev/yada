@@ -20,16 +20,27 @@ import type { SchemeNetworkClient } from "@x402/core/types";
 import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@x402/fetch";
 
 import {
+  type AgentToken,
   type ChannelRef,
   type ChannelWallet,
   channelDatumHex,
   channelScriptFor,
+  parseAgentToken,
   refString,
   scriptAddress,
   seedChannelWallet,
+  tokenChannelWallet,
 } from "./channel.js";
 
-export { type ChannelRef, type ChannelWallet, seedChannelWallet, voucherMessage } from "./channel.js";
+export {
+  type AgentToken,
+  agentTokenString,
+  type ChannelRef,
+  type ChannelWallet,
+  parseAgentToken,
+  seedChannelWallet,
+  voucherMessage,
+} from "./channel.js";
 
 export const DEFAULT_URL = "https://yada-production-84acdd8a.up.railway.app";
 export const NETWORK = "cardano:preprod";
@@ -40,8 +51,14 @@ const PAID_HEADER = "x-yada-channel-paid";
 const LEFT_HEADER = "x-yada-channel-left";
 
 export type YadaOptions = {
-  /** Where Yada runs. Default: YADA_URL, else the live Yada (https://yada-production-84acdd8a.up.railway.app). */
+  /** Where Yada runs. Default: YADA_URL, else the Yada that made the agent token, else the live Yada (https://yada-production-84acdd8a.up.railway.app). */
   baseUrl?: string;
+  /**
+   * An agent token from the Yada site ("Connect an agent"): pays from the
+   * budget its owner set there, with no mnemonic. Default: YADA_AGENT_TOKEN.
+   * Takes precedence over the mnemonic for channel payments.
+   */
+  token?: string;
   /** 24-word preprod wallet that pays. Default: AGENT_MNEMONIC, else MNEMONIC. Without it only free calls work. */
   mnemonic?: string;
   /** Account inside that wallet. Default: AGENT_ACCOUNT, else 0. */
@@ -156,19 +173,27 @@ export class Yada {
   private paying: typeof fetch | null = null;
   private wallet: ChannelWallet | null = null;
   private terms: Promise<ChannelTerms | null> | null = null;
+  /** The agent token from the Yada site, if one was given. */
+  readonly token: AgentToken | null;
   /** How long to wait for Yada to see a channel just opened (tests shorten it). */
   seeDelayMs = 5_000;
   seeTries = 60;
 
   constructor(opts: YadaOptions = {}) {
     this.opts = opts;
-    this.baseUrl = (opts.baseUrl ?? process.env.YADA_URL ?? DEFAULT_URL).replace(/\/+$/, "");
+    const token = opts.token ?? (process.env.YADA_AGENT_TOKEN || undefined);
+    try {
+      this.token = token ? parseAgentToken(token) : null;
+    } catch (e) {
+      throw new YadaError(e instanceof Error ? e.message : String(e));
+    }
+    this.baseUrl = (opts.baseUrl ?? process.env.YADA_URL ?? this.token?.url ?? DEFAULT_URL).replace(/\/+$/, "");
     this.plainFetch = opts.fetch ?? globalThis.fetch;
   }
 
   /** True when this client has a wallet (or test signer) to pay with. */
   get canPay(): boolean {
-    return Boolean(this.opts.scheme ?? this.opts.channelWallet ?? this.mnemonic());
+    return Boolean(this.opts.scheme ?? this.opts.channelWallet ?? this.token ?? this.mnemonic());
   }
 
   /** Free: what Yada sells and at what price. */
@@ -204,6 +229,7 @@ export class Yada {
 
   /** Free: what Yada holds for this client's current channel, or null when there is none. */
   async channelStatus(): Promise<{ channel: string; locked: string; paid: string; left: string; expires: number; closedTx: string | null } | null> {
+    this.rememberTokenChannel();
     const current = this.channels().find((c) => !c.retired);
     if (!current) return null;
     const res = await this.plainFetch(`${this.baseUrl}/api/agent/channel`, { headers: { [CHANNEL_HEADER]: current.ref } });
@@ -218,6 +244,13 @@ export class Yada {
    */
   async refund(): Promise<{ refunded: { channel: string; transaction: string }[]; skipped: { channel: string; reason: string }[] }> {
     const out = { refunded: [] as { channel: string; transaction: string }[], skipped: [] as { channel: string; reason: string }[] };
+    if (this.token) {
+      out.skipped.push({
+        channel: this.token.channel,
+        reason: "An agent from the Yada site never refunds itself: stop it on the site, or after its end date what is left goes back to the owner's wallet.",
+      });
+      return out;
+    }
     const all = this.channels();
     for (const c of all) {
       if (c.refundTx) continue;
@@ -257,6 +290,10 @@ export class Yada {
 
   private async payThroughChannel<T>(url: string, terms: ChannelTerms, price: bigint): Promise<Paid<T>> {
     let opened: Payment | null = null;
+    if (this.token && this.token.yadaKeyHash !== terms.yadaKeyHash.toLowerCase()) {
+      throw new YadaError("This agent token was made for another Yada (its key differs). Check YADA_URL.");
+    }
+    this.rememberTokenChannel();
     // At most twice: if Yada no longer serves our channel, open a new one and try once more.
     for (let attempt = 0; attempt < 2; attempt++) {
       const all = this.channels();
@@ -305,6 +342,15 @@ export class Yada {
       // Closed or too near its deadline (410), or Yada holds a different total than we do (402 with
       // its total): stop using this channel. Yada cashes what it holds; the rest comes back.
       const mismatch = res.status === 402 && serverPaid !== null && serverPaid !== ch.paid;
+      if (mismatch && this.token && /^\d+$/.test(serverPaid!)) {
+        // The token may be used in more than one place (a CLI and an MCP server):
+        // carry on from the total Yada holds. The voucher still can't pass the budget.
+        const fresh = this.channels();
+        const mine = fresh.find((c) => c.ref === ch!.ref);
+        if (mine) mine.paid = serverPaid!;
+        this.saveChannels(fresh);
+        continue;
+      }
       if (res.status === 410 || mismatch) {
         const fresh = this.channels();
         const mine = fresh.find((c) => c.ref === ch!.ref);
@@ -319,6 +365,11 @@ export class Yada {
 
   /** Locks ADA in a new channel to Yada and remembers it. */
   private async openChannel(terms: ChannelTerms, price: bigint): Promise<StoredChannel> {
+    if (this.token) {
+      throw new YadaError(
+        "This agent's budget is used up, stopped by its owner, or near its end date. Ask the owner to connect a new agent on the Yada site and use its token.",
+      );
+    }
     const expected = channelScriptFor(terms.yadaKeyHash);
     if (!expected) throw new YadaError("This yada-agent build has no channel validator; set YADA_CHANNEL=off to pay per request.");
     // Never trust the address Yada names: rebuild it from the validator in this package and Yada's key.
@@ -356,12 +407,26 @@ export class Yada {
   }
 
   private channelOn(): boolean {
-    return (this.opts.channel ?? process.env.YADA_CHANNEL?.toLowerCase() !== "off") && Boolean(this.opts.channelWallet ?? this.mnemonic());
+    return (
+      (this.opts.channel ?? process.env.YADA_CHANNEL?.toLowerCase() !== "off") &&
+      Boolean(this.opts.channelWallet ?? this.token ?? this.mnemonic())
+    );
+  }
+
+  /** Adds the token's channel to the remembered ones, the first time. */
+  private rememberTokenChannel(): void {
+    const t = this.token;
+    if (!t) return;
+    const all = this.channels();
+    if (all.some((c) => c.ref === t.channel)) return;
+    all.push({ ref: t.channel, yadaKeyHash: t.yadaKeyHash, locked: t.locked, paid: "0", expires: t.expires });
+    this.saveChannels(all);
   }
 
   private channelWallet(): ChannelWallet {
     if (this.opts.channelWallet) return this.opts.channelWallet;
     if (this.wallet) return this.wallet;
+    if (this.token) return (this.wallet = tokenChannelWallet(this.token));
     const mnemonic = this.mnemonic();
     if (!mnemonic) throw new YadaError("No wallet to pay with: set AGENT_MNEMONIC (or MNEMONIC) to a funded preprod wallet.");
     this.wallet = seedChannelWallet({

@@ -8,17 +8,28 @@ The Yada channel moves the "tab" on-chain. In café terms: the agent leaves a
 deposit at the counter (locks ADA in the channel script); after each coffee it
 signs a slip "my total so far is X"; when it leaves, the café cashes only the
 last slip and the rest of the deposit goes back. If the café never cashes the
-slip, the agent takes its whole deposit back after a deadline.
+slip, the whole deposit goes back to its owner after a deadline.
 
-What the agent risks: nothing it has not signed for. What Yada risks: if Yada
-loses the latest slip, or misses the deadline, Yada is not paid for that work.
+The deposit's owner (the address the rest goes back to) and the key that signs
+slips are separate. An agent with a wallet of its own uses its own address for
+both. A person can also give an agent a budget from the Yada site: their wallet
+opens the channel with their own address as owner and a fresh key, made in
+their browser, as the agent's slip key (see *Agents from the site*). Then the
+agent holds only the slip key, which can never move the deposit anywhere but
+back to the owner.
+
+What the agent risks: nothing it has not signed for. What the owner risks if
+the agent key leaks: at most the budget, in slips to Yada. What Yada risks: if
+Yada loses the latest slip, or misses the deadline, Yada is not paid for that
+work.
 
 ## Actors
 
 | Actor | Role |
 |-------|------|
-| Agent | Opens the channel, signs vouchers, takes everything back after the deadline if Yada never closes. Identified by an ed25519 key. |
-| Yada  | The payee. Serves requests, keeps the latest voucher, closes the channel before the deadline. Identified by its key hash, a parameter of the script. |
+| Agent | Signs vouchers. Identified by an ed25519 key (`agent_key`). |
+| Owner | Funds the channel and gets the rest back (`agent_address`). The agent's own wallet, or a person who opened it for an agent on the Yada site. |
+| Yada  | The payee. Serves requests, keeps the latest voucher, closes the channel before the deadline. May also send everything back early (the owner's "stop"). Identified by its key hash, a parameter of the script. |
 
 ## Assets
 
@@ -56,8 +67,8 @@ Any off-chain signer must reproduce it byte for byte.
 
 **Datum** (`ChannelDatum`, inline, set by the agent when opening):
 
-- `agent_key: VerificationKey`: the agent's 32-byte ed25519 public key.
-- `agent_address: Address`: where the rest goes on close.
+- `agent_key: VerificationKey`: the agent's 32-byte ed25519 public key (signs vouchers only).
+- `agent_address: Address`: the owner's address: where the rest goes on close, and everything on a refund.
 - `expires: Int`: deadline, POSIX milliseconds.
 
 **Redeemer:**
@@ -79,11 +90,20 @@ Any off-chain signer must reproduce it byte for byte.
      other script in the same transaction (another channel script, a
      redeploy, a rotated Yada key) can count it as its own rest: no double
      satisfaction. Rule 5 is a second guard for channels at the same script.
-- `Refund`: the agent takes the channel back. Passes only when:
-  1. `blake2b_224(agent_key)` signed the transaction.
-  2. The validity range starts after `expires` (lower bound > `expires`).
+- `Refund`: the whole channel goes back to the owner. Passes only when:
+  1. The validity range starts after `expires` (lower bound > `expires`),
+     **or** Yada's key signed the transaction (Yada gives up anything it could
+     still claim: the owner's "stop" when nothing was paid).
+  2. Exactly one input of the transaction has this script's payment
+     credential (as Claim rule 5).
+  3. One single output pays at least the whole channel value (all ADA and any
+     tokens) to exactly `agent_address`, with inline datum = this channel's
+     output reference (as Claim rule 6).
 
-  The agent chooses the outputs freely.
+  No agent signature is needed: the deposit can only go to the owner, so a
+  stolen or lost agent key can never take it or keep it locked. After the
+  deadline anyone may send it home (the owner's wallet, the agent, Yada);
+  whoever builds the transaction pays its fee from their own inputs.
 
 A spend with no datum, or a datum that is not a `ChannelDatum`, fails.
 
@@ -96,15 +116,16 @@ A spend with no datum, or a datum that is not a `ChannelDatum`, fails.
   request; Yada checks it and keeps it if it is the highest so far.
 - **Close (Claim):** Yada spends the channel UTxO with its latest voucher;
   outputs: Yada's payment (any), the rest to `agent_address` with inline datum = the channel reference. Yada pays the fee.
-- **Refund:** after `expires`, the agent spends the channel UTxO back to itself.
+- **Refund:** after `expires`, anyone spends the channel UTxO back to
+  `agent_address` (tagged). Before it, only with Yada's signature.
 
 ## Invariants
 
 1. Yada never takes more than the highest amount the agent signed for that channel.
 2. Yada never takes more than the channel holds.
-3. The agent gets back at least `locked − amount` lovelace and all tokens, in one output at its own address tagged with the channel reference.
-4. Only Yada can close with a voucher; only the agent can refund.
-5. Close and refund windows never overlap (close: before `expires`; refund: after).
+3. The owner gets back at least `locked − amount` lovelace and all tokens on a close, and everything on a refund, in one output at `agent_address` tagged with the channel reference.
+4. Only Yada can close with a voucher. A refund can only pay the owner; nobody, the agent key included, can send the deposit anywhere else.
+5. Yada can't both claim and leave the owner a refund window it controls: a claim needs a time before `expires`; a refund before `expires` needs Yada's own signature (Yada giving up its claim).
 6. A voucher for one channel is useless on any other channel.
 
 ## Yada's off-chain checks (not enforced on-chain)
@@ -144,18 +165,45 @@ A spend with no datum, or a datum that is not a `ChannelDatum`, fails.
 - **Timing:** Yada stops serving 3 h before `expires`, closes from 2 h before
   (checked every 10 minutes), with a validity range of at most 15 minutes that
   ends at least 2 minutes before `expires`. A channel with nothing paid is left
-  for the agent to refund. The rest output is topped up to 1.5 ADA.
+  to be refunded to its owner. The rest output is topped up to 1.5 ADA.
 - **The agent kit** never trusts the address Yada names: it rebuilds the script
   from the `yada_channel` validator bundled into it and Yada's key hash, and
-  refuses to lock ADA if the hash differs. Its voucher key is the payment key
-  of its wallet, so the same wallet can refund. It stops using a channel a
+  refuses to lock ADA if the hash differs. With a mnemonic, its voucher key is
+  the payment key of its wallet and its own address is the owner, so its
+  refund pays itself. It stops using a channel a
   little before Yada does, or when what is left is below one request's price,
   and opens a new one.
+
+## Agents from the site (`app/src/agents.ts`, the app's **Agents** page)
+
+A person gives an AI agent a budget without giving it a mnemonic:
+
+1. **Open.** In the browser, the page makes a fresh ed25519 key (WebCrypto);
+   only its public half goes to the server. The server builds an open
+   transaction paid by the person's wallet: `agent_key` = that key,
+   `agent_address` = the person's own address, `expires` = 30 days from now,
+   budget 5 to 1000 ADA. The person's wallet signs it.
+2. **Token.** The page shows, once, `yada_agent_` + base64url of
+   `{"v":1,"k":<key seed>,"c":<tx id>#<index>,"y":<Yada key hash>,"l":<budget lovelace>,"e":<expires ms>,"u":<Yada URL>}`.
+   The agent kit takes it as `YADA_AGENT_TOKEN` and signs vouchers for that
+   channel only, never above `l`. It never opens or refunds a channel. If the
+   token is used in two places, the kit carries on from the total Yada holds.
+3. **List.** The page lists the person's channels: the ones at the script
+   address whose `agent_address` is theirs, and the ones Yada settled.
+4. **Stop.** The person's wallet signs (CIP-30 `signData`) the text
+   `Stop my Yada agent <tx id>#<index>`. Yada checks the signature is from
+   the owner's address, marks the channel stopped (no more vouchers; no await
+   between the mark and saving it), then settles it at once: a Claim with
+   the latest voucher, or with nothing paid, a Refund signed by Yada. Yada
+   pays the fee. Replaying a stop signature can only stop the same channel
+   again, which does nothing.
 
 ## Out of scope (known limits)
 
 - One close per channel. To keep going, the agent opens a new channel; there is
   no top-up and no partial claim.
-- The agent cannot get its money back early; it waits for `expires` (or for
-  Yada to close).
+- The owner cannot take the money back early on their own; they wait for
+  `expires`, or ask Yada to stop (Yada settles at once).
+- Agents from the site: fixed 30-day end, and the agent can't start the
+  link itself (no `yada login` flow yet).
 - Preprod only. Not audited.

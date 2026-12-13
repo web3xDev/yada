@@ -463,11 +463,11 @@ function show(view) {
   for (const b of document.querySelectorAll(".menu button")) b.classList.toggle("on", b.dataset.view === view);
 }
 for (const b of document.querySelectorAll(".menu button")) b.onclick = () => show(b.dataset.view);
-// Cmd/Ctrl 1-4 switch pages; "/" jumps to the message box.
-const views = ["chat", "wallet", "activity", "rules"];
+// Cmd/Ctrl 1-5 switch pages; "/" jumps to the message box.
+const views = ["chat", "wallet", "activity", "agents", "rules"];
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
-  if ((e.metaKey || e.ctrlKey) && /^[1-4]$/.test(e.key)) {
+  if ((e.metaKey || e.ctrlKey) && /^[1-5]$/.test(e.key)) {
     e.preventDefault();
     show(views[Number(e.key) - 1]);
   } else if (e.key === "/" && !typing) {
@@ -622,6 +622,7 @@ function renderSideBalance() {
 }
 
 function renderVault() {
+  renderAgents();
   vaultBody.textContent = "";
   const b = me?.balances;
   renderRules(wallet && me ? b : null);
@@ -971,8 +972,189 @@ form.addEventListener("submit", (e) => {
   ask(text);
 });
 bindChips();
-renderVault();
 renderChats();
+
+// ------------------------------------------------------------------ agents
+
+// "Connect an agent": the person gives an AI agent a budget from their own
+// wallet. The agent's key is made here, in this browser, and never sent to
+// the server: only its public half is. The person's wallet signs one
+// transaction that locks the budget in a Yada channel whose vouchers that key
+// signs and whose rest always comes back to the person. The token shown once
+// (key + channel) goes into the agent's config as YADA_AGENT_TOKEN.
+
+const agentNew = document.getElementById("agent-new");
+const agentList = document.getElementById("agent-list");
+const hexOf = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const base64url = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const adaText = (lovelace) => `${(Number(lovelace) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })} ADA`;
+const dayText = (ms) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+let agentsLoading = 0;
+
+/** A fresh ed25519 key: its 32-byte seed and public key, hex. */
+async function newAgentKey() {
+  if (!crypto?.subtle) throw new Error("This page needs a secure (https) connection to make an agent key.");
+  let pair;
+  try {
+    pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+  } catch {
+    throw new Error("This browser can't make an Ed25519 key. Try a recent Chrome, Firefox or Safari.");
+  }
+  const pub = hexOf(await crypto.subtle.exportKey("raw", pair.publicKey));
+  // PKCS#8 for Ed25519 ends with the 32-byte seed.
+  const seed = hexOf((await crypto.subtle.exportKey("pkcs8", pair.privateKey)).slice(-32));
+  return { pub, seed };
+}
+
+function renderAgents() {
+  agentNew.textContent = "";
+  if (!wallet) {
+    const go = el("button", "btn small full", "Connect wallet");
+    go.onclick = (e) => {
+      e.stopPropagation();
+      connectBtn.click();
+    };
+    agentNew.append(el("p", "", "Connect your wallet (preprod test network) to give an agent a budget."), go);
+    agentList.textContent = "";
+    agentList.append(el("li", "none", "Connect your wallet to see your agents."));
+    return;
+  }
+  const note = el("div", "note");
+  const tell = (t) => (note.textContent = t);
+  const amount = el("input");
+  amount.type = "number";
+  amount.min = "5";
+  amount.step = "1";
+  amount.value = "20";
+  amount.setAttribute("aria-label", "Budget in ADA");
+  const go = el("button", "btn small", "Connect an agent");
+  const row = el("div", "move");
+  row.append(amount, go);
+  const out = el("div");
+  go.onclick = async () => {
+    const ada = Number(amount.value);
+    if (!(ada >= 5)) return tell("The budget must be at least 5 ADA.");
+    go.disabled = true;
+    out.textContent = "";
+    try {
+      notBusy();
+      tell("Making the agent's key in this browser…");
+      const key = await newAgentKey();
+      const open = await post("/api/me/agents/open", { wallet: wallet.ident, agentKey: key.pub, ada });
+      tell("Check your wallet and sign…");
+      const witness = await wallet.api.signTx(open.tx, true);
+      tell("Sending…");
+      const sent = await post("/api/me/submit", { tx: open.tx, witness });
+      const token = "yada_agent_" + base64url(JSON.stringify({
+        v: 1, k: key.seed, c: open.channel, y: open.yadaKeyHash, l: open.locked, e: open.expires, u: location.origin,
+      }));
+      showToken(out, token);
+      tell(`Agent connected with ${ada} ADA ✓ It's ready once the network confirms it (about a minute).`);
+      logActivity(`Connected an agent with ${ada} ADA`, sent.link);
+      for (let i = 0; i < 30; i++) {
+        await wait(6000);
+        const r = await fetch(`/api/me/tx/${sent.txHash}`).then((r) => r.json()).catch(() => ({}));
+        if (r.confirmed) break;
+      }
+      loadAgents();
+    } catch (e) {
+      tell(errorText(e));
+    } finally {
+      go.disabled = false;
+    }
+  };
+  agentNew.append(
+    el("h5", "", "Budget"),
+    el("p", "", `The agent can spend up to this much (0.1 ADA per data request, 5 per question) for 30 days. Stop it any time; whatever it hasn't spent comes back to you.`),
+    row,
+    note,
+    out,
+  );
+  loadAgents();
+}
+
+function showToken(box, token) {
+  box.textContent = "";
+  const t = el("code", "token", token);
+  const copy = el("button", "btn small", "Copy token");
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(token);
+      copy.textContent = "Copied ✓";
+    } catch {
+      copy.textContent = "Select and copy it";
+    }
+  };
+  const mcp = el("code", "token", `claude mcp add yada -e YADA_AGENT_TOKEN=<the token> -- npx -y -p yada-agent yada-mcp`);
+  box.append(
+    el("h5", "", "Your agent's token"),
+    el("p", "warn", "Shown only once: copy it now. Anyone with it can spend this agent's budget (never more), so keep it like a password."),
+    t,
+    copy,
+    el("p", "", "Put it in your agent's config as YADA_AGENT_TOKEN, instead of a wallet. For Claude Code:"),
+    mcp,
+    el("p", "", "Or the CLI: YADA_AGENT_TOKEN=… npx -p yada-agent yada staking"),
+  );
+}
+
+async function loadAgents() {
+  if (!wallet) return;
+  const mine = ++agentsLoading;
+  let list;
+  try {
+    list = (await post("/api/me/agents", { wallet: wallet.ident })).agents;
+  } catch (e) {
+    if (mine !== agentsLoading) return;
+    agentList.textContent = "";
+    agentList.append(el("li", "none", errorText(e)));
+    return;
+  }
+  if (mine !== agentsLoading) return;
+  agentList.textContent = "";
+  if (list.length === 0) agentList.append(el("li", "none", "No agents yet."));
+  for (const a of list) {
+    const li = el("li", "agent");
+    const what = el("span", "what");
+    const ended = a.state === "closed";
+    what.append(
+      el("b", "", `Agent ${a.channel.slice(0, 8)}…`),
+      el("small", "", ended
+        ? `Spent ${adaText(a.paid)} of ${adaText(a.locked)} · stopped, the rest came back to you`
+        : `Spent ${adaText(a.paid)} of ${adaText(a.locked)} · ${adaText(a.left)} left · ends ${dayText(a.expires)}`),
+    );
+    li.append(what);
+    if (a.closedTx) {
+      const l = el("a", "", "View");
+      l.href = `https://preprod.cardanoscan.io/transaction/${a.closedTx}`;
+      l.target = "_blank";
+      l.rel = "noopener";
+      li.append(l);
+    } else {
+      const stop = el("button", "btn small ghost", "Stop");
+      stop.onclick = () => stopAgent(a, stop);
+      li.append(stop);
+    }
+    agentList.append(li);
+  }
+}
+
+async function stopAgent(a, button) {
+  button.disabled = true;
+  button.textContent = "Sign in your wallet…";
+  try {
+    const message = `Stop my Yada agent ${a.channel}`;
+    const signed = await wallet.api.signData(wallet.ident.change, hexOf(new TextEncoder().encode(message)));
+    button.textContent = "Stopping…";
+    const r = await post("/api/me/agents/stop", { wallet: wallet.ident, channel: a.channel, signed });
+    logActivity(`Stopped an agent: ${adaText(r.left)} comes back to you`, r.closedTx ? `https://preprod.cardanoscan.io/transaction/${r.closedTx}` : undefined);
+    loadAgents();
+  } catch (e) {
+    button.disabled = false;
+    button.textContent = "Stop";
+    alertBanner(errorText(e));
+  }
+}
+renderVault();
 
 // ------------------------------------------------------------------ banner
 

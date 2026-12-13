@@ -29,7 +29,20 @@ output must hold), so paying a data request on its own costs 1 ADA. Instead an a
 3. Yada keeps the highest voucher (`app/data/channels.json`, `YADA_DATA_DIR`) and cashes it on-chain
    before the deadline (it checks every 10 minutes and closes from 2 hours before; it stops serving a
    channel 3 hours before). The rest goes back to the agent's address in the same transaction.
-4. If Yada never closes, the agent takes the whole deposit back after the deadline (refund).
+4. If Yada never closes, the whole deposit goes back to the owner's address after the deadline
+   (refund; anyone may send it, nobody can send it elsewhere).
+
+**Agents from the site (no mnemonic).** On the app's **Agents** page a person connects their own
+wallet, picks a budget and signs one transaction: a channel whose voucher key is a fresh key made in
+their browser and whose owner address is their own, for 30 days. The page shows a token
+(`yada_agent_...`: the key, the channel, Yada's key hash, the budget, the end date and Yada's URL)
+once; the agent kit takes it as `YADA_AGENT_TOKEN`. The server never sees the key. Routes (wallet
+mode, like `/api/me/*`): `POST /api/me/agents` lists the person's agents (read from the script
+address, plus the ones Yada settled), `POST /api/me/agents/open` builds the open transaction for an
+agent public key and a budget (5 to 1000 ADA), and `POST /api/me/agents/stop` stops one: the person's
+wallet signs `Stop my Yada agent <tx id>#<index>` (CIP-30 `signData`), Yada takes no more vouchers
+on it and settles it at once: it cashes the latest voucher, or with nothing paid signs a refund of
+everything to the owner.
 
 The agent's money never sits in a Yada file: if `channels.json` is lost, only Yada loses (it can't cash
 vouchers it no longer has). A bad request, or a failure on Yada's side, is not charged: the voucher is

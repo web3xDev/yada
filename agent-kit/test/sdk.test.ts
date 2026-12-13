@@ -1,10 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { channelScriptFor } from "../src/channel.js";
+import { agentTokenString, channelScriptFor, parseAgentToken, publicKeyOfSeed } from "../src/channel.js";
 import { voucherMessage, Yada } from "../src/index.js";
 import { type Fake, fakeScheme, startFakeYada, testWallet, TX } from "./fake-yada.js";
 
@@ -201,6 +202,67 @@ describe.skipIf(!channelScriptFor("11".repeat(28)))("SDK, paying through a Yada 
     } finally {
       fake.noChannels = false;
     }
+  });
+});
+
+describe.skipIf(!channelScriptFor("11".repeat(28)))("SDK, with an agent token from the Yada site (no mnemonic)", () => {
+  /** What the site does: the owner's wallet locks the budget for a fresh agent key. */
+  const siteAgent = (budget = 10_000_000n) => {
+    const key = randomBytes(32).toString("hex");
+    const channel = `${randomBytes(32).toString("hex")}#0`;
+    const expires = Date.now() + 30 * 86_400_000;
+    fake.chain.set(channel, { locked: budget, agentKey: publicKeyOfSeed(key), expires, datum: "" });
+    const token = agentTokenString({ key, channel, yadaKeyHash: YADA, locked: budget.toString(), expires, url: fake.base });
+    return { token, channel };
+  };
+  const YADA = "11".repeat(28);
+  const file = () => join(mkdtempSync(join(tmpdir(), "t-")), "c.json");
+
+  it("pays from the owner's budget with vouchers, using the Yada the token names", async () => {
+    const { token, channel } = siteAgent();
+    const yada = new Yada({ token, channelFile: file() });
+    expect(yada.baseUrl).toBe(fake.base);
+    expect(yada.canPay).toBe(true);
+    const r = await yada.staking(1);
+    expect(r).toMatchObject({ payment: null, channel: { channel, paid: "100000", left: "9900000" } });
+    expect((await yada.ask("q")).channel?.paid).toBe("5100000");
+    expect((await yada.channelStatus())?.paid).toBe("5100000");
+  });
+
+  it("carries on from Yada's total when the token is used in two places", async () => {
+    const { token } = siteAgent();
+    const a = new Yada({ token, channelFile: file() });
+    const b = new Yada({ token, channelFile: file() });
+    await a.staking(1);
+    expect((await b.staking(1)).channel?.paid).toBe("200000");
+    expect((await a.staking(1)).channel?.paid).toBe("300000");
+  });
+
+  it("stops at the budget and says what to do; never opens or refunds a channel", async () => {
+    const { token } = siteAgent(5_200_000n);
+    const yada = new Yada({ token, channelFile: file() });
+    await yada.ask("q"); // 5 ADA
+    await yada.staking(1); // 5.1
+    await yada.staking(1); // 5.2
+    await expect(yada.staking(1)).rejects.toThrow(/budget is used up.*Yada site/);
+    expect((await yada.refund()).refunded).toEqual([]);
+  });
+
+  it("stops when the owner stopped it on the site", async () => {
+    const { token, channel } = siteAgent();
+    const yada = new Yada({ token, channelFile: file() });
+    await yada.staking(1);
+    fake.closed.add(channel);
+    await expect(yada.staking(1)).rejects.toThrow(/stopped by its owner/);
+  });
+
+  it("refuses a damaged token, or one for another Yada", async () => {
+    expect(() => new Yada({ token: "yada_agent_nonsense" })).toThrow(/damaged/);
+    expect(() => new Yada({ token: "abc" })).toThrow(/starts with yada_agent_/);
+    const key = randomBytes(32).toString("hex");
+    const other = agentTokenString({ key, channel: `${"ab".repeat(32)}#0`, yadaKeyHash: "22".repeat(28), locked: "1", expires: 1, url: fake.base });
+    await expect(new Yada({ token: other, channelFile: file() }).staking(1)).rejects.toThrow(/another Yada/);
+    expect(parseAgentToken(other).yadaKeyHash).toBe("22".repeat(28));
   });
 });
 

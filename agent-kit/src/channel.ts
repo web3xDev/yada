@@ -9,7 +9,8 @@
 // This file holds the parts that touch keys and the chain: the voucher bytes,
 // checking Yada's channel address against the bundled validator, and a wallet
 // (from the agent's mnemonic) that opens, signs and refunds.
-import { blake2b } from "@noble/hashes/blake2.js";
+import { createPrivateKey, createPublicKey, sign } from "node:crypto";
+
 import {
   Address,
   Assets,
@@ -18,7 +19,6 @@ import {
   Data,
   Ed25519Signature,
   InlineDatum,
-  KeyHash,
   PlutusV3,
   preprod,
   PrivateKey,
@@ -114,8 +114,8 @@ export interface ChannelWallet {
   /** Locks `lovelace` at `address` with `datumHex`; resolves once on-chain, with the channel's reference. */
   open(address: string, lovelace: bigint, datumHex: string): Promise<ChannelRef>;
   /**
-   * Takes back an expired channel this wallet opened with `lovelace` and
-   * deadline `expires`. Resolves with the transaction id.
+   * Sends an expired channel this wallet opened with `lovelace` and deadline
+   * `expires` back to its own address. Resolves with the transaction id.
    */
   refund(ref: ChannelRef, script: PlutusV3.PlutusV3, expires: bigint, lovelace: bigint): Promise<string>;
 }
@@ -138,7 +138,6 @@ export function seedChannelWallet(cfg: WalletConfig): ChannelWallet {
   const key = PrivateKey.fromBech32(keysFromSeed(mnemonic, opts).paymentKey);
   const vkey = PrivateKey.toPublicKey(key);
   const publicKey = VKey.toHex(vkey);
-  const keyHash = Buffer.from(blake2b(Buffer.from(publicKey, "hex"), { dkLen: 28 })).toString("hex");
   const address = Address.toBech32(addressFromSeed(mnemonic, opts).address);
   const assembly = Client.make(chain);
   const client = (
@@ -185,17 +184,111 @@ export function seedChannelWallet(cfg: WalletConfig): ChannelWallet {
           data: Data.fromCBORHex(channelDatumHex({ agentKey: publicKey, agentAddress: address, expires })),
         }),
       });
+      // Everything goes back to the owner's address (this wallet), tagged with
+      // the channel reference: the only refund the script accepts.
       const tx = await client
         .newTx()
         .collectFrom({ inputs: [utxo], redeemer: Data.constr(1n, []) })
         .attachScript({ script })
-        .addSigner({ keyHash: KeyHash.fromHex(keyHash) })
+        .payToAddress({
+          address: Address.fromBech32(address),
+          assets: Assets.fromLovelace(lovelace),
+          datum: new InlineDatum.InlineDatum({ data: Data.constr(0n, [Data.bytearray(ref.txHash), Data.int(BigInt(ref.outputIndex))]) }),
+        })
         // Valid only after the deadline (one slot later, to be strictly after it).
         .setValidity({ from: expires + 1000n })
         .build();
       const hash = TransactionHash.toHex(await (await tx.sign()).submit());
       await wait(hash);
       return hash;
+    },
+  };
+}
+
+// ------------------------------------------------- agents from the Yada site
+
+/** The prefix of an agent token from the Yada site ("Connect an agent"). */
+export const TOKEN_PREFIX = "yada_agent_";
+
+/**
+ * What an agent token holds. The owner made it on the Yada site: their wallet
+ * locked the budget in a channel whose vouchers this key signs and whose rest
+ * goes back to the owner. The key can only sign vouchers up to the budget.
+ */
+export type AgentToken = {
+  /** The agent's ed25519 private key seed, 32 bytes hex. */
+  key: string;
+  /** The channel: `<tx id>#<output index>`. */
+  channel: string;
+  /** Yada's key hash the channel pays. */
+  yadaKeyHash: string;
+  /** The budget, in lovelace. */
+  locked: string;
+  /** The channel's end, POSIX ms. */
+  expires: number;
+  /** The Yada that made it. */
+  url?: string;
+};
+
+/** Reads an agent token, or throws why it isn't one. */
+export function parseAgentToken(text: string): AgentToken {
+  const t = text.trim();
+  if (!t.startsWith(TOKEN_PREFIX)) throw new Error(`An agent token starts with ${TOKEN_PREFIX}`);
+  let j: Record<string, unknown>;
+  try {
+    j = JSON.parse(Buffer.from(t.slice(TOKEN_PREFIX.length), "base64url").toString("utf-8"));
+  } catch {
+    throw new Error("This agent token is damaged: copy it again from the Yada site");
+  }
+  const ok =
+    j?.v === 1 &&
+    typeof j.k === "string" && /^[0-9a-f]{64}$/i.test(j.k) &&
+    typeof j.c === "string" && /^[0-9a-f]{64}#\d{1,10}$/i.test(j.c) &&
+    typeof j.y === "string" && /^[0-9a-f]{56}$/i.test(j.y) &&
+    typeof j.l === "string" && /^\d{1,20}$/.test(j.l) &&
+    typeof j.e === "number" && Number.isFinite(j.e) &&
+    (j.u === undefined || (typeof j.u === "string" && /^https?:\/\//.test(j.u)));
+  if (!ok) throw new Error("This agent token is damaged: copy it again from the Yada site");
+  return {
+    key: (j.k as string).toLowerCase(),
+    channel: (j.c as string).toLowerCase(),
+    yadaKeyHash: (j.y as string).toLowerCase(),
+    locked: j.l as string,
+    expires: j.e as number,
+    ...(j.u ? { url: j.u as string } : {}),
+  };
+}
+
+/** Writes an agent token (the Yada site does the same in the browser). */
+export function agentTokenString(t: AgentToken): string {
+  const j = { v: 1, k: t.key, c: t.channel, y: t.yadaKeyHash, l: t.locked, e: t.expires, ...(t.url ? { u: t.url } : {}) };
+  return TOKEN_PREFIX + Buffer.from(JSON.stringify(j), "utf-8").toString("base64url");
+}
+
+/** The ed25519 public key (hex) of a 32-byte seed. */
+export function publicKeyOfSeed(seedHex: string): string {
+  const priv = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(seedHex, "hex")]), format: "der", type: "pkcs8" });
+  return createPublicKey(priv).export({ format: "der", type: "spki" }).subarray(12).toString("hex");
+}
+
+const SITE_AGENT = "This agent was set up on the Yada site with a fixed budget";
+
+/**
+ * A ChannelWallet from an agent token: it signs vouchers for its one channel
+ * and nothing else. It cannot open channels (the owner does that on the site)
+ * or refund (the rest always goes back to the owner's wallet).
+ */
+export function tokenChannelWallet(t: AgentToken): ChannelWallet {
+  const priv = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(t.key, "hex")]), format: "der", type: "pkcs8" });
+  return {
+    address: "",
+    publicKey: publicKeyOfSeed(t.key),
+    signVoucher: (ref, amount) => sign(null, voucherMessage(ref, amount), priv).toString("hex"),
+    async open() {
+      throw new Error(`${SITE_AGENT}: it can't open a channel of its own`);
+    },
+    async refund() {
+      throw new Error(`${SITE_AGENT}: what is left goes back to the owner's wallet`);
     },
   };
 }

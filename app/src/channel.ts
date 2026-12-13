@@ -21,11 +21,13 @@ import {
   channelScript,
   claimParts,
   parseChannelDatum,
+  refundParts,
   voucherMessage,
 } from "yada-off-chain";
 import { buildSignSubmit, mnemonicWallet, walletInfo } from "yada-off-chain/node";
 
 import { getChain } from "./chain";
+import { UserError } from "./errors";
 
 /** The agent names its channel in this header: `<tx id>#<output index>`. */
 export const CHANNEL_HEADER = "x-yada-channel";
@@ -68,6 +70,10 @@ export type Backend = {
   fetchUtxo(ref: ChannelRef): Promise<UTxO | null>;
   /** Cash a voucher on-chain; returns the transaction id. */
   claim(utxo: UTxO, datum: ChannelDatum, amount: bigint, signature: string, until: bigint): Promise<string>;
+  /** Send the whole channel back to its owner now, signed by Yada (a "stop" with nothing to cash). */
+  refund(utxo: UTxO, datum: ChannelDatum): Promise<string>;
+  /** Every channel output at the script now. */
+  fetchAll(): Promise<UTxO[]>;
 };
 
 let backend: Promise<Backend | null> | null = null;
@@ -113,6 +119,9 @@ export function channelBackend(): Promise<Backend | null> {
             claimParts({ utxo, script: script!, datum, amount, signature, yadaKeyHash: keyHash, until }),
             payee,
           ),
+        refund: (utxo, datum) =>
+          buildSignSubmit(c.network, c.provider, refundParts({ utxo, script: script!, datum, yadaKeyHash: keyHash }), payee),
+        fetchAll: () => c.provider.fetchAddressUTxOs(channelAddress(script!, c.env.networkId)),
       };
     } catch (e) {
       console.warn("[channel] channels are off:", e instanceof Error ? e.message : e);
@@ -133,8 +142,10 @@ type Entry = {
   /** The highest total the agent signed for, and its signature ("0" and "" before the first request). */
   amount: string;
   signature: string;
-  /** Set once Yada has cashed it. */
+  /** Set once Yada has cashed it (or, after a stop with nothing to cash, sent it all back). */
   closedTx?: string;
+  /** Set when the owner stopped it on the site: Yada takes no more vouchers. */
+  stopped?: boolean;
 };
 
 let store: Record<string, Entry> | null = null;
@@ -263,6 +274,7 @@ export async function charge(refHeader: string | null, voucherHeader: string | n
   // From here to save() there is no await: two requests on one channel can't both pass.
   const e = load()[k];
   const headers = (amount: string) => ({ [PAID_HEADER]: amount, [LEFT_HEADER]: (BigInt(e.locked) - BigInt(amount)).toString() });
+  if (e.stopped) return refuse(410, "This channel was stopped by its owner.");
   if (e.closedTx) return refuse(410, "This channel is closed. Open a new one.");
   if (Date.now() >= Number(e.expires) - timings().stopServingMinutes * 60_000) return refuse(410, "This channel is too close to its deadline. Open a new one.");
   const needed = BigInt(e.amount) + price;
@@ -311,8 +323,108 @@ export function channelStatus(refHeader: string | null):
       left: (BigInt(e.locked) - BigInt(e.amount)).toString(),
       expires: Number(e.expires),
       closedTx: e.closedTx ?? null,
+      stopped: Boolean(e.stopped),
     },
   };
+}
+
+// ------------------------------------------------- the owner's agents (site)
+
+/** One agent (channel) of an owner, as the site lists it. Amounts are lovelace strings. */
+export type OwnedChannel = {
+  channel: string;
+  agentKey: string;
+  locked: string;
+  paid: string;
+  left: string;
+  expires: number;
+  /** open: usable; stopped: stopping or stopped; closed: settled on-chain. */
+  state: "open" | "stopped" | "closed";
+  closedTx: string | null;
+};
+
+const entryOf = (k: string, e: Entry): OwnedChannel => ({
+  channel: k,
+  agentKey: e.agentKey,
+  locked: e.locked,
+  paid: e.amount,
+  left: (BigInt(e.locked) - BigInt(e.amount)).toString(),
+  expires: Number(e.expires),
+  state: e.closedTx ? "closed" : e.stopped ? "stopped" : "open",
+  closedTx: e.closedTx ?? null,
+});
+
+/**
+ * The channels whose rest and refund go to `owner`: the ones on-chain now
+ * (read from the script address, so a channel shows up as soon as it is
+ * open), and the ones Yada closed, newest first.
+ */
+export async function ownerChannels(owner: string): Promise<OwnedChannel[]> {
+  const b = await channelBackend();
+  if (!b) return [];
+  const out = new Map<string, OwnedChannel>();
+  const store = load();
+  for (const u of await b.fetchAll().catch(() => [] as UTxO[])) {
+    const datum = u.output.plutusData ? parseChannelDatum(u.output.plutusData, b.networkId) : null;
+    if (!datum || datum.agentAddress !== owner) continue;
+    const k = key(u.input);
+    const locked = u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0";
+    out.set(
+      k,
+      store[k]
+        ? entryOf(k, store[k])
+        : { channel: k, agentKey: datum.agentKey, locked, paid: "0", left: locked, expires: Number(datum.expires), state: "open", closedTx: null },
+    );
+  }
+  for (const [k, e] of Object.entries(store)) if (e.agentAddress === owner && !out.has(k)) out.set(k, entryOf(k, e));
+  return [...out.values()].sort((a, b) => b.expires - a.expires);
+}
+
+/**
+ * The owner's "stop": Yada takes no more vouchers on this channel and settles
+ * it now. With something paid, Yada cashes its latest voucher (the rest goes
+ * back to the owner); with nothing paid, Yada signs a refund of everything.
+ * The caller has checked that `owner` really asked (a wallet signature).
+ */
+export async function stopChannel(owner: string, refText: string): Promise<OwnedChannel> {
+  const b = await channelBackend();
+  if (!b) throw new UserError("This Yada does not accept agents yet.", 503);
+  const ref = parseRef(refText);
+  if (!ref) throw new UserError("Unknown agent.");
+  const k = key(ref);
+  let e = load()[k];
+  if (e && e.agentAddress !== owner) throw new UserError("This agent isn't yours.");
+  if (e?.closedTx) return entryOf(k, e);
+  const utxo = await b.fetchUtxo(ref);
+  if (!utxo) throw new UserError("Yada can't see this agent's deposit on-chain. It may already be settled.");
+  const datum = utxo.output.plutusData ? parseChannelDatum(utxo.output.plutusData, b.networkId) : null;
+  if (!datum || datum.agentAddress !== owner) throw new UserError("This agent isn't yours.");
+  if (!e) {
+    // Never used: keep a record so the list can show how it ended.
+    e = load()[k] ??= {
+      agentKey: datum.agentKey,
+      agentAddress: datum.agentAddress,
+      expires: datum.expires.toString(),
+      locked: utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0",
+      amount: "0",
+      signature: "",
+    };
+  }
+  // No await between here and save(): no voucher can slip in after the stop.
+  e.stopped = true;
+  save();
+  const now = Date.now();
+  const expires = Number(e.expires);
+  // A claim must end at least 2 minutes before the deadline; past that, Yada gives the rest up.
+  if (e.amount !== "0" && now + 5 * 60_000 < expires) {
+    const until = BigInt(Math.min(now + 15 * 60_000, expires - 2 * 60_000));
+    e.closedTx = await b.claim(utxo, datum, BigInt(e.amount), e.signature, until);
+  } else {
+    e.closedTx = await b.refund(utxo, datum);
+  }
+  save();
+  console.log(`[channel] ${k} stopped by its owner: ${e.closedTx}`);
+  return entryOf(k, e);
 }
 
 // ---------------------------------------------------------------- closing

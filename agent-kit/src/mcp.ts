@@ -3,7 +3,9 @@
 // can buy Yada's data and answers itself. Paid tools pay through a Yada channel:
 // the first one locks a 10 ADA deposit on Cardano preprod from the configured
 // wallet and returns that transaction id; later ones sign a voucher (0.1 ADA,
-// 5 for yada_ask) with no transaction of their own.
+// 5 for yada_ask) with no transaction of their own. With an agent token from
+// the Yada site (YADA_AGENT_TOKEN) there is no wallet: vouchers come out of
+// the budget the owner set there.
 import { existsSync } from "node:fs";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -67,8 +69,10 @@ const withReceipt = (p: Paid<unknown>) => ({
 export function createServer(yada = new Yada()): McpServer {
   const server = new McpServer({ name: "yada", version: "0.1.0" });
   const paidNote = (price: string) =>
-    ` Costs ${price} test ADA per call, paid through a Yada payment channel: the first paid call locks a 10 test ADA` +
-    " deposit on Cardano preprod from the configured wallet; the unspent rest comes back to it.";
+    yada.token
+      ? ` Costs ${price} test ADA per call, paid from the budget the owner gave this agent on the Yada site.`
+      : ` Costs ${price} test ADA per call, paid through a Yada payment channel: the first paid call locks a 10 test ADA` +
+        " deposit on Cardano preprod from the configured wallet; the unspent rest comes back to it.";
 
   server.registerTool(
     "yada_routes",

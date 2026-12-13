@@ -32,8 +32,12 @@ of the deposit comes back to your wallet; if Yada never does, "yada refund" take
 back after the deadline. Channels are remembered in ~/.yada/channels.json (YADA_CHANNEL_FILE);
 YADA_CHANNEL=off turns them off.
 
-Wallet: AGENT_MNEMONIC (or MNEMONIC), account AGENT_ACCOUNT (default 0). Read from the
-environment or a .env file in the current folder.`;
+Paying with no mnemonic: YADA_AGENT_TOKEN, a token from "Connect an agent" on the Yada
+site. Its owner's wallet locked a budget there; this agent can only spend up to it, the rest
+always goes back to the owner, and the owner can stop it at any time.
+
+Wallet: YADA_AGENT_TOKEN, else AGENT_MNEMONIC (or MNEMONIC), account AGENT_ACCOUNT (default 0).
+Read from the environment or a .env file in the current folder.`;
 
 export async function main(argv: string[], out = console.log): Promise<number> {
   const args = [...argv];

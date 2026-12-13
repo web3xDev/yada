@@ -151,7 +151,7 @@ fn refund_tx(signer: ByteArray, from: Int) -> Transaction {
   Transaction {
     ..placeholder,
     inputs: [channel_input(ref_a1(), assets.from_lovelace(locked))],
-    outputs: [pay(agent_address(), locked)],
+    outputs: [rest(agent_address(), locked)],
     extra_signatories: [signer],
     validity_range: interval.after(from),
   }
@@ -440,6 +440,24 @@ test claim_with_other_yada_key_fails() {
 
 // -------------------------------------------------------- refund attacks
 
+test refund_by_yada_before_deadline_passes() {
+  // Yada gives up its claim and sends everything home early ("stop").
+  let t = Transaction {
+    ..refund_tx(yada_key, 0),
+    validity_range: interval.between(expires - 10, expires - 1),
+  }
+  refund(t)
+}
+
+test refund_by_yada_before_deadline_to_yada_fails() {
+  let t = Transaction {
+    ..refund_tx(yada_key, 0),
+    validity_range: interval.between(expires - 10, expires - 1),
+    outputs: [rest(key_address(yada_key), locked)],
+  }
+  !refund(t)
+}
+
 test refund_before_deadline_fails() {
   let t = Transaction {
     ..refund_tx(blake2b_224(agent_vk), 0),
@@ -460,12 +478,63 @@ test refund_with_open_validity_fails() {
   !refund(t)
 }
 
-test refund_by_yada_fails() {
-  !refund(refund_tx(yada_key, expires + 1))
+test refund_by_anyone_to_owner_passes() {
+  // No signature needed: it can only go to the owner.
+  and {
+    refund(refund_tx(yada_key, expires + 1)),
+    refund(refund_tx(blake2b_224(thief_vk), expires + 1)),
+    refund(
+      Transaction { ..refund_tx(yada_key, expires + 1), extra_signatories: [] },
+    ),
+  }
 }
 
-test refund_by_thief_fails() {
-  !refund(refund_tx(blake2b_224(thief_vk), expires + 1))
+test refund_by_agent_key_to_thief_fails() {
+  // The main attack: a stolen agent key tries to send the deposit elsewhere.
+  let t = Transaction {
+    ..refund_tx(blake2b_224(agent_vk), expires + 1),
+    outputs: [rest(key_address(thief_key_hash), locked)],
+  }
+  !refund(t)
+}
+
+test refund_untagged_to_owner_fails() {
+  let t = Transaction {
+    ..refund_tx(blake2b_224(agent_vk), expires + 1),
+    outputs: [pay(agent_address(), locked)],
+  }
+  !refund(t)
+}
+
+test refund_short_fails() {
+  let t = Transaction {
+    ..refund_tx(blake2b_224(agent_vk), expires + 1),
+    outputs: [
+      rest(agent_address(), locked - 1),
+      pay(key_address(thief_key_hash), 1),
+    ],
+  }
+  !refund(t)
+}
+
+test refund_keeping_tokens_fails() {
+  let value = assets.add(assets.from_lovelace(locked), token_policy, "T", 5)
+  let t = Transaction {
+    ..refund_tx(blake2b_224(agent_vk), expires + 1),
+    inputs: [channel_input(ref_a1(), value)],
+  }
+  !refund(t)
+}
+
+test refund_two_channels_with_one_output_fails() {
+  let t = Transaction {
+    ..refund_tx(blake2b_224(agent_vk), expires + 1),
+    inputs: [
+      channel_input(ref_a1(), assets.from_lovelace(locked)),
+      channel_input(ref_a2(), assets.from_lovelace(locked)),
+    ],
+  }
+  !refund(t)
 }
 
 // --------------------------------------------------------------- properties

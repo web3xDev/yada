@@ -40,6 +40,14 @@ export default function App() {
             <span>Activity</span>
             <small aria-hidden="true">Activity</small>
           </button>
+          <button data-view="agents">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="8" width="14" height="11" rx="3" />
+              <path d="M12 4v4M9 13h.01M15 13h.01" />
+            </svg>
+            <span>Agents</span>
+            <small aria-hidden="true">Agents</small>
+          </button>
           <button data-view="rules">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />
@@ -136,6 +144,20 @@ export default function App() {
           <p className="lead">Every move you confirmed, newest first.</p>
           <div className="card">
             <ul id="activity" />
+          </div>
+        </div>
+      </section>
+      <section className="page" id="page-agents">
+        <div className="in">
+          <h2>Connect an agent</h2>
+          <p className="lead">
+            Give an AI agent (Claude, a script, any MCP client) a budget to pay for Yada&apos;s data, without giving it
+            your wallet. It can spend only up to the budget; what it doesn&apos;t spend comes back to you.
+          </p>
+          <div className="card" id="agent-new" />
+          <div className="card">
+            <h5>Your agents</h5>
+            <ul id="agent-list" />
           </div>
         </div>
       </section>

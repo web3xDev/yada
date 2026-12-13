@@ -1,7 +1,7 @@
 import { mConStr0, mConStr1, serializeData } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { channelDatumToData, parseChannelDatum, voucherMessage } from "./channel.js";
+import { channelAddress, channelDatumToData, channelScript, parseChannelDatum, refundParts, voucherMessage } from "./channel.js";
 
 describe("voucherMessage", () => {
   it("matches the on-chain test vector byte for byte", () => {
@@ -43,5 +43,29 @@ describe("parseChannelDatum", () => {
     expect(parseChannelDatum(serializeData(pointer), 0)).toBeNull();
     expect(parseChannelDatum("d87980", 0)).toBeNull();
     expect(parseChannelDatum("zz", 0)).toBeNull();
+  });
+});
+
+describe("refundParts", () => {
+  const owner = "addr_test1vqxk6e7cnpk778hdqlnw84ar4wtwqzldwyace9p2kjgqldcmrx7ag";
+  const datum = { agentKey: "ab".repeat(32), agentAddress: owner, expires: 1_000_000n };
+  const script = channelScript("0a".repeat(28));
+  const utxo = {
+    input: { txHash: "a1".repeat(32), outputIndex: 0 },
+    output: { address: channelAddress(script, 0), amount: [{ unit: "lovelace", quantity: "10000000" }] },
+  };
+
+  it("sends the whole channel to the owner, tagged, after the deadline", () => {
+    const parts = refundParts({ utxo, script, datum, from: 1_000_001n });
+    const out = JSON.stringify(parts, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+    expect(out).toContain(owner);
+    expect(out).toContain("10000000");
+    expect(out).toContain("a1".repeat(32));
+  });
+
+  it("refuses a refund that could start at or before the deadline, unless Yada signs", () => {
+    expect(() => refundParts({ utxo, script, datum, from: 1_000_000n })).toThrow();
+    expect(() => refundParts({ utxo, script, datum })).toThrow();
+    expect(refundParts({ utxo, script, datum, yadaKeyHash: "0a".repeat(28) })).toHaveLength(3);
   });
 });

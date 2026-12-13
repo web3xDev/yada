@@ -13,6 +13,7 @@ import {
   channelRefToData,
   channelScript,
   claimRedeemer,
+  refundParts,
   refundRedeemer,
   voucherMessage,
 } from "./channel.js";
@@ -51,7 +52,7 @@ function rawKey() {
 
 describe.skipIf(!canRun)("Yada channel on a Yaci devnet", () => {
   it(
-    "Yada closes with the latest voucher, the agent refunds after the deadline, cheats fail",
+    "Yada closes with the latest voucher, the deposit goes home after the deadline, cheats fail",
     async () => {
       const provider = new YaciProvider(indexerUrl, adminUrl);
       const env: YadaEnv = {
@@ -226,20 +227,37 @@ describe.skipIf(!canRun)("Yada channel on a Yaci devnet", () => {
         ),
       );
       expect(results["Yada refunds the short channel to itself"]).toBe("rejected");
+      await attempt("the agent key refunds the short channel to someone else", () =>
+        buildSignSubmit(
+          network,
+          provider,
+          [
+            guard.pubKey({ keyHash: A.keyHash }),
+            validity({ from: BigInt(Date.now() - 2_000) }),
+            spend.plutus({ utxo: short, script, redeemer: { data: refundRedeemer() } }),
+            output({ address: Y.address, value: lovelace(10_000_000n), datum: { type: "inline", data: channelRefToData(ref(short)) } }),
+          ],
+          agent,
+        ),
+      );
+      expect(results["the agent key refunds the short channel to someone else"]).toBe("rejected");
+      // Anyone may send it home: here Yada builds and pays for the refund to the owner.
       const refundTx = await buildSignSubmit(
         network,
         provider,
-        [
-          guard.pubKey({ keyHash: A.keyHash }),
-          validity({ from: BigInt(Date.now() - 2_000) }),
-          spend.plutus({ utxo: short, script, redeemer: { data: refundRedeemer() } }),
-        ],
-        agent,
+        refundParts({
+          utxo: short,
+          script,
+          datum: { agentKey: agentKey.vk, agentAddress: A.address, expires: shortExpires },
+          from: BigInt(Date.now() - 2_000),
+        }),
+        yada,
       );
+      expect(lovelaceOf(await outputAt(provider, refundTx, A.address))).toBe(10_000_000n);
       expect(refundTx).toMatch(/^[0-9a-f]{64}$/);
 
       console.log(`channel script ${hash}`);
-      console.log(JSON.stringify({ ...results, "honest close": claimTx, "agent refund": refundTx }, null, 2));
+      console.log(JSON.stringify({ ...results, "honest close": claimTx, "refund to owner": refundTx }, null, 2));
     },
     10 * 60_000,
   );
