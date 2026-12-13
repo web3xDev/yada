@@ -436,7 +436,6 @@ function show(view) {
   document.body.dataset.view = view;
   document.body.classList.remove("menu-open");
   for (const b of document.querySelectorAll(".menu button")) b.classList.toggle("on", b.dataset.view === view);
-  if (view === "chat") input.focus();
 }
 for (const b of document.querySelectorAll(".menu button")) b.onclick = () => show(b.dataset.view);
 // Cmd/Ctrl 1-4 switch pages; "/" jumps to the message box.
@@ -1003,4 +1002,3 @@ setTimeout(() => {
   }
 }, 600);
 updateBanner();
-input.focus();
