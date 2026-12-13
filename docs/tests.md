@@ -7,6 +7,14 @@
   receiver or refund address, agent as canceller, unfair or zero minimum, too high batcher fee, missing or
   fake pool, a genuine pool of another pair (one that holds the order's LP token), fee above the cap, payment to a stranger, token theft, changed wallet state. Property tests check
   that any payment to a stranger fails and that slippage passes inside the window and fails outside it.
+- **Channel validator tests** (`on-chain/validators/yada_channel.test.ak`): 38 unit and property tests.
+  Accepted: Yada claims with the latest voucher and the rest goes back to the agent (with its tokens), the
+  agent refunds after the deadline. Rejected: a claim without Yada's signature, with a voucher of another
+  channel or a raised amount, more than locked, a short rest or a rest paid to someone else, a claim at or
+  after the deadline, a refund before it or by anyone but the agent, and two channels sharing one rest.
+- **Channel end-to-end on a devnet** (`off-chain/src/channel.integration.test.ts`, run by `just test`):
+  real channels are opened, Yada closes one with the latest signed voucher and the rest goes back, another
+  is refunded after its deadline, and cheating transactions are rejected by the script.
 - **Off-chain unit tests** (`off-chain/src/yada.test.ts`): quotes, minimums, fees, datums.
 - **Devnet end-to-end test** (`off-chain/src/yada.integration.test.ts`, run by `just test`): deploys the
   wallet on a fresh Yaci devnet with stand-in Minswap scripts, then checks that a fair swap and a payment
@@ -28,7 +36,7 @@
   opens one, pays with vouchers and no new payments, waits for Yada to see a new channel, opens another
   when one is closed or used up, refuses a script that is not `yada_channel`, refunds after the deadline,
   and falls back to paying per request when Yada takes no channels.
-- **Channel end-to-end on a devnet** (`agent-kit/scripts/channel-devnet.ts`, by hand; steps in the file):
+- **Channel end-to-end through the app** (`agent-kit/scripts/channel-devnet.ts`, by hand; steps in the file):
   against a Yada server on a Yaci devnet, an agent opens a real channel, pays three requests with
   vouchers, Yada cashes the latest one before the deadline and the rest comes back, and an unused
   channel is refunded after its deadline (and not before).
