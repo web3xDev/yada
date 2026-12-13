@@ -8,10 +8,12 @@
   fake pool, a genuine pool of another pair (one that holds the order's LP token), fee above the cap, payment to a stranger, token theft, changed wallet state. Property tests check
   that any payment to a stranger fails and that slippage passes inside the window and fails outside it.
 - **Channel validator tests** (`on-chain/validators/yada_channel.test.ak`): 44 unit and property tests.
-  Accepted: Yada claims with the latest voucher and the rest goes back to the agent (with its tokens), the
-  agent refunds after the deadline. Rejected: a claim without Yada's signature, with a voucher of another
-  channel or a raised amount, more than locked, a short rest or a rest paid to someone else, a claim at or
-  after the deadline, a refund before it or by anyone but the agent, and two channels sharing one rest.
+  Accepted: Yada claims with the latest voucher and the rest goes back to the owner (with its tokens);
+  anyone refunds everything to the owner after the deadline; Yada refunds early (an owner's stop).
+  Rejected: a claim without Yada's signature, with a voucher of another channel or a raised amount, more
+  than locked, a short rest or a rest paid to someone else, a claim at or after the deadline, a refund
+  before it without Yada's signature, a refund to anyone but the owner (even by the agent key), an untagged
+  or short refund, and two channels sharing one rest.
 - **Channel end-to-end on a devnet** (`off-chain/src/channel.integration.test.ts`, run by `just test`):
   real channels are opened, Yada closes one with the latest signed voucher and the rest goes back, another
   is refunded after its deadline, and cheating transactions are rejected by the script.

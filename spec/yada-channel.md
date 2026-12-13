@@ -130,8 +130,8 @@ A spend with no datum, or a datum that is not a `ChannelDatum`, fails.
 
 ## Yada's off-chain checks (not enforced on-chain)
 
-- On open: the datum is well formed, `agent_key` is 32 bytes (otherwise the
-  agent can never refund), `agent_address` has 28-byte credentials and no
+- On open: the datum is well formed, `agent_key` is 32 bytes (otherwise no
+  voucher can ever be checked), `agent_address` has 28-byte credentials and no
   Pointer stake credential (otherwise no output can ever match it and Yada can
   only claim the full amount), the channel holds **only ADA** (a channel
   stuffed with many tokens could make a claim too big or too costly to run,

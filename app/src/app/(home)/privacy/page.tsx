@@ -36,8 +36,9 @@ const SECTIONS: LegalSection[] = [
           our server, linked to your wallet address. This is the same public data that is on the blockchain.
         </li>
         <li>
-          <b>Your IP address.</b> It is kept in memory for up to an hour to limit how many messages can be sent, and
-          our hosting provider may keep it in its request logs.
+          <b>Your IP address.</b> It is used to limit how many messages and transactions can be sent: kept in memory
+          for up to an hour, and with today&rsquo;s free-plan counts on our server until midnight UTC. Our hosting
+          provider may also keep it in its request logs.
         </li>
         <li>
           <b>Agent API payments.</b> For agents that pay through a payment channel, we store the channel&rsquo;s

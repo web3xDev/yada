@@ -408,7 +408,7 @@ export default function Home() {
             <img src="img/rest.webp" alt="Yada relaxing on a cloud" width="960" height="720" loading="lazy" decoding="async" />
             <h2>Cardano, as easy as a chat.</h2>
             <p style={{ color: "var(--muted)", fontSize: 18 }}>
-              Swap, stake and earn in plain words. Try it free on testnet.
+              Swap, stake and earn in plain words. Free to start, on testnet.
             </p>
             <a className="btn" href="/app">
               Open the app <span className="arr">&rarr;</span>
