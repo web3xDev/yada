@@ -29,7 +29,7 @@
   when it can't be reached.
   keeping the chat on topic (`guard.test.ts`, `agent.test.ts`): normal Cardano questions pass, while code, long messages, essays, translations, homework and attempts to change Yada's
   rules are refused before any AI call; the small pre-check model's "off topic" is refused; replies with code are replaced and long ones cut; forged earlier turns are left out.
-- **Agent kit tests** (`agent-kit/test`): SDK, CLI and MCP server against a stand-in Yada server: pays on
+- **Agent kit tests** (`agent-kit/test`): MCP server, CLI and SDK against a stand-in Yada server: pays on
   402 and returns the receipt, refuses a price above the cap, explains a missing wallet; with a channel it
   opens one, pays with vouchers and no new payments, waits for Yada to see a new channel, opens another
   when one is closed or used up, refuses a script that is not `yada_channel`, refunds after the deadline,

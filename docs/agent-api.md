@@ -53,7 +53,7 @@ request with x402. `YADA_CHANNEL=off` turns channels off.
 If a paid question fails after its x402 payment went through, the answer carries a one-time
 `retry` ticket: send it in `x-yada-retry` to ask again without paying.
 
-## Agent kit: SDK, CLI and MCP server (`agent-kit/`)
+## Agent kit: MCP server, CLI and SDK (`agent-kit/`)
 
 So other AI agents can buy from Yada in one step, `agent-kit/` pays through a Yada channel by default:
 the first paid call locks 10 ADA (`YADA_CHANNEL_ADA`) for 72 hours (`YADA_CHANNEL_HOURS`), later calls
@@ -66,12 +66,10 @@ passed and that Yada did not close. When a Yada takes no channels, or with `YADA
 instead: in ADA only and never more than 5 ADA per payment (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
 `AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default: the live Yada, `https://yada-production-84acdd8a.up.railway.app`; use `http://localhost:5173` for a local one).
 
-```ts
-import { Yada } from "yada-agent";
-const yada = new Yada();
-const { data, payment, channel } = await yada.staking(3); // also: quote(10), ask("..."), routes()
-console.log(data.pools, payment?.explorer, channel?.left); // also: channelStatus(), refund()
-```
+MCP server (tools `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_ask`), for example in
+Claude Code: `claude mcp add yada -e YADA_URL=http://localhost:5173 -e AGENT_MNEMONIC="..." -- node agent-kit/dist/mcp.js`
+(after `just build`). The first paid call takes about 20 to 60 seconds while the channel lands in a
+block; later ones answer right away.
 
 ```bash
 just -f agent-kit/Justfile cli staking 3                 # or: yada staking 3 (after npm link)
@@ -79,13 +77,15 @@ just -f agent-kit/Justfile cli quote 25
 just -f agent-kit/Justfile cli ask "Which pool has the best return?"
 ```
 
-MCP server (tools `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_ask`), for example in
-Claude Code: `claude mcp add yada -e YADA_URL=http://localhost:5173 -e AGENT_MNEMONIC="..." -- node agent-kit/dist/mcp.js`
-(after `just build`). The first paid call takes about 20 to 60 seconds while the channel lands in a
-block; later ones answer right away.
+```ts
+import { Yada } from "yada-agent";
+const yada = new Yada();
+const { data, payment, channel } = await yada.staking(3); // also: quote(10), ask("..."), routes()
+console.log(data.pools, payment?.explorer, channel?.left); // also: channelStatus(), refund()
+```
 
 `just -f agent-kit/Justfile e2e` is the real end-to-end check: with Yada running (`just frontend`), the
-SDK, the CLI and the MCP server each buy every paid route with a real preprod payment, and each payment
+MCP server, the CLI and the SDK each buy every paid route with a real preprod payment, and each payment
 is looked up on-chain. If Yada refuses a payment at its check (Koios can lag right after an earlier
 payment, so the wallet may pick a coin that is already spent), the kit waits 15 seconds and signs once more.
 
