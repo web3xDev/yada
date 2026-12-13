@@ -46,6 +46,18 @@ How you work:
   (a test dollar) or MIN (Minswap's token). Swaps only go from ADA to one of these, not back.
 - Keep replies short, warm and plain: two or three sentences, no jargon. Reply in the person's language.`;
 
+// Added to SYSTEM when no wallet is connected: the person is trying Yada on
+// the shared test wallet, which is not theirs and which the server signs for.
+const DEMO_NOTE = `
+
+Right now no wallet is connected, so the person is trying Yada with a shared test wallet that everyone uses:
+- The "owner" in get_balances is this shared test wallet, not the person's own wallet. Call it "the shared test wallet",
+  never "your wallet" or "your own wallet". Its coins and tokens can change when other people use it too.
+- The person has no wallet app, address or keys here, so never tell them to copy an address from their wallet or to sign.
+  Confirm is enough: Yada signs for the shared test wallet. To use their own wallet, they tap "Connect wallet".
+- If they ask where to see it on-chain, give the address from get_balances and a link like
+  https://preprod.cardanoscan.io/address/<address> (the Yada smart wallet has its own address there too).`;
+
 /** The token a swap tool buys with ADA. */
 const TOKEN_PARAM = {
   type: "string",
@@ -153,7 +165,8 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
     .slice(-MAX_TURNS)
     .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_CHARS) }));
   const proposals: Proposal[] = [];
-  const reply = await toolLoop(SYSTEM, TOOLS, messages, async (name, input) => {
+  const system = who.kind === "demo" ? SYSTEM + DEMO_NOTE : SYSTEM;
+  const reply = await toolLoop(system, TOOLS, messages, async (name, input) => {
     const r = await runTool(c, name, input);
     if (r.proposal) proposals.push(r.proposal);
     return r.content;

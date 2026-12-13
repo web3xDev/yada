@@ -468,3 +468,7 @@
       .folded .acct-menu { left: 100px; bottom: 14px; }
       .folded .picker { left: 100px; bottom: 14px; }
     }
+
+    /* Yada's replies: **bold** and links from the reply text (built as text nodes in app.js). */
+    .msg.yada strong { font-weight: 650; }
+    .msg.yada a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
