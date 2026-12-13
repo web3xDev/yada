@@ -24,7 +24,7 @@
   .btn:not(.ghost){box-shadow:0 1px 2px rgba(13,27,61,.14),inset 0 1px 0 rgba(255,255,255,.22)}
   .btn .arr{display:inline-block;transition:transform .35s cubic-bezier(.2,.8,.2,1);transform-origin:center}
   .btn:hover .arr{transform:scale(1.2)}
-  .btn:not(.ghost):hover{box-shadow:0 4px 10px -4px rgba(13,27,61,.25),inset 0 1px 0 rgba(255,255,255,.22)}
+  .btn:not(.ghost):hover{box-shadow:var(--btn-hover-shadow)}
   .nav{transition:none}
   /* Navbar: the frosted capsule keeps one steady layer of its own. Without it, Chrome
      sometimes redraws the blur behind the bar while a link fades in, and the hover flashes. */
@@ -129,15 +129,15 @@
   @media(prefers-reduced-motion:reduce){.nav-drop:not([hidden]){animation:none}.nav-toggle span{transition:none}}
   /* One hover for every landing button: lift 1px, colour deepens, shadow grows, arrow
      slides right. Same timing everywhere. The navbar "Open app" keeps no lift (see above). */
-  .btn,.plan-btn{transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .2s,color .2s,box-shadow .2s}
+  .btn,.plan-btn{transition:transform var(--btn-dur) var(--btn-ease),background-color var(--btn-dur),color var(--btn-dur),box-shadow var(--btn-dur)}
   .nav .btn:hover{transform:none}
   .btn .arr,.spec .arr{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
   .btn:hover .arr,.spec:hover .arr{transform:translateX(3px) scale(1.2)}
   .btn.ghost:hover{color:var(--blue-deep);box-shadow:0 24px 50px -18px rgba(20,60,140,.32)}
   .plan-btn:not(.off){box-shadow:0 1px 2px rgba(13,27,61,.14),inset 0 1px 0 rgba(255,255,255,.22)}
-  .plan-btn:not(.off):hover{transform:translateY(-1px);background:var(--blue-deep);box-shadow:0 4px 10px -4px rgba(13,27,61,.25),inset 0 1px 0 rgba(255,255,255,.22)}
+  .plan-btn:not(.off):hover{transform:var(--btn-lift);background:var(--blue-deep);box-shadow:var(--btn-hover-shadow)}
   .plan.hot .plan-btn:hover{background:#eaf4ff}
   .panel.chat-play>.btn.confirm{transition:opacity .243s ease,transform .309s cubic-bezier(.22,.9,.25,1),background-color .2s,box-shadow .2s}
-  .panel.chat-play>.btn.confirm.in:hover,.panel:not(.chat-play)>.btn.confirm:hover{transform:translateY(-1px)}
+  .panel.chat-play>.btn.confirm.in:hover,.panel:not(.chat-play)>.btn.confirm:hover{transform:var(--btn-lift)}
   .kit .tabs button{transition:background .2s,color .2s,border-color .2s}.kit .tabs button:hover{border-color:#3aa0ff}
   .foot-grid a{transition:color .2s}

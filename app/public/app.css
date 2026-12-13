@@ -350,9 +350,9 @@
     .recent li .del { color: var(--muted); }
     .recent li .del:hover { color: var(--ink); }
     /* ---- Motion: every hover and state change eases; new things fade in ---- */
-    :root { --ease: cubic-bezier(.2, .7, .2, 1); }
+    :root { --ease: var(--btn-ease); } /* the landing page's curve (landing.css) */
     body :is(button, a, input, .btn, .btn.small, .chip, .menu button, .recent li, .recent .del, .acct, .bal, .newchat, .picker button, form input, .card .move input) {
-      transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), box-shadow .25s var(--ease), opacity .2s var(--ease), transform .15s var(--ease), filter .2s var(--ease);
+      transition: background-color var(--btn-dur) var(--ease), color var(--btn-dur) var(--ease), border-color var(--btn-dur) var(--ease), box-shadow var(--btn-dur) var(--ease), opacity var(--btn-dur) var(--ease), transform var(--btn-dur) var(--ease), filter var(--btn-dur) var(--ease);
     }
     body .btn.ghost:hover, body .card .btn.ghost:hover { background: var(--raise); color: var(--ink); filter: none; }
     body .btn[disabled]:hover { filter: none; }
@@ -443,7 +443,7 @@
       .acct { position: relative; overflow: hidden; }
       .acct i { transition: transform var(--fold-t) var(--fold-e) !important; }
       html body .side .acct > span, html body .side .acct .more { white-space: nowrap; transition: opacity var(--fade) ease .14s !important; }
-      html body .side .acct { transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), border-radius var(--fold-t) var(--fold-e) !important; }
+      html body .side .acct { transition: background-color var(--btn-dur) var(--ease), color var(--btn-dur) var(--ease), border-color var(--btn-dur) var(--ease), box-shadow var(--btn-dur) var(--ease), transform var(--btn-dur) var(--ease), border-radius var(--fold-t) var(--fold-e) !important; }
       .acct.out { height: 44px; padding-top: 0; padding-bottom: 0; }
       .acct.out .plug { display: block; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; opacity: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: opacity var(--fade) ease !important; }
 
@@ -488,8 +488,13 @@
     .card li a:hover, .offer-a .status a:hover { color: #1f6fe0; }
     /* Primary buttons match the website's: light blue, deeper blue and a 1px lift on hover, same soft shadow. */
     body .btn:not(.ghost):not(.on), body .acct.out { background: #3aa0ff; color: #fff; box-shadow: 0 1px 2px rgba(13,27,61,.14), inset 0 1px 0 rgba(255,255,255,.22); }
-    body .btn:not(.ghost):not(.on):not([disabled]):hover, body .acct.out:hover { background: #1f6fe0; box-shadow: 0 4px 10px -4px rgba(13,27,61,.25), inset 0 1px 0 rgba(255,255,255,.22); }
-    body .btn:not(.ghost):not(.on):not([disabled]):not(#send):hover { transform: translateY(-1px); }
+    /* Same timing, curve, lift and shadow as the landing page (tokens in landing.css), so
+       "Connect wallet" and the send arrow lift too. The send arrow is centred with a -50% shift,
+       so its lift is added on top of that. */
+    body .btn:not(.ghost):not(.on):not([disabled]):hover, body .acct.out:hover { background: #1f6fe0; box-shadow: var(--btn-hover-shadow); }
+    body .btn:not(.ghost):not(.on):not([disabled]):not(#send):hover, body .acct.out:hover { transform: var(--btn-lift); }
+    body form #send:not([disabled]):hover { transform: translateY(-50%) var(--btn-lift); }
+    body .hello form #send:not([disabled]):hover { transform: var(--btn-lift); }
     body .btn:not(.ghost):not(.on):not([disabled]):active { transform: scale(.97); }
     body form #send:not([disabled]):active { transform: translateY(-50%) scale(.92); }
     body .hello form #send:not([disabled]):active { transform: scale(.92); }
