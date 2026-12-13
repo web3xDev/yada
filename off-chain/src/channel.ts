@@ -1,11 +1,19 @@
 import {
   applyParamsToScript,
   type Data,
+  deserializeDatum,
+  guard,
   mConStr0,
   mConStr1,
+  output,
+  type PartEntry,
   type PlutusScript,
   resolveScriptHash,
+  serializeAddressObj,
   serializePlutusScript,
+  spend,
+  type UTxO,
+  validity,
 } from "@meshsdk/core";
 import { addressToData } from "@contracts-library/meshjs";
 
@@ -88,4 +96,114 @@ export function voucherMessage(channel: ChannelRef, amount: bigint): Uint8Array 
   view.setUint32(47, channel.outputIndex, false);
   view.setBigUint64(51, amount, false);
   return out;
+}
+
+/** The rest output never holds less than this: Yada tops it up from its own ADA (spec: off-chain checks). */
+export const MIN_REST_LOVELACE = 1_500_000n;
+
+type Json = { constructor?: number | bigint; fields?: Json[]; bytes?: string; int?: number | bigint };
+
+const isConstr = (j: Json | undefined, index: number, arity: number): j is Required<Pick<Json, "fields">> & Json =>
+  !!j && Number(j.constructor) === index && Array.isArray(j.fields) && j.fields.length === arity;
+const bytesOf = (j: Json | undefined, len: number): string | null =>
+  j && typeof j.bytes === "string" && j.bytes.length === 2 * len && /^[0-9a-f]*$/i.test(j.bytes) ? j.bytes.toLowerCase() : null;
+
+/** A credential `Constr 0|1 [28 bytes]`, or null. */
+function credentialOf(j: Json | undefined): { script: boolean; hash: string } | null {
+  if (!j || !Array.isArray(j.fields) || j.fields.length !== 1) return null;
+  const c = Number(j.constructor);
+  if (c !== 0 && c !== 1) return null;
+  const hash = bytesOf(j.fields[0], 28);
+  return hash ? { script: c === 1, hash } : null;
+}
+
+/**
+ * Reads a channel's inline datum (CBOR hex) and applies Yada's off-chain
+ * checks on its shape: a 32-byte agent key, an address with 28-byte
+ * credentials and no Pointer stake credential. Null when it fails any.
+ */
+export function parseChannelDatum(cborHex: string, networkId: 0 | 1): ChannelDatum | null {
+  let j: Json;
+  try {
+    j = deserializeDatum<Json>(cborHex);
+  } catch {
+    return null;
+  }
+  if (!isConstr(j, 0, 3)) return null;
+  const [keyJ, addrJ, expJ] = j.fields;
+  const agentKey = bytesOf(keyJ, 32);
+  if (!agentKey || !isConstr(addrJ, 0, 2)) return null;
+  const payment = credentialOf(addrJ.fields[0]);
+  const stakeOpt = addrJ.fields[1];
+  if (!payment || !stakeOpt) return null;
+  let stake: { script: boolean; hash: string } | null = null;
+  if (isConstr(stakeOpt, 0, 1)) {
+    // Some(Inline(credential)); Pointer (constructor 1) is refused.
+    const inline = stakeOpt.fields[0];
+    if (!isConstr(inline, 0, 1)) return null;
+    stake = credentialOf(inline.fields[0]);
+    if (!stake) return null;
+  } else if (!isConstr(stakeOpt, 1, 0)) {
+    return null;
+  }
+  if (expJ?.int === undefined) return null;
+  const expires = BigInt(expJ.int);
+  if (expires <= 0n) return null;
+  const cred = (c: { script: boolean; hash: string }) => ({
+    constructor: c.script ? 1 : 0,
+    fields: [{ bytes: c.hash }],
+  });
+  const addressObj = {
+    constructor: 0,
+    fields: [
+      cred(payment),
+      stake ? { constructor: 0, fields: [{ constructor: 0, fields: [cred(stake)] }] } : { constructor: 1, fields: [] },
+    ],
+  };
+  let agentAddress: string;
+  try {
+    agentAddress = serializeAddressObj(addressObj as Parameters<typeof serializeAddressObj>[0], networkId);
+  } catch {
+    return null;
+  }
+  return { agentKey, agentAddress, expires };
+}
+
+/**
+ * The parts of a Claim: Yada spends `utxo` with the agent's voucher for
+ * `amount`, and the rest goes back to the agent, tagged with the channel
+ * reference (topped up to MIN_REST_LOVELACE when it is smaller). Whatever is
+ * left is Yada's: it lands in the payer's change. The payer (Yada's key
+ * `yadaKeyHash`) signs and pays the fee. `until` must be before `expires`.
+ */
+export function claimParts(o: {
+  utxo: UTxO;
+  script: PlutusScript;
+  datum: ChannelDatum;
+  amount: bigint;
+  signature: string;
+  yadaKeyHash: string;
+  until: bigint;
+}): PartEntry[] {
+  const locked = BigInt(o.utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
+  if (o.amount <= 0n || o.amount > locked) throw new Error("Claim amount must be above 0 and at most the locked ADA");
+  if (o.until > o.datum.expires) throw new Error("A claim must end before the channel expires");
+  const rest = locked - o.amount;
+  const ref = { txHash: o.utxo.input.txHash, outputIndex: o.utxo.input.outputIndex };
+  const parts: PartEntry[] = [
+    guard.pubKey({ keyHash: o.yadaKeyHash }),
+    validity({ until: o.until }),
+    spend.plutus({ utxo: o.utxo, script: o.script, redeemer: { data: claimRedeemer(o.amount, o.signature) } }),
+  ];
+  if (rest > 0n) {
+    const back = rest < MIN_REST_LOVELACE ? MIN_REST_LOVELACE : rest;
+    parts.push(
+      output({
+        address: o.datum.agentAddress,
+        value: [{ unit: "lovelace", quantity: back.toString() }],
+        datum: { type: "inline", data: channelRefToData(ref) },
+      }),
+    );
+  }
+  return parts;
 }

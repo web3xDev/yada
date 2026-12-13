@@ -1,7 +1,7 @@
 {
   "name": "yada-agent",
   "version": "0.1.0",
-  "description": "Pay Yada with x402 on Cardano and get its data: SDK, CLI (yada) and MCP server (yada-mcp) for AI agents",
+  "description": "Pay Yada on Cardano (a payment channel, or x402 per request) and get its data: SDK, CLI (yada) and MCP server (yada-mcp) for AI agents",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,13 +21,18 @@
     "NOTICE"
   ],
   "scripts": {
+    "bundle-channel": "node scripts/bundle-channel.mjs",
+    "prebuild": "npm run bundle-channel",
     "build": "tsc",
+    "pretypecheck": "npm run bundle-channel",
     "typecheck": "tsc -p tsconfig.check.json",
+    "pretest": "npm run bundle-channel",
     "test": "vitest run",
     "cli": "tsx src/cli.ts",
     "mcp": "tsx src/mcp.ts"
   },
   "dependencies": {
+    "@evolution-sdk/evolution": "0.5.19",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@x402/cardano": "2.34.0",
     "@x402/core": "2.34.0",

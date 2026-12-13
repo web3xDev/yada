@@ -6,8 +6,7 @@
 | `GET /api/agent/staking?count=5` | Staking pools ranked by recent return |
 | `GET /api/agent/quote?ada=10&token=MIN` | Live Minswap quote, ADA to tUSDM (default) or MIN |
 | `GET /api/agent/ask?q=...` | Paid inference: Yada's AI answers a Cardano question with live data (read-only, needs `ANTHROPIC_API_KEY`) |
-| `GET /api/agent/credits` | Paid (10 ADA): a pack of 100 prepaid credits, answered as a token |
-| `GET /api/agent/credits/balance` | Free: prepaid credits left on the token in `x-yada-credits` |
+| `GET /api/agent/channel` | Free: what Yada holds for the channel named in `x-yada-channel` |
 
 An unpaid request gets `402 Payment Required` with the price: $0.01 in tUSDM or 1 ADA for staking and
 quote, $0.50 in tUSDM or 3 ADA for `ask` (each answer costs Yada an AI call). The calling
@@ -16,37 +15,49 @@ waits for it to be included in a block, then answers. A bad request (no question
 missing service is refused before any payment is asked for. `app/scripts/agent-pays.ts` is a small agent
 that does exactly this by hand.
 
-**Prepaid credits.** Every Cardano payment has to move about 1 ADA (the minimum an output must hold),
-so paying a data request on its own costs 1 ADA. Instead an agent can buy a pack once:
-`GET /api/agent/credits` costs 10 ADA through the same x402 flow and answers
-`{ token, credits: 100 }`. The agent then sends the token in the `x-yada-credits` header with any paid
-route; each request takes its credits and needs no payment of its own, and the answer carries
-`x-yada-credits-left`. Staking and quote take 1 credit (about 0.1 ADA); `ask` takes 30 (about $0.50), so a pack holds three questions and ten data requests.
-The free index lists this under `credits.perRequest`. A token with fewer credits left than a route takes
-is left alone and the route asks for payment.
-A bad request or a failure on Yada's side does not take a credit. When the credits run out, the route
-answers the usual 402 again. Yada stores only a hash of each token (`app/data/credits.json`,
-`YADA_DATA_DIR`); `YADA_CREDITS_PER_PACK` changes the pack size. The agent must trust Yada to honour the
-token; a trustless version of the same idea is a one-way payment channel (for example
-[Konduit](https://github.com/cardano-lightning) from the Cardano Lightning work, or Hydra), a natural
-next step once those are ready for x402.
+**Payment channel (the cheap way).** Every Cardano payment has to move about 1 ADA (the minimum an
+output must hold), so paying a data request on its own costs 1 ADA. Instead an agent opens a
+[Yada channel](../spec/yada-channel.md) once, like leaving a deposit at a café and running a tab:
+
+1. It locks ADA (at least 5, the kit uses 10) at the `yada_channel` script address for Yada's key,
+   with an inline datum naming its ed25519 key, its address and a deadline at least 24 hours away.
+   The free index (`GET /api/agent`) gives Yada's key hash, the script hash and the prices under `channel`.
+2. With each request it sends `x-yada-channel: <tx id>#<index>` and
+   `x-yada-voucher: <total lovelace>.<signature>`: a signature on the **total** owed so far, which only
+   grows by the route's price (0.1 ADA for staking and quote, 3 ADA for `ask`). No transaction per request.
+   The answer carries `x-yada-channel-paid` and `x-yada-channel-left`.
+3. Yada keeps the highest voucher (`app/data/channels.json`, `YADA_DATA_DIR`) and cashes it on-chain
+   before the deadline (it checks every 10 minutes and closes from 2 hours before; it stops serving a
+   channel 3 hours before). The rest goes back to the agent's address in the same transaction.
+4. If Yada never closes, the agent takes the whole deposit back after the deadline (refund).
+
+The agent's money never sits in a Yada file: if `channels.json` is lost, only Yada loses (it can't cash
+vouchers it no longer has). A bad request, or a failure on Yada's side, is not charged: the voucher is
+taken back. Yada's channel key is account 2 of `MNEMONIC` (the default treasury), so channels need
+`MNEMONIC` and a built blueprint; without them the index shows `channel: null` and agents pay each
+request with x402. `YADA_CHANNEL=off` turns channels off.
+
+If a paid question fails after its x402 payment went through, the answer carries a one-time
+`retry` ticket: send it in `x-yada-retry` to ask again without paying.
 
 ## Agent kit: SDK, CLI and MCP server (`agent-kit/`)
 
-So other AI agents can buy from Yada in one step, `agent-kit/` wraps the agent API with
-[`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch): on a 402 it signs the Cardano payment,
-retries, and returns the data with the payment's transaction. It uses prepaid credits by default: the
-first paid call buys a pack (10 ADA for 100 credits), later calls spend their credits (1, or 30 for `ask`), and the token is
-kept in `~/.yada/credits.json` (`YADA_CREDITS_FILE`); `YADA_CREDITS=off` (or `--no-credits` in the CLI)
-pays every request on its own instead. It pays in ADA only and never more than 10 ADA per payment
-(`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
+So other AI agents can buy from Yada in one step, `agent-kit/` pays through a Yada channel by default:
+the first paid call locks 10 ADA (`YADA_CHANNEL_ADA`) for 72 hours (`YADA_CHANNEL_HOURS`), later calls
+sign a voucher each, and a used-up or closed channel is replaced by a new one. Before locking anything
+the kit rebuilds the channel script from the `yada_channel` validator bundled into it and Yada's key
+hash, and refuses if Yada names another script. Its channels are kept in `~/.yada/channels.json`
+(`YADA_CHANNEL_FILE`); `yada refund` (or `refund()` in the SDK) takes back any channel whose deadline
+passed and that Yada did not close. When a Yada takes no channels, or with `YADA_CHANNEL=off`
+(`--no-channel` in the CLI), it pays each request with [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch)
+instead: in ADA only and never more than 3 ADA per payment (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
 `AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default `http://localhost:5173`).
 
 ```ts
 import { Yada } from "yada-agent";
 const yada = new Yada();
-const { data, payment, credits } = await yada.staking(3); // also: quote(10), ask("..."), routes()
-console.log(data.pools, payment?.explorer, credits?.left); // credits: buyCredits(), creditsLeft()
+const { data, payment, channel } = await yada.staking(3); // also: quote(10), ask("..."), routes()
+console.log(data.pools, payment?.explorer, channel?.left); // also: channelStatus(), refund()
 ```
 
 ```bash
@@ -57,7 +68,8 @@ just -f agent-kit/Justfile cli ask "Which pool has the best return?"
 
 MCP server (tools `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_ask`), for example in
 Claude Code: `claude mcp add yada -e YADA_URL=http://localhost:5173 -e AGENT_MNEMONIC="..." -- node agent-kit/dist/mcp.js`
-(after `just build`). A paid call takes about 20 to 60 seconds while the payment lands in a block.
+(after `just build`). The first paid call takes about 20 to 60 seconds while the channel lands in a
+block; later ones answer right away.
 
 `just -f agent-kit/Justfile e2e` is the real end-to-end check: with Yada running (`just frontend`), the
 SDK, the CLI and the MCP server each buy every paid route with a real preprod payment, and each payment

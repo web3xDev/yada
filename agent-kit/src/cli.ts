@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// yada: buy Yada's data and answers from the terminal, paid with x402 on Cardano.
+// yada: buy Yada's data and answers from the terminal, paid on Cardano (a Yada channel, or x402).
 import { existsSync } from "node:fs";
-
 
 import { config } from "dotenv";
 
 import { type Paid, Yada, YadaError } from "./index.js";
 import { isMain } from "./main.js";
 
-const HELP = `yada: buy Yada's data with x402 on Cardano preprod
+const HELP = `yada: buy Yada's data on Cardano preprod
 
 Usage:
   yada routes                 What Yada sells and the price (free)
@@ -16,18 +15,22 @@ Usage:
   yada quote [ada] [token]    Live Minswap quote, ADA to tUSDM or MIN (default 10 ADA, tUSDM)
   yada ask "<question>"       Ask Yada's AI a Cardano question
   yada call <path> [k=v ...]  Any paid route, e.g. yada call /api/agent/staking count=3
-  yada credits                Prepaid credits left (free)
-  yada credits buy            Buy a pack of prepaid credits now (10 ADA)
+  yada channel                Your payment channel with Yada: deposit, paid, left (free)
+  yada refund                 Take back channels whose deadline has passed and Yada did not close
 
 Options:
   --url <url>      Yada's address (default: YADA_URL or http://localhost:5173)
-  --max-ada <n>    Never pay more than this per request (default: YADA_MAX_ADA or 10)
+  --max-ada <n>    Never pay more than this for a request paid on its own (default: YADA_MAX_ADA or 3)
   --json           Print only the JSON answer
-  --no-credits     Pay this request on its own (1 ADA, 3 for ask) instead of using prepaid credits
+  --no-channel     Pay this request on its own with x402 (1 ADA, 3 for ask) instead of the channel
 
-Prepaid credits: the first paid call buys a pack (10 ADA for 100 credits) and later
-calls spend from it: 1 credit (about 0.1 ADA) for staking or a quote, 30 for ask. The token is kept in
-~/.yada/credits.json (YADA_CREDITS_FILE); YADA_CREDITS=off turns credits off.
+Payment channel (like a tab at a café): the first paid call locks a deposit of 10 ADA
+(YADA_CHANNEL_ADA) in Yada's channel script on-chain for 72 hours (YADA_CHANNEL_HOURS).
+Each request then signs a slip for the new total: 0.1 ADA for staking or a quote, 3 for ask,
+with no transaction of its own. Before the deadline Yada cashes the last slip and the rest
+of the deposit comes back to your wallet; if Yada never does, "yada refund" takes it all
+back after the deadline. Channels are remembered in ~/.yada/channels.json (YADA_CHANNEL_FILE);
+YADA_CHANNEL=off turns them off.
 
 Wallet: AGENT_MNEMONIC (or MNEMONIC), account AGENT_ACCOUNT (default 0). Read from the
 environment or a .env file in the current folder.`;
@@ -43,8 +46,8 @@ export async function main(argv: string[], out = console.log): Promise<number> {
   };
   const json = args.includes("--json");
   if (json) args.splice(args.indexOf("--json"), 1);
-  const noCredits = args.includes("--no-credits");
-  if (noCredits) args.splice(args.indexOf("--no-credits"), 1);
+  const noChannel = args.includes("--no-channel");
+  if (noChannel) args.splice(args.indexOf("--no-channel"), 1);
   const url = flag("--url");
   const maxAda = flag("--max-ada");
   const [cmd, ...rest] = args;
@@ -57,23 +60,33 @@ export async function main(argv: string[], out = console.log): Promise<number> {
   const yada = new Yada({
     baseUrl: url,
     maxAdaPerRequest: maxAda ? Number(maxAda) : undefined,
-    credits: noCredits ? false : undefined,
+    channel: noChannel ? false : undefined,
   });
   let result: unknown;
   switch (cmd) {
     case "routes":
       out(JSON.stringify(await yada.routes(), null, 2));
       return 0;
-    case "credits": {
-      if (rest[0] === "buy") {
-        const pack = await yada.buyCredits();
-        if (!pack) throw new YadaError("This Yada does not sell prepaid credits.");
-        if (json) out(JSON.stringify({ credits: pack.credits, payment: pack.payment }, null, 2));
-        else out(`Bought ${pack.credits} prepaid credits${pack.payment ? `: ${pack.payment.explorer ?? pack.payment.transaction}` : ""}`);
-        return 0;
+    case "channel": {
+      const st = await yada.channelStatus();
+      if (json) out(JSON.stringify(st, null, 2));
+      else if (!st) out("No open channel with this Yada yet; the first paid call opens one.");
+      else
+        out(
+          `Channel ${st.channel}: deposit ${Number(st.locked) / 1e6} ADA, paid ${Number(st.paid) / 1e6} ADA, ` +
+            `${Number(st.left) / 1e6} ADA left, deadline ${new Date(st.expires).toISOString()}` +
+            (st.closedTx ? `, closed by Yada in ${st.closedTx}` : ""),
+        );
+      return 0;
+    }
+    case "refund": {
+      const r = await yada.refund();
+      if (json) out(JSON.stringify(r, null, 2));
+      else {
+        for (const x of r.refunded) out(`Refunded ${x.channel}: ${x.transaction}`);
+        for (const x of r.skipped) out(`Skipped ${x.channel}: ${x.reason}`);
+        if (!r.refunded.length && !r.skipped.length) out("Nothing to refund.");
       }
-      const left = await yada.creditsLeft();
-      out(json ? JSON.stringify({ credits: left }) : `${left} prepaid credits left`);
       return 0;
     }
     case "staking":
@@ -96,15 +109,16 @@ export async function main(argv: string[], out = console.log): Promise<number> {
       throw new YadaError(`Unknown command "${cmd}". Run: yada help`);
   }
 
-  const { data, payment, credits } = result as Paid<unknown>;
+  const { data, payment, channel } = result as Paid<unknown>;
   if (json) {
     out(JSON.stringify(result, null, 2));
   } else {
     const d = data as { answer?: unknown };
     out(typeof d?.answer === "string" ? d.answer : JSON.stringify(data, null, 2));
     const link = payment ? payment.explorer ?? payment.transaction : "";
-    if (credits?.bought) out(`\nBought ${credits.bought} prepaid credits for 10 ADA: ${link}\n${credits.left} left.`);
-    else if (credits) out(`\nPaid with prepaid credits, ${credits.left} left.`);
+    const ada = (l: string) => Number(l) / 1e6;
+    if (channel && payment) out(`\nOpened a payment channel with Yada: ${link}`);
+    if (channel) out(`\nPaid through your channel: ${ada(channel.paid)} ADA in total so far, ${ada(channel.left)} ADA left.`);
     else if (payment) out(`\nPaid 1 request: ${link}`);
   }
   return 0;

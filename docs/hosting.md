@@ -26,8 +26,9 @@ Yadas hand over count against the same limits, by the visitor's public address.
 Behind more than one proxy (say a CDN in front of Railway), set `YADA_PROXY_HOPS` to how many of them
 append an entry (default 1).
 
-**Data that must survive a deploy.** `credits.json` (agents' prepaid credits) and `wallets.json`
-(which Yada wallet belongs to which address) live in `app/data`, or in `YADA_DATA_DIR`. On Railway,
+**Data that must survive a deploy.** `channels.json` (the latest voucher of each agent channel, which
+Yada needs to get paid) and `wallets.json` (which Yada wallet belongs to which address) live in
+`app/data`, or in `YADA_DATA_DIR`. On Railway,
 attach a volume and either mount it at `/yada/app/data` or set `YADA_DATA_DIR` to its mount path;
 otherwise both files are lost on every deploy. Wallet records a browser sends back are never trusted as
 they are: the server plans the wallet again from its seeds, and marks it ready only once it is on-chain.

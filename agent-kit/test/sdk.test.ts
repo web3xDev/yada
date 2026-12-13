@@ -1,11 +1,12 @@
-import { mkdtempSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { Yada } from "../src/index.js";
-import { type Fake, fakeScheme, startFakeYada, TX } from "./fake-yada.js";
+import { channelScriptFor } from "../src/channel.js";
+import { voucherMessage, Yada } from "../src/index.js";
+import { type Fake, fakeScheme, startFakeYada, testWallet, TX } from "./fake-yada.js";
 
 let fake: Fake;
 beforeAll(async () => {
@@ -20,7 +21,7 @@ describe("SDK, paying each request", () => {
   });
 
   it("pays on 402 and returns the data with the payment receipt", async () => {
-    const yada = new Yada({ baseUrl: fake.base, credits: false, scheme: fakeScheme });
+    const yada = new Yada({ baseUrl: fake.base, channel: false, scheme: fakeScheme });
     const before = fake.paid.length;
     const r = await yada.staking(3);
     expect(r.data.pools).toHaveLength(3);
@@ -31,7 +32,7 @@ describe("SDK, paying each request", () => {
   });
 
   it("quote and ask send their parameters", async () => {
-    const yada = new Yada({ baseUrl: fake.base, credits: false, scheme: fakeScheme });
+    const yada = new Yada({ baseUrl: fake.base, channel: false, scheme: fakeScheme });
     expect((await yada.quote(25)).data.adaIn).toBe(25);
     expect((await yada.quote(25)).data.symbol).toBe("tUSDM");
     expect((await yada.quote(5, "MIN")).data.symbol).toBe("MIN");
@@ -39,14 +40,14 @@ describe("SDK, paying each request", () => {
   });
 
   it("signs once more when Yada refuses a payment at its check", async () => {
-    const yada = new Yada({ baseUrl: fake.base, credits: false, scheme: fakeScheme, retryDelayMs: 1 });
+    const yada = new Yada({ baseUrl: fake.base, channel: false, scheme: fakeScheme, retryDelayMs: 1 });
     fake.refuse = 1;
     const r = await yada.staking(1);
     expect(r.payment?.transaction).toBe(TX);
   });
 
   it("gives up after one retry", async () => {
-    const yada = new Yada({ baseUrl: fake.base, credits: false, scheme: fakeScheme, retryDelayMs: 1 });
+    const yada = new Yada({ baseUrl: fake.base, channel: false, scheme: fakeScheme, retryDelayMs: 1 });
     fake.refuse = 5;
     try {
       await expect(yada.staking(1)).rejects.toThrow(/402: Payment was not accepted/);
@@ -58,7 +59,7 @@ describe("SDK, paying each request", () => {
   it("refuses to pay more than the cap", async () => {
     fake.price.amount = "2000000";
     try {
-      const yada = new Yada({ baseUrl: fake.base, credits: false, scheme: fakeScheme, maxAdaPerRequest: 1 });
+      const yada = new Yada({ baseUrl: fake.base, channel: false, scheme: fakeScheme, maxAdaPerRequest: 1 });
       const before = fake.paid.length;
       await expect(yada.staking(1)).rejects.toThrow();
       expect(fake.paid.length).toBe(before);
@@ -82,67 +83,130 @@ describe("SDK, paying each request", () => {
   });
 
   it("surfaces Yada's error message", async () => {
-    const yada = new Yada({ baseUrl: fake.base, credits: false, scheme: fakeScheme });
+    const yada = new Yada({ baseUrl: fake.base, channel: false, scheme: fakeScheme });
     await expect(yada.call("/api/agent/ask")).rejects.toThrow(/400: Add your question/);
   });
 });
 
-describe("SDK, prepaid credits", () => {
-  const fresh = () => new Yada({ baseUrl: fake.base, scheme: fakeScheme, creditsFile: join(mkdtempSync(join(tmpdir(), "c-")), "c.json") });
+// Needs the yada_channel validator bundled from ../blueprint/plutus.json (built by on-chain).
+describe.skipIf(!channelScriptFor("11".repeat(28)))("SDK, paying through a Yada channel", () => {
+  const file = () => join(mkdtempSync(join(tmpdir(), "c-")), "c.json");
+  const fresh = (channelFile = file()) => {
+    const wallet = testWallet(fake);
+    const yada = new Yada({ baseUrl: fake.base, scheme: fakeScheme, channelWallet: wallet, channelFile });
+    yada.seeDelayMs = 1;
+    return { yada, wallet, channelFile };
+  };
 
-  it("buys a pack on the first call, then spends a credit per call with no new payment", async () => {
-    const yada = fresh();
+  it("opens a channel on the first call, then pays each call with a voucher and no transaction", async () => {
+    const { yada, wallet } = fresh();
     const before = fake.paid.length;
     const first = await yada.staking(2);
     expect(first.data.pools).toHaveLength(2);
-    expect(first.payment?.transaction).toBe(TX);
-    expect(first.credits).toEqual({ left: 2, bought: 3 });
-    expect(fake.paid.length).toBe(before + 1);
+    expect(wallet.opened).toHaveLength(1);
+    expect(first.payment?.transaction).toBe(wallet.opened[0].txHash);
+    expect(first.channel).toMatchObject({ paid: "100000", left: "9900000" });
 
     const second = await yada.quote(5);
     expect(second.data.adaIn).toBe(5);
     expect(second.payment).toBeNull();
-    expect(second.credits).toEqual({ left: 1 });
-    expect(fake.paid.length).toBe(before + 1);
-    expect(await yada.creditsLeft()).toBe(1);
+    expect(second.channel).toMatchObject({ paid: "200000", left: "9800000" });
+    const ask = await yada.ask("best pool?");
+    expect(ask.channel?.paid).toBe("3200000");
+    expect(fake.paid.length).toBe(before); // no x402 payment at all
+    expect(wallet.opened).toHaveLength(1);
+    expect((await yada.channelStatus())?.paid).toBe("3200000");
   });
 
-  it("buys the next pack when the credits run out", async () => {
-    const yada = fresh();
-    const before = fake.paid.length;
-    for (let i = 0; i < 3; i++) await yada.staking(1);
-    expect(fake.paid.length).toBe(before + 1);
-    const next = await yada.staking(1);
-    expect(next.credits).toEqual({ left: 2, bought: 3 });
-    expect(fake.paid.length).toBe(before + 2);
+  it("locks a datum Yada can read: the agent's key, its address, the deadline", async () => {
+    const { yada, wallet } = fresh();
+    await yada.staking(1);
+    const c = fake.chain.get(`${wallet.opened[0].txHash}#0`)!;
+    // Constr 0 [bytes(32) agent key, address, int]
+    expect(c.datum.startsWith("d8799f5820" + wallet.publicKey) || c.datum.startsWith("d879835820" + wallet.publicKey)).toBe(true);
   });
 
-  it("keeps the token between runs", async () => {
-    const file = join(mkdtempSync(join(tmpdir(), "c-")), "c.json");
-    await new Yada({ baseUrl: fake.base, scheme: fakeScheme, creditsFile: file }).staking(1);
-    const before = fake.paid.length;
-    const again = await new Yada({ baseUrl: fake.base, scheme: fakeScheme, creditsFile: file }).staking(1);
-    expect(again.payment).toBeNull();
-    expect(again.credits).toEqual({ left: 1 });
-    expect(fake.paid.length).toBe(before);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+  it("waits for Yada to see a channel it just opened", async () => {
+    const { yada } = fresh();
+    fake.unseen = 3;
+    expect((await yada.staking(1)).channel?.paid).toBe("100000");
+    expect(fake.unseen).toBe(0);
   });
 
-  it("checks a bad request before buying anything", async () => {
-    const yada = fresh();
-    const before = fake.paid.length;
+  it("remembers the channel between runs, in a file only this user can read", async () => {
+    const { yada, wallet, channelFile } = fresh();
+    await yada.staking(1);
+    const again = new Yada({ baseUrl: fake.base, scheme: fakeScheme, channelWallet: wallet, channelFile });
+    const r = await again.staking(1);
+    expect(r.payment).toBeNull();
+    expect(r.channel?.paid).toBe("200000");
+    expect(wallet.opened).toHaveLength(1);
+    expect(statSync(channelFile).mode & 0o777).toBe(0o600);
+  });
+
+  it("opens a new channel when Yada closed the old one, or when it is used up", async () => {
+    const { yada, wallet } = fresh();
+    await yada.staking(1);
+    fake.closed.add(`${wallet.opened[0].txHash}#0`);
+    const r = await yada.staking(1);
+    expect(wallet.opened).toHaveLength(2);
+    expect(r.channel?.paid).toBe("100000");
+    // 10 ADA deposit, 0.1 paid: three questions fit (9.1 ADA), the fourth needs a new channel.
+    for (let i = 0; i < 4; i++) await yada.ask("q");
+    expect(wallet.opened).toHaveLength(3);
+  });
+
+  it("is not charged for a bad request", async () => {
+    const { yada, wallet } = fresh();
+    await yada.staking(1);
     await expect(yada.call("/api/agent/ask")).rejects.toThrow(/400: Add your question/);
-    expect(fake.paid.length).toBe(before);
+    expect((await yada.staking(1)).channel?.paid).toBe("200000");
+    expect(wallet.opened).toHaveLength(1);
   });
 
-  it("pays per request when Yada sells no credits", async () => {
-    fake.noCredits = true;
+  it("refuses to lock ADA in a script that is not the yada_channel validator", async () => {
+    const wallet = testWallet(fake);
+    const lying = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await fetch(input, init);
+      if (!String(input).endsWith("/api/agent")) return res;
+      const body = await res.json();
+      body.channel.scriptHash = "22".repeat(28);
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+    const yada = new Yada({ baseUrl: fake.base, scheme: fakeScheme, channelWallet: wallet, channelFile: file(), fetch: lying });
+    await expect(yada.staking(1)).rejects.toThrow(/refusing to lock ADA/);
+    expect(wallet.opened).toHaveLength(0);
+  });
+
+  it("refunds channels after their deadline", async () => {
+    const { yada, wallet, channelFile } = fresh();
+    await yada.staking(1);
+    expect((await yada.refund()).refunded).toEqual([]); // deadline not passed
+    const all = JSON.parse(readFileSync(channelFile, "utf-8"));
+    all[fake.base][0].expires = Date.now() - 3600_000;
+    writeFileSync(channelFile, JSON.stringify(all));
+    const r = await yada.refund();
+    expect(r.refunded).toEqual([{ channel: `${wallet.opened[0].txHash}#0`, transaction: "ab".repeat(32) }]);
+    expect((await yada.refund()).refunded).toEqual([]); // once only
+  });
+
+  it("pays per request when Yada takes no channels", async () => {
+    fake.noChannels = true;
     try {
-      const r = await fresh().staking(1);
+      const { yada, wallet } = fresh();
+      const r = await yada.staking(1);
       expect(r.payment?.transaction).toBe(TX);
-      expect(r.credits).toBeNull();
+      expect(r.channel).toBeNull();
+      expect(wallet.opened).toHaveLength(0);
     } finally {
-      fake.noCredits = false;
+      fake.noChannels = false;
     }
+  });
+});
+
+describe("channel building blocks", () => {
+  it("voucher bytes match the on-chain test vector", () => {
+    const bytes = voucherMessage({ txHash: "a1".repeat(32), outputIndex: 0 }, 3_000_000n);
+    expect(Buffer.from(bytes).toString("hex")).toBe("594144412d4348414e4e454c2d5631" + "a1".repeat(32) + "00000000" + "00000000002dc6c0");
   });
 });

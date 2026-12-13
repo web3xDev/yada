@@ -50,7 +50,7 @@ describe("CLI", () => {
 describe("MCP server", () => {
   async function connect() {
     const [a, b] = InMemoryTransport.createLinkedPair();
-    await createServer(new Yada({ baseUrl: fake.base, scheme: fakeScheme })).connect(a);
+    await createServer(new Yada({ baseUrl: fake.base, scheme: fakeScheme, channel: false })).connect(a);
     const client = new Client({ name: "test", version: "0" });
     await client.connect(b);
     return client;
