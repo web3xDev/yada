@@ -120,8 +120,8 @@ export default function Home() {
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">How it works</span>
-              <h2>Three things, one chat.</h2>
-              <p>No menus to learn, no jargon. Just ask in your own words.</p>
+              <h2>One chat for all of Cardano.</h2>
+              <p>No dashboards, no jargon. Just tell Yada what you need.</p>
             </div>
             <div className="features">
               <div className="feature blue">
