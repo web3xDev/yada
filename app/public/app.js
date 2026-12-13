@@ -206,6 +206,7 @@ function showAccount() {
 
 function showConnected() {
   showAccount();
+  updateBanner();
   connectBtn.textContent = "";
   connectBtn.classList.toggle("on", Boolean(wallet));
   connectBtn.classList.toggle("gone", Boolean(wallet));
@@ -628,7 +629,7 @@ function offerCard(p, saved, restored = false) {
     const usd = unit === "USDM" ? `≈ $${p.quote.toFixed(2)}` : "";
     const logo = unit === "USDM" ? "img/usdm.png" : unit === "MIN" ? "img/min.svg" : "img/ada.svg";
     card.append(
-      leg(own ? "You give · from your Yada wallet" : "You give", p.adaIn, "img/ada.svg", "ADA", false, usd),
+      leg(own ? "You give · from your Yada wallet" : "You give · from the shared test wallet", p.adaIn, "img/ada.svg", "ADA", false, usd),
       leg("You get · about", p.quote.toFixed(2), logo, unit, true, `at least ${p.minimum.toFixed(2)}`),
     );
   } else {
@@ -643,6 +644,7 @@ function offerCard(p, saved, restored = false) {
   const own = p.mode === "wallet";
   const btn = el("button", "btn confirm", own ? "Confirm and sign" : "Confirm");
   if (own) btn.append(el("small", "", "in your wallet"));
+  else btn.append(el("small", "", "from the shared test wallet"));
   const note = el("div", "status");
   card.append(btn, note);
   // While a confirm is in flight the note carries a spinner.
@@ -882,12 +884,19 @@ function alertBanner(text) {
 }
 
 function updateBanner() {
-  const demo = !alertText && !server.ai;
+  const shared = !wallet && server.demo; // no wallet: Yada uses the shared test wallet
+  const demo = !alertText && (!server.ai || shared);
   banner.classList.toggle("demo", demo);
-  if (demo) {
+  if (demo && !server.ai) {
     banner.innerHTML =
       '<span class="tag">Demo</span>' +
       "<span><b>Simulated chat.</b> Yada answers with fixed replies, no AI here.</span>" +
+      '<span class="real">Real transactions on preprod</span>' +
+      (shared ? '<span class="shared">No wallet connected: you&rsquo;re using a <b>shared test wallet</b>.</span>' : "");
+  } else if (demo) {
+    banner.innerHTML =
+      '<span class="tag">Test</span>' +
+      "<span>No wallet connected: you&rsquo;re using a <b>shared test wallet</b>.</span>" +
       '<span class="real">Real transactions on preprod</span>';
   } else banner.textContent = alertText;
   banner.hidden = !alertText && !demo;
