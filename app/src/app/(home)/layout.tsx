@@ -5,7 +5,13 @@ import { Fonts } from "../fonts";
 
 const SITE = "https://yada-production-84acdd8a.up.railway.app";
 const DESCRIPTION =
-  "Yada is a friendly AI agent for Cardano. Chat to swap, stake and find the best yields. Your funds sit in a smart wallet with on-chain guardrails.";
+  "Cardano, without the hard parts. Chat with Yada to swap and stake from your own guarded smart wallet. Free to start for people; agents pay per request with x402, MCP, CLI or SDK.";
+const OG_IMAGE = {
+  url: "/img/og.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Yada, a friendly AI agent for Cardano: say it, Yada does it. Humans chat to swap and stake, free to start; agents use x402, MCP, CLI or SDK.",
+};
 
 // The landing page has its own root layout (and the app its own, in (chat)/),
 // because the two pages share no shell: switching between them is a full load.
@@ -20,13 +26,13 @@ export const metadata: Metadata = {
     title: "Yada · Your friendly Cardano agent",
     description: DESCRIPTION,
     url: "/",
-    images: [{ url: "/img/yada.png", width: 577, height: 800, alt: "Yada, a fluffy blue alien" }],
+    images: [OG_IMAGE],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Yada · Your friendly Cardano agent",
     description: DESCRIPTION,
-    images: ["/img/yada.png"],
+    images: [OG_IMAGE],
   },
   other: {
     "claude:search":
