@@ -76,7 +76,8 @@ SDK, the CLI and the MCP server each buy every paid route with a real preprod pa
 is looked up on-chain. If Yada refuses a payment at its check (Koios can lag right after an earlier
 payment, so the wallet may pick a coin that is already spent), the kit waits 15 seconds and signs once more.
 
-Checked on preprod: the CLI bought pool rankings in
+Checked on preprod on 12 Dec, with x402 per request (before the channel, and paid to the treasury of
+the previous demo wallet): the CLI bought pool rankings in
 [b4c916a9…f239](https://preprod.cardanoscan.io/transaction/b4c916a98b3bf4ad599898af3e35912448dfe47199c73a6c71ae898822daf239)
 and the MCP server in
 [4d01c74c…58e7](https://preprod.cardanoscan.io/transaction/4d01c74cb287ab0e27994603fa5909368218b26db2e2d0f3bcf5549e946c58e7).
