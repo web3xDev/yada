@@ -5,7 +5,8 @@
 //// pool datums); no Minswap code is used. Field order follows the Minswap V2
 //// order and pool datums observed on preprod.
 
-use aiken/crypto.{ScriptHash, VerificationKeyHash}
+use aiken/crypto.{ScriptHash, VerificationKeyHash, sha3_256}
+use aiken/primitive/bytearray
 use cardano/address.{Address}
 use cardano/assets.{AssetName, Assets, PolicyId}
 
@@ -83,6 +84,17 @@ pub const fee_denominator = 10_000
 
 /// Asset name of the Minswap V2 pool authentication NFT ("MSP").
 pub const pool_nft_name = "MSP"
+
+/// The LP token name Minswap V2 gives the pool of an (asset A, asset B) pair:
+/// `sha3_256(sha3_256(policy_a ++ name_a) ++ sha3_256(policy_b ++ name_b))`.
+/// Mirrors Minswap V2's `compute_lp_asset_name`. A pool's LP token name is
+/// fixed by its pair, so this ties an order's LP token to the pair it trades.
+pub fn lp_name(asset_a: MinswapAsset, asset_b: MinswapAsset) -> AssetName {
+  let ident = fn(asset: MinswapAsset) {
+    sha3_256(bytearray.concat(asset.policy, asset.name))
+  }
+  sha3_256(bytearray.concat(ident(asset_a), ident(asset_b)))
+}
 
 /// Output a constant-product pool pays for `amount_in`, after the pool's fee
 /// (`fee_bps` over 10 000). Mirrors Minswap V2's swap-exact-in formula.
@@ -185,6 +197,28 @@ test amount_out_matches_preprod_swap() {
   // 10 ADA into the preprod ADA/tUSDM pool quoted ~6.21 tUSDM (see README).
   let out = amount_out(1_000_000_000, 625_000_000, 10_000_000, 30)
   out > 6_000_000 && out < 6_300_000
+}
+
+test lp_name_matches_preprod_pools() {
+  // LP token names of the live preprod pools Yada trades on (off-chain
+  // `ADA_TUSDM_PREPROD` and `ADA_MIN_PREPROD`).
+  let ada = MinswapAsset { policy: "", name: "" }
+  and {
+    lp_name(
+      ada,
+      MinswapAsset {
+        policy: #"11c93226aabf1e9157620857d9ac013ba111680bd837f62a7ca90214",
+        name: #"0014df10745553444d",
+      },
+    ) == #"9e31ea789e7067d3ea0b557c6b088a896d21e4d88054d7c191d8cd06a8ea8398",
+    lp_name(
+      ada,
+      MinswapAsset {
+        policy: #"e16c2dc8ae937e8d3790c7fd7168d7b994621ba14ca11415f39fed72",
+        name: #"4d494e",
+      },
+    ) == #"6c3ea488e6ff940bb6fb1b18fd605b5931d9fefde6440117015ba484cf321200",
+  }
 }
 
 test amount_out_zero_in() {

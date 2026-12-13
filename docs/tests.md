@@ -2,10 +2,10 @@
 
 `just test` runs all of these.
 
-- **Validator tests** (`on-chain/validators/yada_guard.test.ak`): 27 unit and property tests, plus 11 in `on-chain/lib/yada/`.
+- **Validator tests** (`on-chain/validators/yada_guard.test.ak`): 31 unit and property tests, plus 12 in `on-chain/lib/yada/`.
   Accepted: fair swaps, token-to-ADA swaps, payments to the owner, fee within the cap. Rejected: thief as
   receiver or refund address, agent as canceller, unfair or zero minimum, too high batcher fee, missing or
-  fake pool, fee above the cap, payment to a stranger, token theft, changed wallet state. Property tests check
+  fake pool, a genuine pool of another pair (one that holds the order's LP token), fee above the cap, payment to a stranger, token theft, changed wallet state. Property tests check
   that any payment to a stranger fails and that slippage passes inside the window and fails outside it.
 - **Off-chain unit tests** (`off-chain/src/yada.test.ts`): quotes, minimums, fees, datums.
 - **Devnet end-to-end test** (`off-chain/src/yada.integration.test.ts`, run by `just test`): deploys the

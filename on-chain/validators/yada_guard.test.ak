@@ -44,8 +44,9 @@ const usdm_policy = #"11c93226aabf1e9157620857d9ac013ba111680bd837f62a7ca90214"
 
 const usdm_name = #"0014df10745553444d"
 
+/// The ADA/USDM pool's LP token name, as Minswap V2 derives it from the pair.
 const lp_name =
-  #"0101010101010101010101010101010101010101010101010101010101010101"
+  #"9e31ea789e7067d3ea0b557c6b088a896d21e4d88054d7c191d8cd06a8ea8398"
 
 const wallet_token = "YADA"
 
@@ -392,6 +393,63 @@ test missing_pool_fails() fail {
 test fake_pool_without_nft_fails() fail {
   let t = good_swap(order(owner(), quoted()), fee)
   withdraw(Transaction { ..t, reference_inputs: [pool_input(False)] })
+}
+
+/// A genuine pool (pool NFT, pool script) whose pair is ADA / the ADA-USDM
+/// LP token, so it holds the order's LP token as a reserve. Its price is
+/// skewed so a far-too-low minimum looks fair against it: 1 000 ADA against
+/// 1 LP token.
+fn lp_token_pool_input() -> Input {
+  let lp_asset = MinswapAsset { policy: pool_policy, name: lp_name }
+  let ada = MinswapAsset { policy: "", name: "" }
+  let datum = PoolDatum {
+    ..pool_datum(),
+    asset_a: ada,
+    asset_b: lp_asset,
+    reserve_a: 1_000_000_000,
+    reserve_b: 1,
+  }
+  Input {
+    output_reference: out_ref(8),
+    output: Output {
+      address: from_script(pool_script),
+      value: assets.from_lovelace(1_000_000_000)
+        |> assets.add(pool_policy, lp_name, 1)
+        |> assets.add(pool_policy, minswap.lp_name(ada, lp_asset), 9_000_000)
+        |> assets.add(pool_policy, minswap.pool_nft_name, 1),
+      datum: InlineDatum(datum),
+      reference_script: None,
+    },
+  }
+}
+
+test pool_of_another_pair_fails() fail {
+  // The fake-pool attack: the order names the ADA/USDM LP token but the only
+  // pool shown is the ADA / LP-token pool, which quotes ~0. A minimum of 1
+  // would pass the price check against it.
+  let t = good_swap(order(owner(), 1), fee)
+  withdraw(Transaction { ..t, reference_inputs: [lp_token_pool_input()] })
+}
+
+test pool_of_another_pair_listed_first_is_skipped() {
+  // With both pools shown, the guard prices against the order's own pair.
+  let t = good_swap(order(owner(), min_after(quoted(), 100)), fee)
+  withdraw(
+    Transaction {
+      ..t,
+      reference_inputs: [lp_token_pool_input(), pool_input(True)],
+    },
+  )
+}
+
+test pool_of_another_pair_listed_first_still_checks_price() fail {
+  let t = good_swap(order(owner(), 1), fee)
+  withdraw(
+    Transaction {
+      ..t,
+      reference_inputs: [lp_token_pool_input(), pool_input(True)],
+    },
+  )
 }
 
 test order_claiming_more_than_it_holds_fails() fail {

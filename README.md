@@ -48,14 +48,13 @@ unsigned transactions and holds no key of theirs. Every spend must pass two scri
 
 So a compromised signer can only make swaps that pay the owner, within the per-transaction cap.
 
-**Known limit (found 12 Dec, not yet fixed on-chain):** the guard checks the price against the first
-genuine Minswap pool that holds the order's LP token, but it does not check that this pool's pair matches
-the order. On preprod there is already a genuine pool that trades the ADA/MIN *LP token* itself. A
-compromised signer could point the guard at such a pool and pass a swap with an unfair minimum. The owner
-still gets the proceeds and losses stay within the 50 ADA cap, but the "at most 1% below the live price"
-promise does not hold in that case. Yada's own off-chain code picks the right pool (checks the pair). The
-on-chain fix is to derive the LP token name from the pool's pair and compare. Staking does not touch the
-smart wallet: Yada delegates the owner's own wallet. Full rules: [`spec/yada-guard.md`](spec/yada-guard.md).
+**Fixed on 13 Dec:** the guard used to check the price against the first genuine Minswap pool holding
+the order's LP token, without checking that pool's pair. A pool that trades the LP token itself could then
+pass a swap with an unfair minimum. The guard now derives the LP token name from the pool's pair and
+requires it to match the order. The preprod wallet below still runs the earlier guard until it is set up
+again with this one.
+
+Staking does not touch the smart wallet: Yada delegates the owner's own wallet. Full rules: [`spec/yada-guard.md`](spec/yada-guard.md).
 
 More detail: [the web app and chat agent](docs/app.md) · [agent API and agent kit](docs/agent-api.md) ·
 [hosting and demo wallet](docs/hosting.md) · [tests](docs/tests.md).
