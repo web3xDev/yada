@@ -370,6 +370,20 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     }
+    /* Thinking dots: a soft wave you can actually see. Yada's reply: each word fades in a little slower and softer. */
+    .typing { gap: 6px; padding: 15px 17px; }
+    .typing i { width: 7px; height: 7px; animation: dot-wave 1.2s ease-in-out infinite; }
+    .typing i:nth-child(2) { animation-delay: .16s; } .typing i:nth-child(3) { animation-delay: .32s; }
+    @keyframes dot-wave { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-4px); } }
+    .msg.yada .w { animation: word .5s var(--ease) both; }
+    @keyframes word { from { opacity: 0; filter: blur(3px); } }
+    /* The chat keeps these even with "reduce motion" on (John asked): thinking dots, words, new bubbles. */
+    @media (prefers-reduced-motion: reduce) {
+      body .typing i { animation: dot-wave 1.2s ease-in-out infinite !important; }
+      body .typing i:nth-child(2) { animation-delay: .16s !important; } body .typing i:nth-child(3) { animation-delay: .32s !important; }
+      body .msg.yada .w { animation: word .5s var(--ease) both !important; }
+      body :is(.msg, .who, .offer-a, .typing) { animation: rise .35s var(--ease) both !important; }
+    }
     /* One primary button everywhere: same blue, same hover, on light pages and on the dark sidebar. */
     body .btn:not(.ghost):not(.on), body .acct.out { background: var(--blue); color: #fff; filter: none; }
     body .btn:not(.ghost):not(.on):not([disabled]):hover, body .acct.out:hover { background: #3a86f0; filter: none; }
