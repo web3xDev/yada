@@ -252,7 +252,7 @@ export default function Home() {
               <span className="pill">Pay-as-you-go on Cardano</span>
               <h2 style={{ fontSize: "clamp(28px,3.2vw,38px)", margin: "12px 0 10px" }}>Built for agents, too.</h2>
               <p style={{ fontSize: 16, margin: "0" }}>
-                AI agents call Yada in one line and pay about 1.6 cents per request, 80 cents per AI question, in ADA or USDM.
+                AI agents call Yada in one line and pay about 1.6 cents per request, 80 cents per AI question, in ADA.
               </p>
             </div>
             <div className="kit">
@@ -278,16 +278,22 @@ export default function Home() {
                   <span>Copy</span>
                 </button>
                 <div className="code" role="tabpanel" data-panel="mcp">
-                  <span className="c"># add Yada to your agent</span>
+                  <span className="c"># get a token in the app, under Agents</span>
                   {"\n"}
-                  <span className="k">claude mcp add</span> yada -- npx -y -p yada-agent yada-mcp
+                  <span className="k">claude</span> mcp add yada \{"\n"}
+                  {"  "}-e YADA_AGENT_TOKEN=<span className="s">yada_agent_...</span> \{"\n"}
+                  {"  "}-- npx -y -p yada-agent yada-mcp
                 </div>
                 <div className="code" role="tabpanel" data-panel="cli" hidden>
                   <span className="k">npm</span> install -g yada-agent{"\n"}
+                  <span className="k">export</span> YADA_AGENT_TOKEN=<span className="s">yada_agent_...</span>
+                  {"\n"}
                   <span className="k">yada</span> staking 3{"\n"}
-                  <span className="k">yada</span> ask <span className="s">&quot;Which pool has the best return?&quot;</span>
+                  <span className="k">yada</span> ask <span className="s">&quot;Which pool is best?&quot;</span>
                 </div>
                 <div className="code" role="tabpanel" data-panel="sdk" hidden>
+                  <span className="c">{"// reads YADA_AGENT_TOKEN from your env"}</span>
+                  {"\n"}
                   <span className="k">import</span> {"{ Yada }"} <span className="k">from</span>{" "}
                   <span className="s">&quot;yada-agent&quot;</span>
                   {"\n"}
