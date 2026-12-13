@@ -12,7 +12,10 @@ import { swapQuote } from "./quote";
 // mode: signs in their own wallet), and even then the Yada guard checks it
 // on-chain.
 
-const MODEL = process.env.YADA_MODEL ?? "claude-opus-5-5";
+// The free chat runs on Sonnet (half Opus's price, so the daily dollar cap
+// serves about twice the chats); answers that agents pay for run on Opus.
+export const CHAT_MODEL = process.env.YADA_CHAT_MODEL ?? "claude-sonnet-5-5";
+export const ASK_MODEL = process.env.YADA_MODEL ?? "claude-opus-5-5";
 const MAX_TOOL_ROUNDS = 6;
 // Keep the chat small so it can't be used as a free general-purpose AI.
 const MAX_TURNS = 8; // only the last few messages are sent
@@ -187,6 +190,7 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
   let pools: StakingPool[] | undefined;
   const system = who.kind === "demo" ? SYSTEM + DEMO_NOTE : SYSTEM;
   const raw = await toolLoop(
+    CHAT_MODEL,
     system,
     TOOLS,
     CHAT_MAX_TOKENS,
@@ -237,7 +241,7 @@ export type AskReply = { answer: string; model: string };
 /** Paid, read-only inference: one question in, Yada's answer out. */
 export async function ask(question: string): Promise<AskReply> {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: question.slice(0, 2000) }];
-  const answer = await toolLoop(ASK_SYSTEM, ASK_TOOLS, 1024, messages, async (name, input) => {
+  const answer = await toolLoop(ASK_MODEL, ASK_SYSTEM, ASK_TOOLS, 1024, messages, async (name, input) => {
     if (name === "find_staking_pools") {
       const count = Math.min(5, Math.max(1, Number(input.count ?? 3)));
       return JSON.stringify({ source: "Koios, last completed epochs", pools: await bestStakingPools("preprod", count) });
@@ -245,11 +249,12 @@ export async function ask(question: string): Promise<AskReply> {
     if (name === "get_swap_quote") return JSON.stringify(await swapQuote(Number(input.ada_amount), tokenOf(input)));
     return `Unknown tool ${name}`;
   });
-  return { answer, model: MODEL };
+  return { answer, model: ASK_MODEL };
 }
 
 /** Claude with tools until it answers in text. */
 async function toolLoop(
+  model: string,
   system: string,
   tools: Anthropic.Beta.BetaTool[],
   maxTokens: number,
@@ -259,7 +264,7 @@ async function toolLoop(
 ): Promise<string> {
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await ai().beta.messages.create({
-      model: MODEL,
+      model,
       max_tokens: maxTokens,
       system,
       tools,
@@ -270,7 +275,7 @@ async function toolLoop(
       fallbacks: "default",
     });
 
-    meter?.(response.model ?? MODEL, response.usage);
+    meter?.(response.model ?? model, response.usage);
     if (response.stop_reason === "refusal") return "Sorry, I can't help with that one.";
     // Keep every block (thinking included) exactly as returned.
     messages.push({ role: "assistant", content: response.content });

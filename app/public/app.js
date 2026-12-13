@@ -1065,7 +1065,7 @@ function renderAgents() {
   };
   agentNew.append(
     el("h5", "", "Budget"),
-    el("p", "", `The agent can spend up to this much (0.1 ADA per data request, 5 per question) for 30 days. Stop it any time; whatever it hasn't spent comes back to you.`),
+    el("p", "", `The agent can spend up to this much (about $0.016 per data request and $0.80 per question, paid in ADA) for 30 days. Stop it any time; whatever it hasn't spent comes back to you.`),
     row,
     note,
     out,
