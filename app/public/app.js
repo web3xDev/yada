@@ -56,7 +56,8 @@ function say(role, text, flow = false) {
   who.append(img, "Yada");
   const m = el("div", "msg yada");
   msgs.append(who, m);
-  if (!flow || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  // Words flow in even with "reduce motion" on: it is a gentle fade, nothing moves across the screen.
+  if (!flow) {
     m.textContent = text;
     scroll();
     return Promise.resolve();
