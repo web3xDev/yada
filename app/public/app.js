@@ -732,8 +732,8 @@ function setupModal(first) {
   const intro = el("p", "", "Two signatures in your wallet. Keep this page open; it takes about two minutes.");
   const list = el("ol", "steps");
   const steps = [
-    ["Write the rules", "Only you can sign; money can only go back to you."],
-    ["Create the wallet", "Your Yada wallet, guarded by those rules."],
+    ["Choose who can sign", "Records your wallet's key as the only signer."],
+    ["Create the wallet", "With its rules: a limit per move, and money only ever goes back to you."],
   ].map(([t, sub], i) => {
     const li = el("li");
     li.append(el("span", "dot", String(i + 1)), el("div", "", ""));
