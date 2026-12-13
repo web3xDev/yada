@@ -43,7 +43,7 @@ export {
   voucherMessage,
 } from "./channel.js";
 
-export const DEFAULT_URL = "https://yada-production-84acdd8a.up.railway.app";
+export const DEFAULT_URL = "https://heyyada.xyz";
 export const NETWORK = "cardano:preprod";
 const KOIOS_PREPROD = "https://preprod.koios.rest/api/v1";
 export const CHANNEL_HEADER = "x-yada-channel";
@@ -52,7 +52,7 @@ const PAID_HEADER = "x-yada-channel-paid";
 const LEFT_HEADER = "x-yada-channel-left";
 
 export type YadaOptions = {
-  /** Where Yada runs. Default: YADA_URL, else the Yada that made the agent token, else the live Yada (https://yada-production-84acdd8a.up.railway.app). */
+  /** Where Yada runs. Default: YADA_URL, else the Yada that made the agent token, else the live Yada (https://heyyada.xyz). */
   baseUrl?: string;
   /**
    * An agent token from the Yada site ("Connect an agent"): pays from the
