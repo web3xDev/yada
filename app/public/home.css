@@ -140,4 +140,6 @@
   .panel.chat-play>.btn.confirm{transition:opacity .243s ease,transform .309s cubic-bezier(.22,.9,.25,1),background-color .2s,box-shadow .2s}
   .panel.chat-play>.btn.confirm.in:hover,.panel:not(.chat-play)>.btn.confirm:hover{transform:var(--btn-lift)}
   .kit .tabs button{transition:background .2s,color .2s,border-color .2s}.kit .tabs button:hover{border-color:#3aa0ff}
+  /* Phones: the copy button sits above the code and long lines wrap instead of hiding off the edge. */
+  @media(max-width:600px){.kit .code-box .code{padding:56px 18px 18px;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}}
   .foot-grid a{transition:color .2s}
