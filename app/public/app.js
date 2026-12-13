@@ -705,22 +705,7 @@ function renderVault() {
   // Not set up yet (or half-way): two signatures, settings then wallet.
   const started = me.stage === "settings" || me.stage === "wallet";
   const go = el("button", "btn small full", started ? "Finish setup" : "Set up (2 signatures)");
-  go.onclick = async () => {
-    go.disabled = true;
-    try {
-      for (let i = 0; i < 2; i++) {
-        const { step, tx } = await post("/api/me/setup", { wallet: wallet.ident });
-        await signAndSend(tx, (t) => tell(`Step ${step === "settings" ? 1 : 2} of 2: ${t}`));
-        await refresh();
-        if (me?.stage === "ready") break;
-      }
-      if (me?.stage === "ready") logActivity("Yada wallet set up");
-      else tell("Almost there: the network is still catching up. Refresh in a minute.");
-    } catch (e) {
-      tell(errorText(e));
-      go.disabled = false;
-    }
-  };
+  go.onclick = () => runSetup(me.stage === "wallet" ? 2 : 1);
   vaultBody.append(
     el("p", "", "It holds the ADA Yada swaps for you. Only you can sign, and its rules only ever pay you."),
     line("Your own wallet", `${b.owner.ada.toFixed(2)} ADA`),
@@ -728,6 +713,102 @@ function renderVault() {
     note,
   );
   go.style.marginTop = "10px";
+}
+
+/**
+ * Setting up the Yada wallet takes two signatures and about two minutes, so
+ * it runs in a window in the middle of the screen that shows both steps. It
+ * can't be closed while a step is being signed or confirmed; on an error it
+ * offers "Try again" and "Close" (setup then resumes with "Finish setup").
+ */
+function setupModal(first) {
+  const back = el("div", "setup-back");
+  const box = el("div", "setup");
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  box.setAttribute("aria-labelledby", "setup-title");
+  const title = el("h3", "", "Setting up your Yada wallet");
+  title.id = "setup-title";
+  const intro = el("p", "", "Two signatures in your wallet. Keep this page open; it takes about two minutes.");
+  const list = el("ol", "steps");
+  const steps = [
+    ["Write the rules", "Only you can sign; money can only go back to you."],
+    ["Create the wallet", "Your Yada wallet, guarded by those rules."],
+  ].map(([t, sub], i) => {
+    const li = el("li");
+    li.append(el("span", "dot", String(i + 1)), el("div", "", ""));
+    li.lastChild.append(el("b", "", t), el("small", "", sub));
+    list.append(li);
+    return li;
+  });
+  const status = el("div", "status");
+  status.append(el("span", "spin"), el("span", "", "Preparing…"));
+  const actions = el("div", "actions");
+  box.append(title, intro, list, status, actions);
+  back.append(box);
+  document.body.append(back);
+  const prevFocus = document.activeElement;
+  const at = (n) =>
+    steps.forEach((li, i) => {
+      li.className = i + 1 < n ? "done" : i + 1 === n ? "now" : "";
+      li.firstChild.textContent = i + 1 < n ? "✓" : String(i + 1);
+    });
+  at(first);
+  const close = () => {
+    back.remove();
+    prevFocus?.focus?.({ preventScroll: true });
+  };
+  const button = (label, cls, act) => {
+    const b = el("button", `btn small ${cls}`, label);
+    b.onclick = act;
+    actions.append(b);
+    return b;
+  };
+  return {
+    step: at,
+    say(text) {
+      status.className = "status";
+      status.lastChild.textContent = text;
+    },
+    fail(text, retry) {
+      status.className = "status bad";
+      status.lastChild.textContent = text;
+      actions.textContent = "";
+      button("Close", "ghost", close);
+      if (retry) button("Try again", "", () => (close(), retry())).focus();
+    },
+    done() {
+      at(3);
+      title.textContent = "Your Yada wallet is ready";
+      intro.textContent = "Add some ADA to it, then ask Yada for a swap.";
+      status.className = "status ok";
+      status.lastChild.textContent = "Both steps are on the chain.";
+      actions.textContent = "";
+      button("Done", "", close).focus();
+    },
+  };
+}
+
+async function runSetup(first) {
+  const m = setupModal(first);
+  try {
+    for (let i = 0; i < 2; i++) {
+      m.say("Preparing…");
+      const { step, tx } = await post("/api/me/setup", { wallet: wallet.ident });
+      const n = step === "settings" ? 1 : 2;
+      m.step(n);
+      await signAndSend(tx, (t) => m.say(t));
+      await refresh();
+      if (me?.stage === "ready") break;
+      m.step(n + 1);
+    }
+    if (me?.stage === "ready") {
+      logActivity("Yada wallet set up");
+      m.done();
+    } else m.fail("Almost there: the network is still catching up. Try again in a minute.", () => runSetup(2));
+  } catch (e) {
+    m.fail(errorText(e), () => runSetup(me?.stage === "wallet" ? 2 : 1));
+  }
 }
 
 // -------------------------------------------------------------------- chat
