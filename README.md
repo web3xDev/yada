@@ -209,7 +209,6 @@ yada/
 ├── blueprint/    CIP-57 blueprint (written by the on-chain build)
 ├── spec/         Protocol specification
 ├── docs/         Longer guides linked from this README
-├── assets/       README banner
 └── Dockerfile, render.yaml   Hosting (live demo on Railway)
 ```
 
