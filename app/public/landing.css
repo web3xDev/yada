@@ -12,7 +12,13 @@
   --sun: #fff1c7;
   --radius: 28px;
   --shadow: 0 20px 50px -20px rgba(20, 60, 140, 0.25);
+  /* One button hover for the landing page and the app (home.css and app.css read these). */
+  --btn-dur: .2s;
+  --btn-ease: cubic-bezier(.2, .8, .2, 1);
+  --btn-lift: translateY(-1px);
+  --btn-hover-shadow: 0 4px 10px -4px rgba(13, 27, 61, .25), inset 0 1px 0 rgba(255, 255, 255, .22);
 }
+@media (prefers-reduced-motion: reduce) { :root { --btn-lift: translateY(0); } }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -42,9 +48,9 @@ img { max-width: 100%; height: auto; display: block; }
   display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer;
   padding: 14px 26px; border-radius: 999px; font: 600 16px "Outfit", sans-serif; text-decoration: none;
   background: var(--blue); color: white; box-shadow: 0 10px 24px -10px rgba(58, 160, 255, 0.9);
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition: transform var(--btn-dur) var(--btn-ease), background-color var(--btn-dur), color var(--btn-dur), box-shadow var(--btn-dur);
 }
-.btn:hover { transform: translateY(-1px); background: var(--blue-deep); }
+.btn:hover { transform: var(--btn-lift); background: var(--blue-deep); }
 .btn.ghost { background: white; color: var(--ink); box-shadow: var(--shadow); }
 .btn.small { padding: 10px 20px; font-size: 15px; }
 .btn[disabled] { opacity: 0.5; cursor: default; transform: none; }
