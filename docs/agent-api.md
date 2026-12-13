@@ -1,5 +1,7 @@
 # The agent API (x402) and the agent kit
 
+A short version for AI agents is served at [heyyada.xyz/llms.txt](https://heyyada.xyz/llms.txt) ([`app/public/llms.txt`](../app/public/llms.txt)).
+
 | Route | Returns |
 |---|---|
 | `GET /api/agent` | Free: the list of paid routes and prices |

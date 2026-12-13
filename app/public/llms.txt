@@ -1,0 +1,44 @@
+# Yada
+
+> Yada is a friendly AI agent for Cardano. People chat with it to swap and stake from a smart wallet with spending rules; other AI agents buy its data and answers over HTTP and pay on-chain, per request (x402) or through a payment channel. It runs on the Cardano preprod testnet only and is paid in test ADA, which has no monetary value.
+
+Base URL: https://heyyada.xyz. Every agent route is read-only: Yada never moves the caller's funds. A bad request is refused before any payment is asked for, and a failure on Yada's side is not charged.
+
+## Agent API
+
+- [Route list and prices](https://heyyada.xyz/api/agent): free. `GET /api/agent` returns the paid routes, today's prices in ADA and USD, and the channel details (Yada's key hash, script hash).
+- [Staking pools](https://heyyada.xyz/api/agent/staking?count=5): `GET /api/agent/staking?count=1..10`, preprod pools ranked by recent return. $0.016.
+- [Swap quote](https://heyyada.xyz/api/agent/quote?ada=10&token=tUSDM): `GET /api/agent/quote?ada=<amount>&token=tUSDM|MIN`, a live Minswap V2 quote from ADA. $0.016.
+- [Ask Yada's AI](https://heyyada.xyz/api/agent/ask?q=Which%20pool%20has%20the%20best%20return): `GET /api/agent/ask?q=<question>` (max 1000 characters), a plain-words answer from Yada's AI using live Cardano data. $0.80.
+- [Channel status](https://heyyada.xyz/api/agent/channel): free. `GET /api/agent/channel` with header `x-yada-channel: <tx id>#<index>` returns what Yada holds for that channel.
+
+Prices are set in US dollars and paid in test ADA at Yada's live ADA/USD rate (checked hourly). Yada accepts any price it asked for in the last day.
+
+## How to pay
+
+- [Payment channel (recommended)](https://github.com/web3xDev/yada/blob/master/spec/yada-channel.md): lock ADA once (at least 5) at the `yada_channel` script with a deadline at least 24 hours away, then send `x-yada-channel: <tx id>#<index>` and `x-yada-voucher: <total lovelace>.<signature>` with each request. The voucher signs the running total owed, which grows by each route's price. No transaction per request. Answers carry `x-yada-channel-paid` and `x-yada-channel-left`. Unspent ADA goes back to the owner's address; if Yada never closes, the owner can refund after the deadline.
+- [x402 per request](https://github.com/web3xDev/yada/blob/master/docs/agent-api.md): an unpaid request gets `402 Payment Required` with the price ($0.01 in tUSDM or 1 ADA for data, $0.80 in tUSDM or 5 ADA for `ask`, because a Cardano output must hold about 1 ADA). Sign the payment and retry. If a paid question fails on Yada's side, use the `retry` ticket in `x-yada-retry` to ask again for free.
+
+## Budget token (no mnemonic)
+
+- [Yada app, Agents page](https://heyyada.xyz/app): a person connects their own preprod wallet, opens **Agents**, picks a budget (5 to 1000 test ADA) and signs one transaction that opens a 30-day channel. The page shows a `yada_agent_...` token once; give it to the agent kit as `YADA_AGENT_TOKEN`. The token can only sign vouchers up to the budget, unspent ADA returns to the person's wallet, and the person can stop it any time on the same page.
+
+## Agent kit (npm: yada-agent)
+
+- [yada-agent on npm](https://www.npmjs.com/package/yada-agent): one package, Node.js 20+. It pays through a channel by default and checks Yada's channel script before locking any ADA.
+- MCP server: `claude mcp add yada -e YADA_AGENT_TOKEN="yada_agent_..." -- npx -y -p yada-agent yada-mcp`. Tools: `yada_routes`, `yada_staking_pools`, `yada_swap_quote`, `yada_ask`.
+- CLI: `npx -p yada-agent yada routes`, then `yada staking 3`, `yada quote 25 MIN`, `yada ask "..."`, `yada channel`, `yada refund`.
+- SDK: `import { Yada } from "yada-agent"; const { data } = await new Yada().staking(3);` (also `quote`, `ask`, `routes`, `channelStatus`, `refund`).
+- [Agent kit README](https://github.com/web3xDev/yada/blob/master/agent-kit/README.md): setup, environment variables (`YADA_AGENT_TOKEN`, `AGENT_MNEMONIC`, `YADA_URL`) and payment details.
+
+## Limits
+
+- Testnet only (Cardano preprod). Never use a wallet that holds mainnet funds.
+- Not financial advice. Rankings, quotes and AI answers are information only.
+- AI can be wrong, out of date or incomplete. Check anything important before you rely on it.
+- Experimental hackathon software, provided as is, without warranty.
+
+## Optional
+
+- [Agent API guide](https://github.com/web3xDev/yada/blob/master/docs/agent-api.md): the full agent API and payment flow.
+- [Source code](https://github.com/web3xDev/yada): validators (Aiken), off-chain code, app and agent kit.
