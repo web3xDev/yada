@@ -41,7 +41,8 @@ async function post(path, body) {
 /**
  * Yada's replies may use a little Markdown: **bold**, "- " list lines and
  * links. Turn it into pieces to show, never HTML: each piece becomes a
- * text node, <strong> or <a>, so nothing in a reply can run as code.
+ * text node, <strong>, <a> or the "Connect wallet" <button>, so nothing in a
+ * reply can run as code.
  * Returns the pieces (words and spaces) and the plain text for screen readers.
  */
 function rich(text) {
@@ -55,11 +56,16 @@ function rich(text) {
   lines.forEach((raw, n) => {
     if (n > 0) add("\n", "space");
     const line = raw.replace(/^(\s*)[-*]\s+/, "$1• ").replace(/^#{1,6}\s+/, "");
-    const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+)/g;
+    const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+)|\b([Cc]onnect (?:your )?wallet)\b/g;
     let at = 0;
     for (let m; (m = re.exec(line)); ) {
       if (m.index > at) add(line.slice(at, m.index), "text");
       if (m[1] !== undefined) add(m[1], "bold");
+      else if (m[5] !== undefined) {
+        // "Connect wallet" in a reply is a button that opens the wallet list.
+        plain += m[5];
+        pieces.push({ t: m[5], kind: "connect" });
+      }
       else if (m[2] !== undefined) {
         plain += m[2];
         pieces.push({ t: m[2], kind: "link", href: m[3] });
@@ -87,8 +93,27 @@ function pieceNode(p, cls) {
     a.rel = "noopener noreferrer";
     return a;
   }
+  if (p.kind === "connect") {
+    const b = el("button", cls ? `${cls} connect-link` : "connect-link", p.t);
+    b.type = "button";
+    b.onclick = (e) => {
+      e.stopPropagation();
+      // Already connected: show the wallet instead (the sidebar button would disconnect).
+      if (wallet) return show("wallet");
+      document.body.classList.remove("menu-open");
+      connectBtn.click();
+    };
+    return b;
+  }
   if (p.kind === "bold") return el("strong", cls, p.t);
   return cls ? el("span", cls, p.t) : document.createTextNode(p.t);
+}
+
+/** A paragraph of app text where "Connect wallet" opens the wallet list. */
+function richP(text) {
+  const p = el("p");
+  p.append(...rich(text).pieces.map((x) => pieceNode(x)));
+  return p;
 }
 
 /**
@@ -436,7 +461,6 @@ function show(view) {
   document.body.dataset.view = view;
   document.body.classList.remove("menu-open");
   for (const b of document.querySelectorAll(".menu button")) b.classList.toggle("on", b.dataset.view === view);
-  if (view === "chat") input.focus();
 }
 for (const b of document.querySelectorAll(".menu button")) b.onclick = () => show(b.dataset.view);
 // Cmd/Ctrl 1-4 switch pages; "/" jumps to the message box.
@@ -576,7 +600,7 @@ document.getElementById("scrim").onclick = () => document.body.classList.remove(
 function renderRules(b) {
   rules.textContent = "";
   if (!b?.yadaWallet) {
-    rules.append(el("p", "", wallet ? "Set up your Yada wallet first. Its rules show up here." : "Connect your wallet to see your Yada wallet's rules."));
+    rules.append(richP(wallet ? "Set up your Yada wallet first. Its rules show up here." : "Connect your wallet to see your Yada wallet's rules."));
     return;
   }
   const change = el("button", "btn small ghost", "Change rules");
@@ -1003,4 +1027,3 @@ setTimeout(() => {
   }
 }, 600);
 updateBanner();
-input.focus();
