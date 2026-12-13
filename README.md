@@ -52,16 +52,17 @@ other agents, and an npm kit those agents use.
 | Part | What it does | Code · details |
 |---|---|---|
 | **Guarded smart wallet** | Funds sit in a [contracts-library](https://github.com/cardano-foundation/contracts-library) smart wallet. `yada_guard` lets value leave only to the owner, into a fair Minswap V2 swap that pays the owner, or as a fee capped at 0.3%. "Fair" is checked on-chain against the live pool, read as a reference input (at most 1% below its price), so no oracle is needed. `lovelace_spending_limit` caps ADA leaving per transaction (50 ADA). | [`on-chain/`](on-chain/) · [spec](spec/yada-guard.md) |
-| **Non-custodial server** | The person's own wallet is the owner and only member of their Yada wallet. The server only builds unsigned transactions; the browser wallet signs. Even a signed move must pass the guard. | [`app/src/user.ts`](app/src/user.ts) · [docs](docs/app.md) |
+| **Non-custodial server** | The person's own wallet is the owner and only member of their Yada wallet. The server only builds unsigned transactions; the browser wallet signs. Even a signed move must pass the guard. (The shared demo wallet is the one exception: the server signs it, see [hosting](docs/hosting.md).) | [`app/src/user.ts`](app/src/user.ts) · [docs](docs/app.md) |
 | **Payment channel** | `yada_channel`, a one-way channel: an agent locks ADA once and signs a voucher for its running total with each request (0.1 ADA, below Cardano's ~1 ADA minimum output). Yada cashes the latest voucher before the deadline; if it never does, the agent takes everything back. | [`yada_channel.ak`](on-chain/validators/yada_channel.ak) · [`app/src/channel.ts`](app/src/channel.ts) · [spec](spec/yada-channel.md) |
 | **x402 on Cardano** | Pay-per-request with [x402](https://github.com/x402-foundation/x402). Yada runs its own Cardano facilitator in process (verify, broadcast, wait for a block) over Koios. AI answers settle first; if one then fails, the agent gets a one-time retry ticket. | [`app/src/x402.ts`](app/src/x402.ts) · [docs](docs/agent-api.md) |
-| **Agent kit** | The `yada-agent` npm package: SDK, CLI (`yada`) and MCP server (`yada-mcp`). Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) |
+| **Agent kit** | `yada-agent`, packaged for npm (not published yet): SDK, CLI (`yada`) and MCP server (`yada-mcp`). Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) |
 | **On-topic chat guard** | Three layers in code, not only in the prompt: input checks with no AI call, a small pre-check model, and output checks. | [`app/src/guard.ts`](app/src/guard.ts) · [docs](docs/hosting.md) |
-| **Devnet end-to-end tests** | CI starts a fresh Yaci devnet, deploys the wallet and shows each attack rejected by the right script. | [`devnet/`](devnet/) · [docs](docs/tests.md) |
+| **Devnet end-to-end tests** | CI starts a fresh Yaci devnet, deploys the wallet and shows that paying a thief, spending 60 ADA and an unfair price are each rejected by the right script; it also opens, closes and refunds real channels. | [`devnet/`](devnet/) · [docs](docs/tests.md) |
 
-The parts never import each other: the on-chain build writes a CIP-57 blueprint (`blueprint/plutus.json`)
-that the others read, and local endpoints reach them through `.env` ([`AGENTS.md`](AGENTS.md)). Every
-validator has a Markdown spec in [`spec/`](spec/) that the code is reviewed against.
+The on-chain code reaches the rest only through a CIP-57 blueprint (`blueprint/plutus.json`, written by
+the on-chain build), local endpoints only through `.env`, and agents reach the app only over HTTP
+([`AGENTS.md`](AGENTS.md)). Every validator has a Markdown spec in [`spec/`](spec/) that the code is
+reviewed against.
 
 ### For people: the guarded wallet
 
@@ -140,8 +141,8 @@ hashes: [docs/deployment.md](docs/deployment.md).
 | Settings | `addr_test1wzfn2zx62y308ndrhgkjqgxlqrh53m07kh78prv8xel4xjctzudzk` |
 | Treasury | `addr_test1qqw4symkuk0lr9heegank5mk87u2s9ve6t4jr9ujr96a5v99qnku3szfl7tskhzdk9zz7hm6e5qf2g63jk3cg9ky2gxs3yclxm` |
 
-`yada_channel` needs no deployment transaction: its address follows from the validator and Yada's key,
-both published by the free index `GET /api/agent`.
+`yada_channel` needs no deployment transaction: its address follows from the validator and Yada's key.
+The free index `GET /api/agent` publishes Yada's key hash and the script hash.
 
 Transactions:
 
@@ -164,8 +165,8 @@ Transactions:
   pass, while paying a thief, spending 60 ADA and an unfair price are each rejected by the right script.
 - **Off-chain, app and agent kit:** unit tests for quotes and datums, the chat tool loop and on-topic guard,
   x402 payments, the payment channel (vouchers, replays, closing), and the SDK, CLI and MCP server.
-- **Channel on a devnet:** an agent opens a real channel, pays with vouchers, Yada cashes the latest one
-  and the rest comes back; an unused channel is refunded after its deadline.
+- **Channel on a devnet:** real channels are opened, Yada closes one with the latest signed voucher and
+  the rest goes back, another is refunded after its deadline, and cheating transactions are rejected.
 
 ## Repository layout
 
@@ -174,7 +175,7 @@ yada/
 ├── on-chain/     Aiken: yada_guard and yada_channel validators, Minswap types and math, tests
 ├── off-chain/    MeshJS: Yada wallet library, CLI, devnet end-to-end test, deployments/
 ├── app/          Next.js: web app (src/app), API, chat agent and guard, agent API (x402 + channel)
-├── agent-kit/    yada-agent on npm: SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
+├── agent-kit/    yada-agent (npm-ready): SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
 ├── devnet/       Yaci DevKit local chain for tests
 ├── blueprint/    CIP-57 blueprint (written by the on-chain build)
 ├── spec/         Protocol specification
