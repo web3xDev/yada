@@ -493,3 +493,7 @@
     body form #send:not([disabled]):active { transform: translateY(-50%) scale(.92); }
     body .hello form #send:not([disabled]):active { transform: scale(.92); }
     @media (prefers-reduced-motion: reduce) { body .btn:not(#send):hover, body .btn:not(#send):active { transform: none; } body form #send:active { transform: translateY(-50%); } body .hello form #send:active { transform: none; } }
+    /* "Connect wallet" inside Yada's reply or an empty page's text: a link-looking button that opens the wallet list. */
+    .connect-link { all: unset; display: inline; cursor: pointer; color: #1f6fe0; font-weight: 600; border-radius: 4px; transition: color .2s var(--ease); }
+    .connect-link:hover { color: #3aa0ff; }
+    .connect-link:focus-visible { outline: 2px solid rgba(31,111,224,.55); outline-offset: 2px; }
