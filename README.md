@@ -6,6 +6,8 @@
 
 **A friendly AI agent for Cardano. Chat to swap, stake and find the best yields.**
 
+**Try it live: [heyyada.xyz](https://heyyada.xyz)** · Pitch deck: [docs/yada-pitch.pdf](docs/yada-pitch.pdf)
+
 **Cardano, without the hard parts.** Pools, slippage, datums, batcher fees: Yada handles them. Just say
 "swap 10 ADA to USDM" or "where should I stake?". Yada finds the route, builds the transaction, and you
 sign it in your own wallet (Eternl, Lace, ...). Your funds stay in your own smart wallet, built with the
@@ -29,7 +31,8 @@ Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
   live ADA/USD rate through a Yada payment channel (10 ADA deposit, the rest comes back); or x402 per
   request, in USDM or ADA.
 
-Details: [docs/business.md](docs/business.md).
+Details: [docs/business.md](docs/business.md). Pitch deck (users, revenue model, costs and break-even):
+[docs/yada-pitch.pdf](docs/yada-pitch.pdf).
 
 ## Team
 
