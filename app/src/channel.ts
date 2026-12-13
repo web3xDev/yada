@@ -9,7 +9,7 @@
 // below is lost, only Yada loses (it can't cash slips it no longer has), and
 // after the deadline the agent takes its whole deposit back on its own.
 import { createPublicKey, verify } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { deserializeAddress, type UTxO } from "@meshsdk/core";
@@ -150,13 +150,24 @@ type Entry = {
 
 let store: Record<string, Entry> | null = null;
 let storePath = "";
+/** The file's mtime when this copy was read or written. */
+let storeStamp = -1;
 
 const file = () => resolve(process.env.YADA_DATA_DIR ?? "data", "channels.json");
 
+const stampOf = (path: string) => (existsSync(path) ? statSync(path).mtimeMs : 0);
+
+/**
+ * The store, read again whenever the file changed since this copy: Next.js may
+ * load this module twice (the request handlers and the closing timer started
+ * from instrumentation), and each must see the other's writes.
+ */
 function load(): Record<string, Entry> {
   const path = file();
-  if (store && storePath === path) return store;
+  const stamp = stampOf(path);
+  if (store && storePath === path && stamp === storeStamp) return store;
   storePath = path;
+  storeStamp = stamp;
   try {
     store = existsSync(path) ? (JSON.parse(readFileSync(path, "utf-8")) as Record<string, Entry>) : {};
   } catch {
@@ -173,6 +184,7 @@ function save(): void {
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, JSON.stringify(store, null, 2) + "\n");
   renameSync(tmp, path);
+  storeStamp = stampOf(path);
 }
 
 // ---------------------------------------------------------------- checks
@@ -297,9 +309,10 @@ export async function charge(refHeader: string | null, voucherHeader: string | n
     headers: headers(e.amount),
     undo: () => {
       // Only if no later voucher replaced it in the meantime.
-      if (e.amount === v.amount.toString() && !e.closedTx) {
-        e.amount = before.amount;
-        e.signature = before.signature;
+      const now = load()[k];
+      if (now && now.amount === v.amount.toString() && !now.closedTx) {
+        now.amount = before.amount;
+        now.signature = before.signature;
         save();
       }
     },
@@ -416,15 +429,21 @@ export async function stopChannel(owner: string, refText: string): Promise<Owned
   const now = Date.now();
   const expires = Number(e.expires);
   // A claim must end at least 2 minutes before the deadline; past that, Yada gives the rest up.
+  let tx: string;
   if (e.amount !== "0" && now + 5 * 60_000 < expires) {
-    const until = BigInt(Math.min(now + 15 * 60_000, expires - 2 * 60_000));
-    e.closedTx = await b.claim(utxo, datum, BigInt(e.amount), e.signature, until);
+    // A short window: Yada submits at once (and a local devnet can't place times far ahead).
+    const until = BigInt(Math.min(now + 3 * 60_000, expires - 2 * 60_000));
+    tx = await b.claim(utxo, datum, BigInt(e.amount), e.signature, until);
   } else {
-    e.closedTx = await b.refund(utxo, datum);
+    tx = await b.refund(utxo, datum);
   }
+  // Read again: the file may have changed while the transaction was on its way.
+  const done = load()[k] ?? e;
+  done.closedTx = tx;
+  load()[k] = done;
   save();
-  console.log(`[channel] ${k} stopped by its owner: ${e.closedTx}`);
-  return entryOf(k, e);
+  console.log(`[channel] ${k} stopped by its owner: ${tx}`);
+  return entryOf(k, done);
 }
 
 // ---------------------------------------------------------------- closing
@@ -453,10 +472,14 @@ export async function closeDueChannels(now = Date.now()): Promise<{ closed: stri
         const datum: ChannelDatum = { agentKey: e.agentKey, agentAddress: e.agentAddress, expires: BigInt(e.expires) };
         // Valid for 15 minutes at most, and ends before the deadline.
         const until = BigInt(Math.min(now + 15 * 60_000, expires - 2 * 60_000));
-        e.closedTx = await b.claim(utxo, datum, BigInt(e.amount), e.signature, until);
+        const tx = await b.claim(utxo, datum, BigInt(e.amount), e.signature, until);
+        // Read again: the file may have changed while the claim was on its way.
+        const latest = load()[k] ?? e;
+        latest.closedTx = tx;
+        load()[k] = latest;
         save();
         result.closed.push(k);
-        console.log(`[channel] closed ${k} for ${e.amount} lovelace: ${e.closedTx}`);
+        console.log(`[channel] closed ${k} for ${e.amount} lovelace: ${tx}`);
       } catch (err) {
         result.failed.push(k);
         console.error(`[channel] could not close ${k}:`, err);

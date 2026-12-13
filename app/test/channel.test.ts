@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, randomBytes, sign } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -228,6 +228,17 @@ describe("an owner's agents (Connect an agent on the site)", () => {
     await expect(channel.stopChannel(OTHER, c.header)).rejects.toThrow("isn't yours");
     expect(claims).toEqual([]);
   });
+});
+
+it("sees what another copy of this module wrote to the file (Next.js may load it twice)", async () => {
+  const c = openChannel();
+  expect((await get("/api/agent/staking", c, c.voucher(c.ref, 100_000n))).status).toBe(200);
+  const path = join(process.env.YADA_DATA_DIR!, "channels.json");
+  const all = JSON.parse(readFileSync(path, "utf-8"));
+  all[c.header].amount = "700000"; // the other copy took a later voucher
+  writeFileSync(path, JSON.stringify(all));
+  utimesSync(path, new Date(), new Date(Date.now() + 5_000));
+  expect((await (await get("/api/agent/channel", c)).json()).paid).toBe("700000");
 });
 
 it("keeps no credits file", () => {
