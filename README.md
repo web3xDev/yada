@@ -63,7 +63,7 @@ other agents, and an npm kit those agents use.
 | **Non-custodial server** | The person's own wallet is the owner and only member of their Yada wallet. The server only builds unsigned transactions; the browser wallet signs. Even a signed move must pass the guard. (The shared demo wallet is the one exception: the server signs it, see [hosting](docs/hosting.md).) | [`app/src/user.ts`](app/src/user.ts) · [docs](docs/app.md) |
 | **Payment channel** | `yada_channel`, a one-way channel: an agent locks ADA once and signs a voucher for its running total with each request (about 0.1 ADA, below Cardano's ~1 ADA minimum output; priced in dollars at the live ADA rate). Yada cashes the latest voucher before the deadline; if it never does, the agent takes everything back. | [`yada_channel.ak`](on-chain/validators/yada_channel.ak) · [`app/src/channel.ts`](app/src/channel.ts) · [spec](spec/yada-channel.md) |
 | **x402 on Cardano** | Pay-per-request with [x402](https://github.com/x402-foundation/x402). Yada runs its own Cardano facilitator in process (verify, broadcast, wait for a block) over Koios. AI answers settle first; if one then fails, the agent gets a one-time retry ticket. | [`app/src/x402.ts`](app/src/x402.ts) · [docs](docs/agent-api.md) |
-| **Agent kit** | The `yada-agent` npm package: MCP server (`yada-mcp`), CLI (`yada`) and SDK. Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) |
+| **Agent kit** | The `yada-agent` npm package: MCP server (`yada-mcp`), CLI (`yada`) and SDK. Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) · [npm](https://www.npmjs.com/package/yada-agent) |
 | **On-topic chat guard** | Three layers in code, not only in the prompt: input checks with no AI call, a small pre-check model, and output checks. | [`app/src/guard.ts`](app/src/guard.ts) · [docs](docs/hosting.md) |
 | **Devnet end-to-end tests** | CI starts a fresh Yaci devnet, deploys the wallet and shows that paying a thief, spending 60 ADA and an unfair price are each rejected by the right script; it also opens, closes and refunds real channels. | [`devnet/`](devnet/) · [docs](docs/tests.md) |
 
@@ -95,6 +95,11 @@ An agent opens a channel once (like leaving a deposit at a café and running a t
 request with a signed voucher instead of a transaction. Agents that don't want a channel pay each
 request with x402. The agent kit does both, from
 `yada-mcp` in Claude and other MCP clients, the `yada` CLI, or code. Routes, prices and timing: [docs/agent-api.md](docs/agent-api.md).
+
+```bash
+# token from "Connect an agent" in the Yada app; package: yada-agent on npm
+claude mcp add yada -e YADA_AGENT_TOKEN="yada_agent_..." -- npx -y -p yada-agent yada-mcp
+```
 
 More detail: [the web app and chat agent](docs/app.md) · [agent API and agent kit](docs/agent-api.md) ·
 [hosting and demo wallet](docs/hosting.md) · [tests](docs/tests.md).

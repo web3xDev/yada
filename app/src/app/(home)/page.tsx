@@ -280,9 +280,10 @@ export default function Home() {
                 <div className="code" role="tabpanel" data-panel="mcp">
                   <span className="c"># add Yada to your agent</span>
                   {"\n"}
-                  <span className="k">claude mcp add</span> yada -- node agent-kit/dist/mcp.js
+                  <span className="k">claude mcp add</span> yada -- npx -y -p yada-agent yada-mcp
                 </div>
                 <div className="code" role="tabpanel" data-panel="cli" hidden>
+                  <span className="k">npm</span> install -g yada-agent{"\n"}
                   <span className="k">yada</span> staking 3{"\n"}
                   <span className="k">yada</span> ask <span className="s">&quot;Which pool has the best return?&quot;</span>
                 </div>
