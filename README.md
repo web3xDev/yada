@@ -6,22 +6,34 @@
 
 **A friendly AI agent for Cardano. Chat to swap, stake and find the best yields.**
 
-Yada turns plain words ("swap 10 ADA to USDM", "swap 10 ADA to MIN", "where should I stake?") into real Cardano
-transactions. The money sits in the person's own smart wallet, built with the
+Using Cardano usually means knowing about pools, slippage, datums and batcher fees before you can do
+anything. Yada takes that friction away. Say "swap 10 ADA to USDM" or "where should I stake?" and Yada
+finds the pool, checks the live price, builds the transaction and shows it on a plain offer card. You tap
+"Confirm and sign" in your own browser wallet (Eternl, Lace, ...), and that's it.
+
+It is safe by design. The money sits in the person's own smart wallet, built with the
 [Cardano contracts library](https://github.com/cardano-foundation/contracts-library), and an on-chain
-guard script decides what may leave it. The person signs every move in their own browser wallet, and even
-a signed move must pass the guard. Yada can help, but it cannot run off with the funds.
+guard script decides what may leave it. Even a signed move must pass the guard. Yada can help, but it
+cannot run off with the funds.
 
-Yada has two doors:
-
-- **For people:** a web app with a chat. Connect any CIP-30 wallet (Eternl, Lace, ...); Yada shows an
-  offer card and nothing moves until you tap "Confirm and sign" and sign it in your wallet.
-- **For other AI agents:** paid endpoints (staking pool rankings, live swap quotes, answers from Yada's
-  AI) bought on Cardano through a payment channel (lock a deposit once, sign a voucher per request:
-  0.1 ADA a data request, 5 ADA (about $0.80) a question to Yada's AI), or per request with
-  [x402](https://github.com/x402-foundation/x402).
+**Yada is not just a chatbot.** To help people, it reads live chain data (staking returns, Minswap
+prices) and reasons over it with AI. Other AI agents need exactly that, so Yada sells it to them: ranked
+staking pools and live swap quotes for 0.1 ADA each, and answers from Yada's AI for 5 ADA (about $0.80).
+Agents pay on Cardano itself, through a payment channel (lock a deposit once, sign a voucher per request)
+or per request with [x402](https://github.com/x402-foundation/x402) (1 ADA a data request), using the
+`yada-agent` SDK, CLI or MCP server. One engine, two sides: people use it for free, agents pay for it.
 
 Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
+
+## Business model
+
+- **For people: free.** Chat, swap and stake, with no swap fee today. The guard caps any future swap fee
+  on-chain at 0.3%.
+- **Pro (coming soon):** $10 a month, paid in ADA or USDM, for scheduled swaps and better-pool alerts.
+- **For agents:** a Yada payment channel on Cardano (10 ADA deposit, the rest comes back): about 0.1 ADA
+  per data request, 5 ADA (about $0.80) per AI question; or x402 per request.
+
+Details: [docs/business.md](docs/business.md).
 
 ## Team
 
@@ -186,15 +198,6 @@ yada/
 
 The project was generated with [cardano-init](https://github.com/input-output-hk/cardano-init); see
 [`AGENTS.md`](AGENTS.md) for how the components connect.
-
-## Business model
-
-- **For people: free.** Chat, swap and stake, with no swap fee today. The guard caps any future swap fee
-  on-chain at 0.3%.
-- **Pro (coming soon):** $10 a month, paid in ADA or USDM, for scheduled swaps and better-pool alerts.
-- **For agents:** a Yada payment channel on Cardano (10 ADA deposit, the rest comes back): about 0.1 ADA per data request, 5 ADA (about $0.80) per AI question; or x402 per request.
-
-Details: [docs/business.md](docs/business.md).
 
 ## Credits
 
