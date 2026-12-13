@@ -283,7 +283,7 @@ export default function Home() {
                 <div className="code" role="tabpanel" data-panel="prompt">
                   <span className="c"># paste this to your AI agent</span>
                   {"\n"}
-                  Read <span className="s">https://heyyada.xyz/llms.txt</span> and follow it to use Yada.
+                  Read <span className="s">heyyada.xyz/SKILL.md</span> and connect to Yada.
                 </div>
                 <div className="code" role="tabpanel" data-panel="mcp" hidden>
                   <span className="c"># get a token in the app, under Agents</span>

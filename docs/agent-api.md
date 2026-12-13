@@ -1,6 +1,6 @@
 # The agent API (x402) and the agent kit
 
-A short version for AI agents is served at [heyyada.xyz/llms.txt](https://heyyada.xyz/llms.txt) ([`app/public/llms.txt`](../app/public/llms.txt)).
+A short version for AI agents is served at [heyyada.xyz/SKILL.md](https://heyyada.xyz/SKILL.md) (steps to connect) and [heyyada.xyz/llms.txt](https://heyyada.xyz/llms.txt) (overview), from [`app/public/`](../app/public/).
 
 | Route | Returns |
 |---|---|

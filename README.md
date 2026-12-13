@@ -101,7 +101,7 @@ wallet: Yada delegates the owner's own wallet.
 An agent opens a channel once (like leaving a deposit at a café and running a tab), then pays each
 request with a signed voucher instead of a transaction. Agents that don't want a channel pay each
 request with x402. The agent kit does both, from
-`yada-mcp` in Claude and other MCP clients, the `yada` CLI, or code. Routes, prices and timing: [docs/agent-api.md](docs/agent-api.md). For AI agents reading the site: [heyyada.xyz/llms.txt](https://heyyada.xyz/llms.txt) ([source](app/public/llms.txt)).
+`yada-mcp` in Claude and other MCP clients, the `yada` CLI, or code. Routes, prices and timing: [docs/agent-api.md](docs/agent-api.md). For AI agents reading the site: [heyyada.xyz/SKILL.md](https://heyyada.xyz/SKILL.md) and [heyyada.xyz/llms.txt](https://heyyada.xyz/llms.txt) ([source](app/public/)).
 
 ```bash
 # token from "Connect an agent" in the Yada app; package: yada-agent on npm
