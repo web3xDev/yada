@@ -83,6 +83,15 @@ function rich(text) {
   return { pieces, plain };
 }
 
+/** A "Connect wallet" link was clicked: open the wallet list. */
+function openConnect(e) {
+  e.stopPropagation();
+  // Already connected: show the wallet instead (the sidebar button would disconnect).
+  if (wallet) return show("wallet");
+  document.body.classList.remove("menu-open");
+  connectBtn.click();
+}
+
 /** One piece of a reply as a DOM node (text only, never parsed as HTML). */
 function pieceNode(p, cls) {
   if (p.kind === "space") return document.createTextNode(p.t);
@@ -96,13 +105,7 @@ function pieceNode(p, cls) {
   if (p.kind === "connect") {
     const b = el("button", cls ? `${cls} connect-link` : "connect-link", p.t);
     b.type = "button";
-    b.onclick = (e) => {
-      e.stopPropagation();
-      // Already connected: show the wallet instead (the sidebar button would disconnect).
-      if (wallet) return show("wallet");
-      document.body.classList.remove("menu-open");
-      connectBtn.click();
-    };
+    b.onclick = openConnect;
     return b;
   }
   if (p.kind === "bold") return el("strong", cls, p.t);
@@ -1179,13 +1182,14 @@ function updateBanner() {
       '<span class="tag">Demo</span>' +
       "<span><b>Simulated chat.</b> Yada answers with fixed replies, no AI here.</span>" +
       '<span class="real">Real transactions on preprod</span>' +
-      (shared ? '<span class="shared">No wallet connected: you&rsquo;re using a <b>shared test wallet</b>.</span>' : "");
+      (shared ? '<span class="shared">Please <button type="button" class="connect-link">connect your wallet</button>: you&rsquo;re using a <b>shared test wallet</b>.</span>' : "");
   } else if (demo) {
     banner.innerHTML =
       '<span class="tag">Test</span>' +
-      "<span>No wallet connected: you&rsquo;re using a <b>shared test wallet</b>.</span>" +
+      '<span>Please <button type="button" class="connect-link">connect your wallet</button>: you&rsquo;re using a <b>shared test wallet</b>.</span>' +
       '<span class="real">Real transactions on preprod</span>';
   } else banner.textContent = alertText;
+  for (const b of banner.querySelectorAll(".connect-link")) b.onclick = openConnect;
   banner.hidden = !alertText && !demo;
 }
 
