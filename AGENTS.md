@@ -32,8 +32,11 @@ yada/
 ├── on-chain/                   # Aiken — validators / smart-contract logic (produces the blueprint)
 ├── off-chain/                  # MeshJS — transaction building & submission
 ├── devnet/                     # Yaci DevKit — local throwaway chain
+├── app/                        # Next.js — web app, chat agent, agent API (x402 + payment channel)
+├── agent-kit/                  # yada-agent — MCP server, CLI and SDK for agents that pay Yada
 ├── blueprint/                  # CIP-57 Plutus blueprint (plutus.json lands here after on-chain build)
 ├── spec/                       # Protocol specification (plain Markdown, not executed)
+├── docs/                       # Longer guides linked from the README
 └── README.md
 ```
 

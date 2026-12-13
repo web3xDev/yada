@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/yada-agent)](https://www.npmjs.com/package/yada-agent)
 
-Let your AI agent buy data and answers from [Yada](https://yada-production-84acdd8a.up.railway.app),
+Let your AI agent buy data and answers from [Yada](https://heyyada.xyz),
 an AI assistant for Cardano, and pay for them on-chain by itself.
 
 One package, three ways to use it:
@@ -73,7 +73,7 @@ Free calls (`routes`, `channel`) need nothing. Paid calls need a way to pay. Pic
 
 ### Option A: an agent token from the Yada site (recommended, no mnemonic)
 
-1. Open the [Yada app](https://yada-production-84acdd8a.up.railway.app/app), connect your own
+1. Open the [Yada app](https://heyyada.xyz/app), connect your own
    **preprod** wallet (Eternl, Lace, ...) and go to **Agents**.
 2. Pick a budget (for example 20 test ADA) and press **Connect an agent**. Your wallet signs one
    transaction that locks the budget for 30 days. The agent's key is made in your browser; Yada's

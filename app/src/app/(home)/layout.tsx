@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { Fonts } from "../fonts";
 
-const SITE = "https://yada-production-84acdd8a.up.railway.app";
+const SITE = "https://heyyada.xyz";
 const DESCRIPTION =
   "Cardano, without the hard parts. Chat with Yada to swap and stake from your own guarded smart wallet. Free to start for people; agents pay per request with x402, MCP, CLI or SDK.";
 const OG_IMAGE = {
