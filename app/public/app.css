@@ -20,6 +20,12 @@
     .picker button:hover { background: var(--sky); }
     .picker img { width: 24px; height: 24px; }
     .picker p { margin: 8px 12px; font-size: 14px; color: var(--muted); max-width: 260px; }
+    .picker h5 { margin: 10px 12px 4px; font: 600 12px "Outfit", sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .picker button + h5 { border-top: 1px solid rgba(13,27,61,.08); padding-top: 10px; margin-top: 6px; }
+    .picker a.get { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 14px; font: 600 15px "Outfit", sans-serif; color: var(--ink); text-decoration: none; }
+    .picker a.get:hover { background: var(--sky); }
+    .picker a.get .badge { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: white; font-size: 13px; font-weight: 700; }
+    .picker a.get small { margin-left: auto; font: 600 12px "Outfit", sans-serif; color: #1b5cff; background: rgba(27,92,255,.09); padding: 4px 10px; border-radius: 999px; }
 
     /* notices and the Yada wallet panel, under the navbar */
     .top { flex: none; max-width: 790px; width: 100%; margin: 12px auto 0; padding: 0 16px; display: grid; gap: 10px; }
@@ -204,6 +210,7 @@
     .acct i { box-shadow: 0 0 0 2px #0a1226, 0 0 0 3px rgba(74,168,255,.5); }
     .picker { background: var(--card); border: 1px solid var(--line); }
     .picker button { color: var(--ink); } .picker button:hover { background: var(--raise); }
+    .picker a.get:hover { background: var(--raise); } .picker button + h5 { border-color: var(--line); }
 
     .bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--line); font: 600 15px "Outfit", sans-serif; }
     .bar #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
