@@ -4,7 +4,8 @@
 // How it pays (on by default): a Yada channel. Like a tab at a café, the agent
 // leaves a deposit once (locks 10 ADA in Yada's channel script on Cardano) and
 // then signs a slip with each request: "my total so far is X". Requests then
-// cost 0.1 ADA (5 for ask) with no transaction of their own. Yada cashes the
+// cost $0.016 ($0.80 for ask), paid in ADA at Yada's live rate, with no
+// transaction of their own. Yada cashes the
 // last slip before the deadline and the rest comes back to the agent; if Yada
 // never does, the agent takes everything back after the deadline (refund()).
 //

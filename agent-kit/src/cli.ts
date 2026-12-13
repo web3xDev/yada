@@ -26,10 +26,10 @@ Options:
 
 Payment channel (like a tab at a café): the first paid call locks a deposit of 10 ADA
 (YADA_CHANNEL_ADA) in Yada's channel script on-chain for 72 hours (YADA_CHANNEL_HOURS).
-Each request then signs a slip for the new total: 0.1 ADA for staking or a quote, 5 for ask,
-with no transaction of its own. Before the deadline Yada cashes the last slip and the rest
-of the deposit comes back to your wallet; if Yada never does, "yada refund" takes it all
-back after the deadline. Channels are remembered in ~/.yada/channels.json (YADA_CHANNEL_FILE);
+Each request then signs a slip for the new total: $0.016 for staking or a quote, $0.80 for ask,
+paid in ADA at Yada's live rate ("yada routes" shows it), with no transaction of its own.
+Before the deadline Yada cashes the last slip and the rest of the deposit comes back to your
+wallet; if Yada never does, "yada refund" takes it all back after the deadline. Channels are remembered in ~/.yada/channels.json (YADA_CHANNEL_FILE);
 YADA_CHANNEL=off turns them off.
 
 Paying with no mnemonic: YADA_AGENT_TOKEN, a token from "Connect an agent" on the Yada

@@ -31,12 +31,13 @@ One package, three ways to use it:
 | What | MCP tool | CLI | SDK | Price |
 |---|---|---|---|---|
 | List of routes and prices | `yada_routes` | `yada routes` | `routes()` | free |
-| Best staking pools by recent return | `yada_staking_pools` | `yada staking 3` | `staking(count)` | 0.1 test ADA |
-| Live Minswap quote, ADA to tUSDM or MIN | `yada_swap_quote` | `yada quote 25 MIN` | `quote(ada, token)` | 0.1 test ADA |
-| Ask Yada's AI a Cardano question | `yada_ask` | `yada ask "..."` | `ask(question)` | 5 test ADA |
+| Best staking pools by recent return | `yada_staking_pools` | `yada staking 3` | `staking(count)` | $0.016 in test ADA |
+| Live Minswap quote, ADA to tUSDM or MIN | `yada_swap_quote` | `yada quote 25 MIN` | `quote(ada, token)` | $0.016 in test ADA |
+| Ask Yada's AI a Cardano question | `yada_ask` | `yada ask "..."` | `ask(question)` | $0.80 in test ADA |
 
-Prices are for the payment channel (the default, see below). Without a channel, each request costs
-1 test ADA (5 for `ask`). All routes are read-only: Yada never moves your funds for you.
+Prices are for the payment channel (the default, see below). They are set in dollars and paid in
+test ADA at Yada's live ADA rate (about 0.1 ADA and 5 ADA at $0.16 an ADA); `yada routes` shows
+today's ADA prices. Without a channel, each request costs 1 test ADA (5 for `ask`). All routes are read-only: Yada never moves your funds for you.
 
 ## Install
 
@@ -51,6 +52,17 @@ npm install -g yada-agent
 
 # Or add the SDK to your project
 npm install yada-agent
+```
+
+From this repository instead of npm (needs [Aiken](https://aiken-lang.org) and [just](https://just.systems)
+for the channel validator the kit bundles):
+
+```bash
+git clone https://github.com/web3xDev/yada && cd yada
+just -f on-chain/Justfile build      # writes blueprint/plutus.json
+cd agent-kit && npm install && npm run build
+node dist/cli.js routes
+claude mcp add yada -e YADA_AGENT_TOKEN="yada_agent_..." -- node "$PWD/dist/mcp.js"
 ```
 
 ## Give your agent a budget
@@ -183,7 +195,7 @@ the end.
    Before locking anything, the kit rebuilds the channel script from the validator bundled in this
    package and refuses if Yada points to a different script.
 2. **Signed vouchers.** Each request then sends a voucher signed by your key that says "my total so
-   far is X". No transaction per request, so a request costs only its price (0.1 test ADA, 5 for `ask`).
+   far is X". No transaction per request, so a request costs only its price ($0.016, $0.80 for `ask`, in test ADA at the live rate).
    If a request fails on Yada's side, it is not charged.
 3. **Yada closes.** Before the deadline Yada cashes the latest voucher on-chain. In the same
    transaction the rest of your deposit goes back to your wallet.
