@@ -21,6 +21,7 @@ vi.mock("../src/data", () => ({
 
 process.env.YADA_TREASURY =
   "addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t";
+process.env.YADA_ADA_USD = "0.16"; // a fixed rate: $0.016 is 0.1 ADA, $0.80 is 5 ADA
 process.env.YADA_DATA_DIR = mkdtempSync(join(tmpdir(), "yada-channels-"));
 const channel = await import("../src/channel");
 const { agentApi } = await import("../src/x402");

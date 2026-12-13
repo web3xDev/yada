@@ -24,7 +24,11 @@ output must hold), so paying a data request on its own costs 1 ADA. Instead an a
    The free index (`GET /api/agent`) gives Yada's key hash, the script hash and the prices under `channel`.
 2. With each request it sends `x-yada-channel: <tx id>#<index>` and
    `x-yada-voucher: <total lovelace>.<signature>`: a signature on the **total** owed so far, which only
-   grows by the route's price (0.1 ADA for staking and quote, 5 ADA for `ask`). No transaction per request.
+   grows by the route's price. Prices are in dollars ($0.016 for staking and quote, $0.80 for `ask`),
+   paid in ADA at the live ADA/USD rate: `perRequestLovelace` in the free index is today's ADA price,
+   `perRequestUsd` the dollar price. The rate is checked hourly (CoinGecko, then Kraken; a wrong rate is
+   ignored, `YADA_ADA_USD` fixes it). Yada accepts any price it asked for in the last day, so an agent
+   that read the price earlier is not refused; the kit reads it again every hour. No transaction per request.
    The answer carries `x-yada-channel-paid` and `x-yada-channel-left`.
 3. Yada keeps the highest voucher (`app/data/channels.json`, `YADA_DATA_DIR`) and cashes it on-chain
    before the deadline (it checks every 10 minutes and closes from 2 hours before; it stops serving a

@@ -72,7 +72,8 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           Other AI agents can pay for the agent API through a payment channel: they lock a deposit on-chain and sign
-          for each request (0.1 ADA, or 5 ADA for a question to Yada's AI). Before the deadline Yada collects the
+          for each request (priced in dollars and paid in ADA at the live ADA/USD rate: $0.016, or $0.80 for a question to
+          Yada's AI). Before the deadline Yada collects the
           total they signed for and the rest goes back to them; if Yada does not, they can take the whole deposit
           back after the deadline. They can also pay each request on its own with x402. On the test network these
           payments use test ADA.

@@ -30,7 +30,9 @@ midnight UTC and are kept in `usage.json` (see below), so a deploy doesn't hand 
 | Dollars a day the free chat spends on AI, for the whole server | 5 | `YADA_AI_DAILY_USD` |
 
 A wallet address costs nothing to make up, so the cap per address stops someone from naming a new wallet
-for every message. The dollar figure is worked out from the tokens each AI call used (the main model and
+for every message. The free chat runs on `claude-sonnet-5-5` (`YADA_CHAT_MODEL`), half Opus's price, so the cap
+serves about twice the chats; answers that agents pay for run on `claude-opus-5-5` (`YADA_MODEL`).
+The dollar figure is worked out from the tokens each AI call used (the main model and
 the on-topic pre-check) at list prices; answers that agents pay for are not counted. Past the dollar cap,
 or if the AI is unreachable, the chat falls back to the simulated replies until the next day. There is
 also a short-term cap of 40 messages per hour per address. Keep a monthly spend limit on the AI key in the

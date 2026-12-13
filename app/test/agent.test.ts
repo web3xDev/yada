@@ -49,7 +49,7 @@ describe("Claude tool loop", () => {
     // The tool result goes back to Claude (the array is shared, so the final reply follows it).
     const second = create.mock.calls[1][0];
     expect(second.messages.at(-2).content[0]).toMatchObject({ type: "tool_result", tool_use_id: "t1" });
-    expect(second.model).toBe("claude-opus-5-5");
+    expect(second.model).toBe("claude-sonnet-5-5"); // the free chat runs on Sonnet
   });
 
   it("passes the token Claude picked to the swap", async () => {

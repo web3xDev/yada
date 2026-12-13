@@ -32,8 +32,10 @@ Paid in ADA or USDM.
 
 ## For agents: a tab, paid on-chain
 
-- About 0.1 ADA per data request: staking data or a swap quote.
-- About $0.80 (5 ADA) per question to Yada's AI, since each answer costs Yada an AI call.
+- $0.016 per data request (about 0.1 ADA): staking data or a swap quote.
+- $0.80 per question to Yada's AI, since each answer costs Yada an AI call.
+- Prices are set in dollars, so they hold when ADA moves: through a channel the agent pays in ADA at the
+  live ADA/USD rate (`app/src/price.ts`, checked hourly from CoinGecko, then Kraken).
 - Paid through a Yada payment channel: the agent locks a deposit once (10 ADA) and signs a voucher per
   request; Yada cashes the total and the rest goes back. No sign-up, and no balance kept in a Yada file.
 - Or per request with [x402](https://github.com/x402-foundation/x402) on Cardano (1 ADA, 5 for a question).

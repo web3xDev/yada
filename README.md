@@ -25,8 +25,9 @@ Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
 - **For people: free.** Chat, swap and stake, with no swap fee today. The guard caps any future swap fee
   on-chain at 0.3%.
 - **Pro (coming soon):** $10 a month, paid in ADA or USDM, for scheduled swaps and better-pool alerts.
-- **For agents:** a Yada payment channel on Cardano (10 ADA deposit, the rest comes back): about 0.1 ADA
-  per data request, 5 ADA (about $0.80) per AI question; or x402 per request.
+- **For agents:** prices in dollars: $0.016 per data request, $0.80 per AI question, paid in ADA at the
+  live ADA/USD rate through a Yada payment channel (10 ADA deposit, the rest comes back); or x402 per
+  request, in USDM or ADA.
 
 Details: [docs/business.md](docs/business.md).
 
@@ -60,7 +61,7 @@ other agents, and an npm kit those agents use.
 |---|---|---|
 | **Guarded smart wallet** | Funds sit in a [contracts-library](https://github.com/cardano-foundation/contracts-library) smart wallet. `yada_guard` lets value leave only to the owner, into a fair Minswap V2 swap that pays the owner, or as a fee capped at 0.3%. "Fair" is checked on-chain against the live pool, read as a reference input (at most 1% below its price), so no oracle is needed. `lovelace_spending_limit` caps ADA leaving per transaction (50 ADA). | [`on-chain/`](on-chain/) · [spec](spec/yada-guard.md) |
 | **Non-custodial server** | The person's own wallet is the owner and only member of their Yada wallet. The server only builds unsigned transactions; the browser wallet signs. Even a signed move must pass the guard. (The shared demo wallet is the one exception: the server signs it, see [hosting](docs/hosting.md).) | [`app/src/user.ts`](app/src/user.ts) · [docs](docs/app.md) |
-| **Payment channel** | `yada_channel`, a one-way channel: an agent locks ADA once and signs a voucher for its running total with each request (0.1 ADA, below Cardano's ~1 ADA minimum output). Yada cashes the latest voucher before the deadline; if it never does, the agent takes everything back. | [`yada_channel.ak`](on-chain/validators/yada_channel.ak) · [`app/src/channel.ts`](app/src/channel.ts) · [spec](spec/yada-channel.md) |
+| **Payment channel** | `yada_channel`, a one-way channel: an agent locks ADA once and signs a voucher for its running total with each request (about 0.1 ADA, below Cardano's ~1 ADA minimum output; priced in dollars at the live ADA rate). Yada cashes the latest voucher before the deadline; if it never does, the agent takes everything back. | [`yada_channel.ak`](on-chain/validators/yada_channel.ak) · [`app/src/channel.ts`](app/src/channel.ts) · [spec](spec/yada-channel.md) |
 | **x402 on Cardano** | Pay-per-request with [x402](https://github.com/x402-foundation/x402). Yada runs its own Cardano facilitator in process (verify, broadcast, wait for a block) over Koios. AI answers settle first; if one then fails, the agent gets a one-time retry ticket. | [`app/src/x402.ts`](app/src/x402.ts) · [docs](docs/agent-api.md) |
 | **Agent kit** | The `yada-agent` npm package: MCP server (`yada-mcp`), CLI (`yada`) and SDK. Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) |
 | **On-topic chat guard** | Three layers in code, not only in the prompt: input checks with no AI call, a small pre-check model, and output checks. | [`app/src/guard.ts`](app/src/guard.ts) · [docs](docs/hosting.md) |
