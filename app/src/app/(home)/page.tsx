@@ -352,7 +352,7 @@ export default function Home() {
                 <p className="big">
                   0.1 ADA <small>/ request</small>
                 </p>
-                <p className="sub">3 ADA per AI question. 10 ADA deposit, the rest comes back.</p>
+                <p className="sub">5 ADA per AI question. 10 ADA deposit, the rest comes back.</p>
                 <a className="plan-btn" href="#agents">
                   See the agent kit
                 </a>

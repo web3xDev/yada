@@ -91,7 +91,7 @@ describe("paying through a Yada channel", () => {
       minLockLovelace: "5000000",
       headers: { channel: "x-yada-channel", voucher: "x-yada-voucher" },
     });
-    expect(body.channel.perRequestLovelace).toMatchObject({ "GET /api/agent/staking": "100000", "GET /api/agent/ask": "3000000" });
+    expect(body.channel.perRequestLovelace).toMatchObject({ "GET /api/agent/staking": "100000", "GET /api/agent/ask": "5000000" });
   });
 
   it("answers for a voucher with the new total, with no payment", async () => {
@@ -124,13 +124,13 @@ describe("paying through a Yada channel", () => {
     expect((await get("/api/agent/staking", c, "nonsense")).status).toBe(400);
   });
 
-  it("charges a question 3 ADA", async () => {
+  it("charges a question 5 ADA", async () => {
     process.env.ANTHROPIC_API_KEY = "test";
     const c = openChannel();
     // The AI itself isn't reachable in tests; what matters is the price check.
     const low = await get("/api/agent/ask?q=hi", c, c.voucher(c.ref, 100_000n));
     expect(low.status).toBe(402);
-    expect((await low.json()).error).toContain("3000000");
+    expect((await low.json()).error).toContain("5000000");
   });
 
   it("does not charge when Yada fails to answer, or for a bad request", async () => {

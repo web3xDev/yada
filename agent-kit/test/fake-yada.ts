@@ -25,7 +25,7 @@ export const YADA_KEY_HASH = "11".repeat(28);
 const PRICES: Record<string, string> = {
   "GET /api/agent/staking": "100000",
   "GET /api/agent/quote": "100000",
-  "GET /api/agent/ask": "3000000",
+  "GET /api/agent/ask": "5000000",
 };
 type OnChain = { locked: bigint; agentKey: string; expires: number; datum: string };
 

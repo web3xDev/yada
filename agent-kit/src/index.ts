@@ -4,12 +4,12 @@
 // How it pays (on by default): a Yada channel. Like a tab at a café, the agent
 // leaves a deposit once (locks 10 ADA in Yada's channel script on Cardano) and
 // then signs a slip with each request: "my total so far is X". Requests then
-// cost 0.1 ADA (3 for ask) with no transaction of their own. Yada cashes the
+// cost 0.1 ADA (5 for ask) with no transaction of their own. Yada cashes the
 // last slip before the deadline and the rest comes back to the agent; if Yada
 // never does, the agent takes everything back after the deadline (refund()).
 //
 // Fallback: if this Yada takes no channels (or channels are off), each
-// request is paid on its own with x402 (1 ADA, or 3 for ask).
+// request is paid on its own with x402 (1 ADA, or 5 for ask).
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -46,7 +46,7 @@ export type YadaOptions = {
   mnemonic?: string;
   /** Account inside that wallet. Default: AGENT_ACCOUNT, else 0. */
   accountIndex?: number;
-  /** Most this client will ever pay for one request paid on its own (x402), in ADA. Default: YADA_MAX_ADA, else 3. */
+  /** Most this client will ever pay for one request paid on its own (x402), in ADA. Default: YADA_MAX_ADA, else 5. */
   maxAdaPerRequest?: number;
   /** Chain data source for building transactions. Default: Koios preprod. */
   koiosUrl?: string;
@@ -248,7 +248,7 @@ export class Yada {
     return out;
   }
 
-  /** Pays this one request on its own with x402 (1 ADA, or 3 for ask). */
+  /** Pays this one request on its own with x402 (1 ADA, or 5 for ask). */
   private async payOnce<T>(url: string): Promise<Paid<T>> {
     const res = await this.payingFetch()(url);
     const data = (await this.read(res)) as T;
@@ -409,7 +409,7 @@ export class Yada {
   private payingFetch(): typeof fetch {
     if (this.paying) return this.paying;
     const scheme = this.opts.scheme ?? this.cardanoScheme();
-    const maxAda = this.opts.maxAdaPerRequest ?? num(process.env.YADA_MAX_ADA) ?? 3;
+    const maxAda = this.opts.maxAdaPerRequest ?? num(process.env.YADA_MAX_ADA) ?? 5;
     const maxLovelace = String(Math.round(maxAda * 1_000_000));
     const client = x402Client.fromConfig({
       schemes: [{ network: NETWORK, client: scheme }],

@@ -27,7 +27,7 @@ import { swapQuote } from "./quote";
 // Yada runs its own facilitator (verify + broadcast) over Koios.
 //
 // Every Cardano payment must move ~1 ADA (the minimum an output holds), so a
-// single data request costs 1 ADA and a question to the AI 3 ADA. To make
+// single data request costs 1 ADA and a question to the AI 5 ADA. To make
 // requests cheap, an agent can instead open a Yada channel once (lock ADA in
 // the yada_channel script) and send a signed voucher with each request in the
 // x-yada-channel / x-yada-voucher headers: 0.1 ADA a data request, no payment
@@ -106,10 +106,10 @@ const PAID: Record<string, PaidRoute> = {
       return chatAvailable() ? null : "Yada's AI is not configured on this server.";
     },
     settleFirst: true,
-    // The AI costs Yada the most: about $0.50 either way.
-    channel: 3_000_000n,
-    usdm: "$0.50",
-    ada: 3,
+    // The AI costs Yada the most: about $0.80 either way.
+    channel: 5_000_000n,
+    usdm: "$0.80",
+    ada: 5,
     handler: async (url) => ({ network: "preprod", ...(await ask((url.searchParams.get("q") ?? "").trim())) }),
   },
 };

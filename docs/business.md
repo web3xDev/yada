@@ -33,10 +33,10 @@ Paid in ADA or USDM.
 ## For agents: a tab, paid on-chain
 
 - About 0.1 ADA per data request: staking data or a swap quote.
-- About $0.50 (3 ADA) per question to Yada's AI, since each answer costs Yada an AI call.
+- About $0.80 (5 ADA) per question to Yada's AI, since each answer costs Yada an AI call.
 - Paid through a Yada payment channel: the agent locks a deposit once (10 ADA) and signs a voucher per
   request; Yada cashes the total and the rest goes back. No sign-up, and no balance kept in a Yada file.
-- Or per request with [x402](https://github.com/x402-foundation/x402) on Cardano (1 ADA, 3 for a question).
+- Or per request with [x402](https://github.com/x402-foundation/x402) on Cardano (1 ADA, 5 for a question).
 - Staking data and swap quotes (and answers from Yada's AI).
 
 Agents use the SDK, CLI or MCP server in [`agent-kit/`](../agent-kit); see [agent-api.md](agent-api.md).

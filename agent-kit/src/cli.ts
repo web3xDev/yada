@@ -20,13 +20,13 @@ Usage:
 
 Options:
   --url <url>      Yada's address (default: YADA_URL or http://localhost:5173)
-  --max-ada <n>    Never pay more than this for a request paid on its own (default: YADA_MAX_ADA or 3)
+  --max-ada <n>    Never pay more than this for a request paid on its own (default: YADA_MAX_ADA or 5)
   --json           Print only the JSON answer
-  --no-channel     Pay this request on its own with x402 (1 ADA, 3 for ask) instead of the channel
+  --no-channel     Pay this request on its own with x402 (1 ADA, 5 for ask) instead of the channel
 
 Payment channel (like a tab at a café): the first paid call locks a deposit of 10 ADA
 (YADA_CHANNEL_ADA) in Yada's channel script on-chain for 72 hours (YADA_CHANNEL_HOURS).
-Each request then signs a slip for the new total: 0.1 ADA for staking or a quote, 3 for ask,
+Each request then signs a slip for the new total: 0.1 ADA for staking or a quote, 5 for ask,
 with no transaction of its own. Before the deadline Yada cashes the last slip and the rest
 of the deposit comes back to your wallet; if Yada never does, "yada refund" takes it all
 back after the deadline. Channels are remembered in ~/.yada/channels.json (YADA_CHANNEL_FILE);
