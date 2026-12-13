@@ -112,10 +112,10 @@ describe.skipIf(!channelScriptFor("11".repeat(28)))("SDK, paying through a Yada 
     expect(second.payment).toBeNull();
     expect(second.channel).toMatchObject({ paid: "200000", left: "9800000" });
     const ask = await yada.ask("best pool?");
-    expect(ask.channel?.paid).toBe("3200000");
+    expect(ask.channel?.paid).toBe("5200000");
     expect(fake.paid.length).toBe(before); // no x402 payment at all
     expect(wallet.opened).toHaveLength(1);
-    expect((await yada.channelStatus())?.paid).toBe("3200000");
+    expect((await yada.channelStatus())?.paid).toBe("5200000");
   });
 
   it("locks a datum Yada can read: the agent's key, its address, the deadline", async () => {
@@ -151,8 +151,8 @@ describe.skipIf(!channelScriptFor("11".repeat(28)))("SDK, paying through a Yada 
     const r = await yada.staking(1);
     expect(wallet.opened).toHaveLength(2);
     expect(r.channel?.paid).toBe("100000");
-    // 10 ADA deposit, 0.1 paid: three questions fit (9.1 ADA), the fourth needs a new channel.
-    for (let i = 0; i < 4; i++) await yada.ask("q");
+    // 10 ADA deposit, 0.1 paid: one question fits (5.1 ADA), the second needs a new channel.
+    for (let i = 0; i < 2; i++) await yada.ask("q");
     expect(wallet.opened).toHaveLength(3);
   });
 

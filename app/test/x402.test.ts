@@ -69,8 +69,8 @@ describe("agent API (x402)", () => {
     const ada = (r: Response) => accepts(r).find((a) => a.asset === "lovelace")!.amount;
     const question = await fetch(`${base}/api/agent/ask?q=hi`);
     const cheap = await fetch(`${base}/api/agent/staking`);
-    expect(usdm(question)).toBe(usdm(cheap) * 50n); // $0.50 against $0.01
-    expect(ada(question)).toBe("3000000");
+    expect(usdm(question)).toBe(usdm(cheap) * 80n); // $0.80 against $0.01
+    expect(ada(question)).toBe("5000000");
     expect(ada(cheap)).toBe("1000000");
   });
 

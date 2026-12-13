@@ -9,7 +9,7 @@
 | `GET /api/agent/channel` | Free: what Yada holds for the channel named in `x-yada-channel` |
 
 An unpaid request gets `402 Payment Required` with the price: $0.01 in tUSDM or 1 ADA for staking and
-quote, $0.50 in tUSDM or 3 ADA for `ask` (each answer costs Yada an AI call). The calling
+quote, $0.80 in tUSDM or 5 ADA for `ask` (each answer costs Yada an AI call). The calling
 agent signs a payment to Yada's treasury and retries; Yada's own facilitator verifies it, broadcasts it,
 waits for it to be included in a block, then answers. A bad request (no question, bad amount) or a
 missing service is refused before any payment is asked for. `app/scripts/agent-pays.ts` is a small agent
@@ -24,7 +24,7 @@ output must hold), so paying a data request on its own costs 1 ADA. Instead an a
    The free index (`GET /api/agent`) gives Yada's key hash, the script hash and the prices under `channel`.
 2. With each request it sends `x-yada-channel: <tx id>#<index>` and
    `x-yada-voucher: <total lovelace>.<signature>`: a signature on the **total** owed so far, which only
-   grows by the route's price (0.1 ADA for staking and quote, 3 ADA for `ask`). No transaction per request.
+   grows by the route's price (0.1 ADA for staking and quote, 5 ADA for `ask`). No transaction per request.
    The answer carries `x-yada-channel-paid` and `x-yada-channel-left`.
 3. Yada keeps the highest voucher (`app/data/channels.json`, `YADA_DATA_DIR`) and cashes it on-chain
    before the deadline (it checks every 10 minutes and closes from 2 hours before; it stops serving a
@@ -50,7 +50,7 @@ hash, and refuses if Yada names another script. Its channels are kept in `~/.yad
 (`YADA_CHANNEL_FILE`); `yada refund` (or `refund()` in the SDK) takes back any channel whose deadline
 passed and that Yada did not close. When a Yada takes no channels, or with `YADA_CHANNEL=off`
 (`--no-channel` in the CLI), it pays each request with [`@x402/fetch`](https://www.npmjs.com/package/@x402/fetch)
-instead: in ADA only and never more than 3 ADA per payment (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
+instead: in ADA only and never more than 5 ADA per payment (`YADA_MAX_ADA`). The wallet is `AGENT_MNEMONIC` (or `MNEMONIC`), account
 `AGENT_ACCOUNT` (default 0); Yada's address is `YADA_URL` (default `http://localhost:5173`).
 
 ```ts

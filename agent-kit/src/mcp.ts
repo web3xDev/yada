@@ -3,7 +3,7 @@
 // can buy Yada's data and answers itself. Paid tools pay through a Yada channel:
 // the first one locks a 10 ADA deposit on Cardano preprod from the configured
 // wallet and returns that transaction id; later ones sign a voucher (0.1 ADA,
-// 3 for yada_ask) with no transaction of their own.
+// 5 for yada_ask) with no transaction of their own.
 import { existsSync } from "node:fs";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
