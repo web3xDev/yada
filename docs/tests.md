@@ -7,7 +7,7 @@
   receiver or refund address, agent as canceller, unfair or zero minimum, too high batcher fee, missing or
   fake pool, a genuine pool of another pair (one that holds the order's LP token), fee above the cap, payment to a stranger, token theft, changed wallet state. Property tests check
   that any payment to a stranger fails and that slippage passes inside the window and fails outside it.
-- **Channel validator tests** (`on-chain/validators/yada_channel.test.ak`): 38 unit and property tests.
+- **Channel validator tests** (`on-chain/validators/yada_channel.test.ak`): 44 unit and property tests.
   Accepted: Yada claims with the latest voucher and the rest goes back to the agent (with its tokens), the
   agent refunds after the deadline. Rejected: a claim without Yada's signature, with a voucher of another
   channel or a raised amount, more than locked, a short rest or a rest paid to someone else, a claim at or

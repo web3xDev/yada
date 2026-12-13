@@ -142,15 +142,19 @@ hashes: [docs/deployment.md](docs/deployment.md).
 | `lovelace_spending_limit` (contracts library) | `0e1b72dcc41f055a028385fedee24f8decdbde9d4bbd11fb95a5d80f` |
 | Smart wallet (contracts library) | `7f986076e474ae37e743d3d6ff6b305a05fd3f9bf719580036e8934d` |
 | Settings policy (contracts library) | `933508da5122f3cda3ba2d2020df00ef48edfeb5fc708d87367f534b` |
+| `yada_channel` (agent payment channel) | `480687f7da984d50d658ac98eba192e138df7a332756d3a18cb1f4e6` |
 
 | Address | |
 |---|---|
 | Smart wallet | `addr_test1wplescrku362udl8g0fadlmtxpdqtlfln0m3jkqqxm5fxngxpy3mg` |
 | Settings | `addr_test1wzfn2zx62y308ndrhgkjqgxlqrh53m07kh78prv8xel4xjctzudzk` |
+| Payment channel (`yada_channel`) | `addr_test1wpyqdplhm2vy65xktzkf36apjtsn3hm6xvn4d5ap3jclfesa2t6jc` |
 | Treasury | `addr_test1qqw4symkuk0lr9heegank5mk87u2s9ve6t4jr9ujr96a5v99qnku3szfl7tskhzdk9zz7hm6e5qf2g63jk3cg9ky2gxs3yclxm` |
 
 `yada_channel` needs no deployment transaction: its address follows from the validator and Yada's key.
-The free index `GET /api/agent` publishes Yada's key hash and the script hash.
+The hash and address above are the validator applied to Yada's channel key
+`1d581376e59ff196f9ca3b3b53763fb8a81599d2eb2197921975da30` (the treasury's key). The free index
+`GET /api/agent` publishes the key hash and script hash the running Yada uses.
 
 Transactions:
 
@@ -167,7 +171,7 @@ Transactions:
 
 `just test` runs everything, including the devnet end-to-end test. Details: [docs/tests.md](docs/tests.md).
 
-- **Validators** (Aiken): 31 unit and property tests for `yada_guard`, 38 for `yada_channel`, plus 12 in
+- **Validators** (Aiken): 31 unit and property tests for `yada_guard`, 44 for `yada_channel`, plus 12 in
   `on-chain/lib/yada/`.
 - **Devnet end-to-end:** deploys the wallet on a fresh Yaci devnet; a fair swap and a payment to the owner
   pass, while paying a thief, spending 60 ADA and an unfair price are each rejected by the right script.
