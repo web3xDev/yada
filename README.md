@@ -17,7 +17,9 @@ Yada has two doors:
 - **For people:** a web app with a chat. Connect any CIP-30 wallet (Eternl, Lace, ...); Yada shows an
   offer card and nothing moves until you tap "Confirm and sign" and sign it in your wallet.
 - **For other AI agents:** paid endpoints (staking pool rankings, live swap quotes, answers from Yada's
-  AI) bought on Cardano through a payment channel (lock a deposit once, sign a voucher per request: 0.1 ADA a data request, 5 ADA (about $0.80) a question to Yada's AI), or per request with [x402](https://github.com/x402-foundation/x402).
+  AI) bought on Cardano through a payment channel (lock a deposit once, sign a voucher per request:
+  0.1 ADA a data request, 5 ADA (about $0.80) a question to Yada's AI), or per request with
+  [x402](https://github.com/x402-foundation/x402).
 
 Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
 
@@ -25,7 +27,44 @@ Built for the Cardano DevX Hackathon. Runs on the **preprod** test network.
 
 - Muhammed Alparslan Emanet · GitHub: [@web3xDev](https://github.com/web3xDev) · Website: [web3xdev.computer](https://www.web3xdev.computer/)
 
-## How it works
+## Architecture
+
+Yada started as a hackathon chat demo and grew into a set of parts that each stand on their own: two
+on-chain validators, a server that never holds a person's key, a payment channel and an x402 door for
+other agents, and an npm kit those agents use.
+
+```
+  PEOPLE                                        OTHER AI AGENTS
+  browser wallet (CIP-30)                       yada-agent: SDK · CLI · MCP server
+    │ chat              ▲ signs                   │ voucher or x402        ▲ data, answers
+    ▼                   │                         ▼                        │
+  ┌─────────────────────┴──────── Yada app (Next.js) ──────────────────────┴─┐
+  │ chat agent: Claude + tools, on-topic guard     agent API: /api/agent/*   │
+  │ builds unsigned transactions only              own x402 facilitator,     │
+  │                                                keeps the latest voucher  │
+  └──────┬───────────────────────────────────────────────────┬───────────────┘
+         ▼ on-chain                                          ▼ on-chain
+  person's smart wallet (contracts library)           yada_channel
+  every spend passes yada_guard                       the agent's deposit: Yada cashes the
+  and lovelace_spending_limit                         latest voucher, the rest goes back
+```
+
+| Part | What it does | Code · details |
+|---|---|---|
+| **Guarded smart wallet** | Funds sit in a [contracts-library](https://github.com/cardano-foundation/contracts-library) smart wallet. `yada_guard` lets value leave only to the owner, into a fair Minswap V2 swap that pays the owner, or as a fee capped at 0.3%. "Fair" is checked on-chain against the live pool, read as a reference input (at most 1% below its price), so no oracle is needed. `lovelace_spending_limit` caps ADA leaving per transaction (50 ADA). | [`on-chain/`](on-chain/) · [spec](spec/yada-guard.md) |
+| **Non-custodial server** | The person's own wallet is the owner and only member of their Yada wallet. The server only builds unsigned transactions; the browser wallet signs. Even a signed move must pass the guard. (The shared demo wallet is the one exception: the server signs it, see [hosting](docs/hosting.md).) | [`app/src/user.ts`](app/src/user.ts) · [docs](docs/app.md) |
+| **Payment channel** | `yada_channel`, a one-way channel: an agent locks ADA once and signs a voucher for its running total with each request (0.1 ADA, below Cardano's ~1 ADA minimum output). Yada cashes the latest voucher before the deadline; if it never does, the agent takes everything back. | [`yada_channel.ak`](on-chain/validators/yada_channel.ak) · [`app/src/channel.ts`](app/src/channel.ts) · [spec](spec/yada-channel.md) |
+| **x402 on Cardano** | Pay-per-request with [x402](https://github.com/x402-foundation/x402). Yada runs its own Cardano facilitator in process (verify, broadcast, wait for a block) over Koios. AI answers settle first; if one then fails, the agent gets a one-time retry ticket. | [`app/src/x402.ts`](app/src/x402.ts) · [docs](docs/agent-api.md) |
+| **Agent kit** | The `yada-agent` npm package: SDK, CLI (`yada`) and MCP server (`yada-mcp`). Before locking ADA it rebuilds Yada's channel script from the validator bundled into it and refuses if the hash differs, so an agent never has to trust the address Yada names. | [`agent-kit/`](agent-kit/) · [README](agent-kit/README.md) |
+| **On-topic chat guard** | Three layers in code, not only in the prompt: input checks with no AI call, a small pre-check model, and output checks. | [`app/src/guard.ts`](app/src/guard.ts) · [docs](docs/hosting.md) |
+| **Devnet end-to-end tests** | CI starts a fresh Yaci devnet, deploys the wallet and shows that paying a thief, spending 60 ADA and an unfair price are each rejected by the right script; it also opens, closes and refunds real channels. | [`devnet/`](devnet/) · [docs](docs/tests.md) |
+
+The on-chain code reaches the rest only through a CIP-57 blueprint (`blueprint/plutus.json`, written by
+the on-chain build), local endpoints only through `.env`, and agents reach the app only over HTTP
+([`AGENTS.md`](AGENTS.md)). Every validator has a Markdown spec in [`spec/`](spec/) that the code is
+reviewed against.
+
+### For people: the guarded wallet
 
 ```
 person ──chat──▶ Yada app ──Claude + tools──▶ offer card ──Confirm and sign──▶ unsigned transaction
@@ -38,22 +77,16 @@ person ──chat──▶ Yada app ──Claude + tools──▶ offer card ─
                             └─ lovelace_spending_limit (contracts library)
 ```
 
-Each person gets their own Yada wallet, and its only member is their own key: Yada's server only builds
-unsigned transactions and holds no key of theirs. Every spend must pass two scripts:
+So a compromised signer can only make swaps that pay the owner, within the per-transaction cap. Yada
+charges no swap fee today; the guard caps any future fee on-chain. Staking does not touch the smart
+wallet: Yada delegates the owner's own wallet.
 
-1. **`yada_guard`** (`on-chain/validators/yada_guard.ak`) lets value leave only to the owner, into a
-   fair Minswap V2 swap that pays the owner (at most 1% below the live pool price), or as a Yada fee.
-   Yada charges no swap fee today; the guard caps any future fee on-chain at 0.3% of the swap.
-2. **`lovelace_spending_limit`** (contracts library) caps ADA leaving per transaction (50 ADA).
+### For agents: a tab, paid on-chain
 
-So a compromised signer can only make swaps that pay the owner, within the per-transaction cap.
-
-**Fixed on 13 Dec:** the guard used to check the price against the first genuine Minswap pool holding
-the order's LP token, without checking that pool's pair. A pool that trades the LP token itself could then
-pass a swap with an unfair minimum. The guard now derives the LP token name from the pool's pair and
-requires it to match the order. The preprod wallet below was set up again on 13 Dec with this guard.
-
-Staking does not touch the smart wallet: Yada delegates the owner's own wallet. Full rules: [`spec/yada-guard.md`](spec/yada-guard.md).
+An agent opens a channel once (like leaving a deposit at a café and running a tab), then pays each
+request with a signed voucher instead of a transaction. Agents that don't want a channel pay each
+request with x402. The agent kit does both, from code, the `yada` CLI, or
+`yada-mcp` in Claude and other MCP clients. Routes, prices and timing: [docs/agent-api.md](docs/agent-api.md).
 
 More detail: [the web app and chat agent](docs/app.md) · [agent API and agent kit](docs/agent-api.md) ·
 [hosting and demo wallet](docs/hosting.md) · [tests](docs/tests.md).
@@ -108,6 +141,9 @@ hashes: [docs/deployment.md](docs/deployment.md).
 | Settings | `addr_test1wzfn2zx62y308ndrhgkjqgxlqrh53m07kh78prv8xel4xjctzudzk` |
 | Treasury | `addr_test1qqw4symkuk0lr9heegank5mk87u2s9ve6t4jr9ujr96a5v99qnku3szfl7tskhzdk9zz7hm6e5qf2g63jk3cg9ky2gxs3yclxm` |
 
+`yada_channel` needs no deployment transaction: its address follows from the validator and Yada's key.
+The free index `GET /api/agent` publishes Yada's key hash and the script hash.
+
 Transactions:
 
 | What | Transaction |
@@ -123,27 +159,23 @@ Transactions:
 
 `just test` runs everything, including the devnet end-to-end test. Details: [docs/tests.md](docs/tests.md).
 
-- **Validators** (Aiken): 31 unit and property tests for `yada_guard`, plus 12 in `on-chain/lib/yada/`.
+- **Validators** (Aiken): 31 unit and property tests for `yada_guard`, 38 for `yada_channel`, plus 12 in
+  `on-chain/lib/yada/`.
 - **Devnet end-to-end:** deploys the wallet on a fresh Yaci devnet; a fair swap and a payment to the owner
   pass, while paying a thief, spending 60 ADA and an unfair price are each rejected by the right script.
-- **Off-chain, app and agent kit:** unit tests for quotes and datums, the chat tool loop, x402 payments,
-  the payment channel, and the SDK, CLI and MCP server.
-
-## Keeping the chat on topic (demo-level)
-
-The hosted chat only talks about Yada and Cardano and politely declines anything else; messages are short
-and capped. This is a demo-level guard: an AI can sometimes be talked past its instructions. A production
-Yada would add a separate checker model, per-wallet limits and a hard spending cap.
-Details: [docs/hosting.md](docs/hosting.md).
+- **Off-chain, app and agent kit:** unit tests for quotes and datums, the chat tool loop and on-topic guard,
+  x402 payments, the payment channel (vouchers, replays, closing), and the SDK, CLI and MCP server.
+- **Channel on a devnet:** real channels are opened, Yada closes one with the latest signed voucher and
+  the rest goes back, another is refunded after its deadline, and cheating transactions are rejected.
 
 ## Repository layout
 
 ```
 yada/
-├── on-chain/     Aiken: yada_guard validator, Minswap types and math, tests
+├── on-chain/     Aiken: yada_guard and yada_channel validators, Minswap types and math, tests
 ├── off-chain/    MeshJS: Yada wallet library, CLI, devnet end-to-end test, deployments/
-├── app/          Next.js: web app (src/app), API and chat agent (src), x402 agent API
-├── agent-kit/    SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
+├── app/          Next.js: web app (src/app), API, chat agent and guard, agent API (x402 + channel)
+├── agent-kit/    yada-agent on npm: SDK, CLI (yada) and MCP server (yada-mcp) for agents that pay Yada
 ├── devnet/       Yaci DevKit local chain for tests
 ├── blueprint/    CIP-57 blueprint (written by the on-chain build)
 ├── spec/         Protocol specification
