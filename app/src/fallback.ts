@@ -9,7 +9,7 @@ import { bestStakingPools, type Network } from "./data";
 export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatReply> {
   const text = (history.filter((t) => t.role === "user").at(-1)?.content ?? "").toLowerCase();
 
-  const swap = /(swap|buy|convert|trade|takas|çevir)\D*(\d+(?:[.,]\d+)?)/.exec(text);
+  const swap = /(swap|buy|convert|trade)\D*(\d+(?:[.,]\d+)?)/.exec(text);
   if (swap) {
     const ada = Number(swap[2].replace(",", "."));
     // "Swap 10 ADA to MIN" buys MIN; anything else buys tUSDM, the default.
@@ -42,7 +42,7 @@ export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatR
     };
   }
 
-  if (/(balance|how much|bakiye|ne kadar)/.test(text)) {
+  if (/(balance|how much)/.test(text)) {
     const b = await balances(c);
     const yada = b.yadaWallet
       ? `Your Yada wallet holds ${b.yadaWallet.ada} ADA (up to ${b.yadaWallet.perTxLimitAda} ADA per transaction).`

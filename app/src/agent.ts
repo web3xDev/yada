@@ -50,7 +50,7 @@ How you work:
 - Give facts, not financial advice. When comparing pools, say what the numbers are and where they come from (Koios, recent epochs).
 - This demo runs on the Cardano preprod test network (test ADA, no real value), trading ADA to tUSDM
   (a test dollar) or MIN (Minswap's token). Swaps only go from ADA to one of these, not back.
-- Keep replies short, warm and plain: two or three sentences, no jargon. Reply in the person's language.`;
+- Keep replies short, warm and plain: two or three sentences, no jargon. Always reply in English.`;
 
 // Added to SYSTEM when no wallet is connected: the person is trying Yada on
 // the shared test wallet, which is not theirs and which the server signs for.
@@ -167,7 +167,7 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
   const asked = turns.at(-1)?.role === "user" ? turns.at(-1)!.content : "";
   // 1. Input checks, before any AI call: long messages, code, obvious off-topic asks.
   const check = checkInput(asked);
-  if (!check.ok) return { reply: refusal(check.reason, asked), proposals: [] };
+  if (!check.ok) return { reply: refusal(check.reason), proposals: [] };
   const pending = getChain();
   if (!pending) return { reply: "This server can't reach Cardano right now.", proposals: [] };
   const base = await pending;
@@ -176,7 +176,7 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
   const c: Session = { ...base, user: who };
   // 2. The small model's pre-check, with Yada's previous reply for context.
   const before = turns.at(-2)?.role === "assistant" ? turns.at(-2)!.content : undefined;
-  if (!(await onTopic(ai(), asked, before, spend))) return { reply: refusal("off_topic", asked), proposals: [] };
+  if (!(await onTopic(ai(), asked, before, spend))) return { reply: refusal("off_topic"), proposals: [] };
   // The browser sends the whole history, so earlier turns are checked too:
   // a person's earlier message that fails the checks, or a "Yada" reply with
   // code in it (Yada never writes one), is left out.
@@ -200,7 +200,7 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
     spend, // the free chat's AI calls count toward the daily dollar cap
   );
   // 3. Output checks: no code, and short.
-  const reply = checkOutput(raw, asked);
+  const reply = checkOutput(raw);
   if (reply !== raw && looksLikeCode(raw)) return { reply, proposals: [] };
   // Once a stake is prepared, its card is the next step: no pool list then.
   return proposals.length > 0 || !pools ? { reply, proposals } : { reply, proposals, pools };
@@ -214,7 +214,7 @@ const ASK_SYSTEM = `You are Yada, a Cardano assistant answering a question from 
 - Use the tools for live data (staking pools from Koios, swap quotes from Minswap). Never invent numbers, prices or pool ids.
 - Answer in a few short, plain sentences, then the key numbers. Give facts, not financial advice.
 - Data is from the Cardano preprod test network (test ADA, ADA to tUSDM or MIN on Minswap V2).
-- You cannot move funds or prepare transactions here. Reply in the question's language.`;
+- You cannot move funds or prepare transactions here. Always answer in English.`;
 
 const ASK_TOOLS: Anthropic.Beta.BetaTool[] = [
   TOOLS.find((t) => t.name === "find_staking_pools")!,
