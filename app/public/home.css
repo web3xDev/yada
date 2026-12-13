@@ -26,7 +26,9 @@
   .btn:hover .arr{transform:scale(1.2)}
   .btn:not(.ghost):hover{box-shadow:0 4px 10px -4px rgba(13,27,61,.25),inset 0 1px 0 rgba(255,255,255,.22)}
   .nav{transition:none}
-  .nav .wrap{transition:transform .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),max-width .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s,background .45s}
+  /* Navbar: the frosted capsule keeps one steady layer of its own. Without it, Chrome
+     sometimes redraws the blur behind the bar while a link fades in, and the hover flashes. */
+  .nav .wrap{will-change:transform;transition:transform .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),max-width .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s,background .45s}
   .nav .brand,.nav .brand img{transition:font-size .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1)}
   /* Navbar button: no 1px hop on hover. The hop moved the button out from under the
      pointer at its lower edge, so hover switched on and off and the button flashed. */
@@ -64,8 +66,10 @@
   @media(max-width:600px){.nav{padding:10px 10px 0;height:62px}.nav .wrap{height:52px;padding:0 7px 0 14px}}
   .nav .wrap{width:fit-content;max-width:calc(100% - 4px);gap:18px;padding-right:6px;background:rgba(255,255,255,.68)}
   .nav.small .wrap{max-width:calc(100% - 4px);background:rgba(255,255,255,.68)}
-  .nav nav{margin:0;gap:2px}
-  .nav nav a{padding:6px 12px;border-radius:999px;transition:background .2s,color .2s}
+  /* No gap between the links: in the old 2px gap the pointer touched no link, so moving
+     from one link to the next switched hover off and on. Padding keeps the same spacing. */
+  .nav nav{margin:0;gap:0}
+  .nav nav a{padding:6px 13px;border-radius:999px;transition:background .2s,color .2s}
   .nav nav a:hover{background:var(--sky);color:var(--ink)}
   .nav .btn,.nav .btn:not(.ghost):hover{box-shadow:none}
   @media(max-width:900px){.nav .wrap{gap:14px}}
