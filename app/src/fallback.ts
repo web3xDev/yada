@@ -47,7 +47,7 @@ export async function simpleChat(c: Session, history: ChatTurn[]): Promise<ChatR
       ? `Your Yada wallet holds ${b.yadaWallet.ada} ADA (up to ${b.yadaWallet.perTxLimitAda} ADA per transaction).`
       : "You don't have a Yada wallet yet.";
     return {
-      reply: `${yada} Your own wallet: ${b.owner.ada.toFixed(2)} ADA and ${b.owner.tokens.map((t) => `${t.amount} ${t.symbol}`).join(", ")}.`,
+      reply: `${yada} ${c.user.kind === "demo" ? "The shared test wallet" : "Your own wallet"}: ${b.owner.ada.toFixed(2)} ADA and ${b.owner.tokens.map((t) => `${t.amount} ${t.symbol}`).join(", ")}.`,
       proposals: [],
     };
   }

@@ -21,7 +21,7 @@ vi.mock("../src/data", () => ({
 }));
 
 const { simpleChat } = await import("../src/fallback");
-const chain = { env: { network: "preprod" } } as never;
+const chain = { env: { network: "preprod" }, user: { kind: "demo" } } as never;
 const ask = (text: string) => simpleChat(chain, [{ role: "user", content: text }]);
 
 describe("keyless chat", () => {
@@ -62,6 +62,7 @@ describe("keyless chat", () => {
   it("reads balances without preparing anything", async () => {
     const r = await ask("What's my balance?");
     expect(r.reply).toMatch(/44.5 ADA/);
+    expect(r.reply).toMatch(/shared test wallet: 100.00 ADA/);
     expect(r.proposals).toHaveLength(0);
   });
 

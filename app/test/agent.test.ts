@@ -52,6 +52,14 @@ describe("Claude tool loop", () => {
     expect(tool.input_schema.properties.token.enum).toEqual(["tUSDM", "MIN"]);
   });
 
+  it("tells Yada the shared test wallet is not the person's own, only without a wallet", async () => {
+    create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: "Hi" }] });
+    await chat([{ role: "user", content: "what's my balance?" }]);
+    expect(create.mock.calls[0][0].system).toMatch(/shared test wallet/);
+    await chat([{ role: "user", content: "what's my balance?" }], { kind: "wallet" } as never);
+    expect(create.mock.calls[1][0].system).not.toMatch(/shared test wallet/);
+  });
+
   it("turns a refusal into a polite answer", async () => {
     create.mockResolvedValueOnce({ stop_reason: "refusal", content: [] });
     const r = await chat([{ role: "user", content: "…" }]);

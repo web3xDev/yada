@@ -39,6 +39,59 @@ async function post(path, body) {
 }
 
 /**
+ * Yada's replies may use a little Markdown: **bold**, "- " list lines and
+ * links. Turn it into pieces to show, never HTML: each piece becomes a
+ * text node, <strong> or <a>, so nothing in a reply can run as code.
+ * Returns the pieces (words and spaces) and the plain text for screen readers.
+ */
+function rich(text) {
+  const pieces = [];
+  let plain = "";
+  const add = (t, kind, href) => {
+    plain += t;
+    for (const part of t.split(/(\s+)/)) if (part) pieces.push({ t: part, kind: part.trim() ? kind : "space", href });
+  };
+  const lines = text.replace(/\r/g, "").split("\n");
+  lines.forEach((raw, n) => {
+    if (n > 0) add("\n", "space");
+    const line = raw.replace(/^(\s*)[-*]\s+/, "$1• ").replace(/^#{1,6}\s+/, "");
+    const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+)/g;
+    let at = 0;
+    for (let m; (m = re.exec(line)); ) {
+      if (m.index > at) add(line.slice(at, m.index), "text");
+      if (m[1] !== undefined) add(m[1], "bold");
+      else if (m[2] !== undefined) {
+        plain += m[2];
+        pieces.push({ t: m[2], kind: "link", href: m[3] });
+      } else {
+        // A bare link: keep a full stop or comma after it out of the link.
+        const url = m[4].replace(/[.,;:!?]+$/, "");
+        plain += url;
+        pieces.push({ t: url, kind: "link", href: url });
+        if (url.length < m[4].length) add(m[4].slice(url.length), "text");
+      }
+      at = re.lastIndex;
+    }
+    if (at < line.length) add(line.slice(at), "text");
+  });
+  return { pieces, plain };
+}
+
+/** One piece of a reply as a DOM node (text only, never parsed as HTML). */
+function pieceNode(p, cls) {
+  if (p.kind === "space") return document.createTextNode(p.t);
+  if (p.kind === "link") {
+    const a = el("a", cls, p.t);
+    a.href = p.href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  }
+  if (p.kind === "bold") return el("strong", cls, p.t);
+  return cls ? el("span", cls, p.t) : document.createTextNode(p.t);
+}
+
+/**
  * Add a message. With `flow`, Yada's words fade in one after another (the
  * server sends the whole reply at once, this only paces how it appears);
  * the promise resolves when the last word is in.
@@ -56,26 +109,26 @@ function say(role, text, flow = false) {
   who.append(img, "Yada");
   const m = el("div", "msg yada");
   msgs.append(who, m);
+  const { pieces, plain } = rich(text);
   // Words flow in even with "reduce motion" on: it is a gentle fade, nothing moves across the screen.
   if (!flow) {
-    m.textContent = text;
+    m.append(...pieces.map((p) => pieceNode(p)));
     scroll();
     return Promise.resolve();
   }
-  m.setAttribute("aria-label", text);
-  const parts = text.split(/(\s+)/);
-  const words = parts.filter((p) => p.trim()).length;
+  m.setAttribute("aria-label", plain);
+  const words = pieces.filter((p) => p.kind !== "space").length;
   // About 1.2 s for a usual reply, never slower than 45 ms a word.
   const gap = Math.max(14, Math.min(45, 1200 / Math.max(1, words)));
   return new Promise((done) => {
     let i = 0;
     const next = () => {
-      while (i < parts.length && !parts[i].trim()) m.append(parts[i++]);
-      if (i >= parts.length) {
+      while (i < pieces.length && pieces[i].kind === "space") m.append(pieceNode(pieces[i++]));
+      if (i >= pieces.length) {
         m.removeAttribute("aria-label");
         return done();
       }
-      m.append(el("span", "w", parts[i++]));
+      m.append(pieceNode(pieces[i++], "w"));
       scroll();
       setTimeout(next, gap);
     };
