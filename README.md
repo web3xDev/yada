@@ -152,6 +152,11 @@ hashes: [docs/deployment.md](docs/deployment.md).
 | Settings policy (contracts library) | `933508da5122f3cda3ba2d2020df00ef48edfeb5fc708d87367f534b` |
 | `yada_channel` (agent payment channel) | `480687f7da984d50d658ac98eba192e138df7a332756d3a18cb1f4e6` |
 
+| Policy ID | Token |
+|---|---|
+| `7f986076e474ae37e743d3d6ff6b305a05fd3f9bf719580036e8934d` | Wallet token `YADA` (smart wallet), minted in [846f2092…72c2](https://preprod.cardanoscan.io/transaction/846f209270e0887f6ad1cbae6bac89043d0ddd38e7e468ed7185cc05f86072c2) |
+| `933508da5122f3cda3ba2d2020df00ef48edfeb5fc708d87367f534b` | Settings token `settings`, minted in [a70e3600…a243](https://preprod.cardanoscan.io/transaction/a70e3600bd6fccd1226f3c63f8d75dd6e81c10866fa05372acc6fd11dccba243) |
+
 | Address | |
 |---|---|
 | Smart wallet | `addr_test1wplescrku362udl8g0fadlmtxpdqtlfln0m3jkqqxm5fxngxpy3mg` |
