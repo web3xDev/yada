@@ -176,7 +176,7 @@ export default function Home() {
                   </div>
                   <div>
                     <h3>Fees stay predictable</h3>
-                    <p>Yada charges no swap fee today. Any future fee is capped at 0.3% on-chain, and at most 50 ADA can leave in one transaction.</p>
+                    <p>No swap fees today. Any future fee is capped at 0.3% on-chain.</p>
                   </div>
                 </div>
                 <a className="spec" href="https://github.com/web3xDev/yada/blob/master/spec/yada-guard.md">
