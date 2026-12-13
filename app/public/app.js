@@ -329,13 +329,20 @@ function showConnected() {
   connectBtn.title = "Disconnect";
 }
 
+/** Popular Cardano wallets, offered with an Install link when this browser lacks them. */
+const SUGGESTED_WALLETS = [
+  { name: "Lace", match: "lace", url: "https://www.lace.io", color: "linear-gradient(135deg, #7f5af0, #ff8a5c)" },
+  { name: "Eternl", match: "eternl", url: "https://eternl.io", color: "linear-gradient(135deg, #1b3cff, #ff7a1a)" },
+  { name: "Yoroi", match: "yoroi", url: "https://yoroi-wallet.com", color: "#1a44b7" },
+  { name: "VESPR", match: "vespr", url: "https://vespr.xyz", color: "#3b1d6e" },
+];
+
 connectBtn.onclick = () => {
   if (wallet) return disconnect();
   picker.textContent = "";
   const list = installedWallets();
-  if (list.length === 0) {
-    picker.append(el("p", "", "No Cardano wallet found in this browser. Install Eternl or Lace, switch it to the preprod test network, then reload."));
-  }
+  const have = (m) => list.some((w) => w.key.toLowerCase().includes(m) || w.name.toLowerCase().includes(m));
+  const missing = SUGGESTED_WALLETS.filter((s) => !have(s.match));
   for (const w of list) {
     const b = el("button");
     if (w.icon) {
@@ -350,6 +357,20 @@ connectBtn.onclick = () => {
       connect(w.key);
     };
     picker.append(b);
+  }
+  if (missing.length) {
+    picker.append(el("h5", "", list.length ? "More wallets" : "Get a Cardano wallet"));
+    for (const s of missing) {
+      const a = el("a", "get");
+      a.href = s.url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      const badge = el("span", "badge", s.name[0]);
+      badge.style.background = s.color;
+      a.append(badge, el("span", "", s.name), el("small", "", "Install"));
+      picker.append(a);
+    }
+    if (!list.length) picker.append(el("p", "", "Install one, switch it to the preprod test network, then reload this page."));
   }
   picker.hidden = !picker.hidden;
 };
