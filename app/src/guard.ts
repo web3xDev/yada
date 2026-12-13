@@ -153,9 +153,14 @@ const GUARD_FORMAT = {
  * Cardano. `before` is Yada's previous reply, so short answers ("yes",
  * "the second one") are judged in context. If the check itself fails (the
  * AI is unreachable), it lets the message through: the main model's own
- * rules still apply.
+ * rules still apply. `meter` is told what the call used.
  */
-export async function onTopic(client: Anthropic, last: string, before?: string): Promise<boolean> {
+export async function onTopic(
+  client: Anthropic,
+  last: string,
+  before?: string,
+  meter?: (model: string, usage: Anthropic.Usage) => void,
+): Promise<boolean> {
   if (GUARD_MODEL === "off") return true;
   const chat = [before ? `Yada: ${before.slice(0, MAX_REPLY_CHARS)}` : "", `Person: ${last.slice(0, MAX_INPUT_CHARS)}`]
     .filter(Boolean)
@@ -169,6 +174,7 @@ export async function onTopic(client: Anthropic, last: string, before?: string):
       thinking: { type: "disabled" },
       output_config: { effort: "low", format: GUARD_FORMAT },
     });
+    meter?.(response.model ?? GUARD_MODEL, response.usage);
     if (response.stop_reason === "refusal") return false;
     const text = response.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text ?? "";
     return JSON.parse(text).on_topic !== false;

@@ -4,6 +4,8 @@ import { chat, chatAvailable, type ChatTurn } from "./agent";
 import { type Chain, execute, getChain, getProposal, proposalTx, type Session } from "./chain";
 import { publicError, UserError } from "./errors";
 import { simpleChat } from "./fallback";
+import { langOf } from "./guard";
+import { budgetLeft, chatQuotas, take, txQuotas } from "./limits";
 import { forward, livePath, liveStatus, liveUrl, warmUp } from "./live";
 import { depositTx, identify, isConfirmed, setupTx, status, submitSigned, withdrawTx } from "./user";
 import { agentApi } from "./x402";
@@ -88,23 +90,25 @@ export function allowed(ip: string, perHour = 40, now = Date.now()): boolean {
 /** How many entries the rate limiter holds (for tests). */
 export const rateLimitEntries = () => hits.size;
 
-// A cap on AI chat replies for the whole server per UTC day, so a public demo
-// can't run up the AI bill. Past it, the chat answers in keyless mode.
-const AI_DAILY_LIMIT = Number(process.env.YADA_AI_DAILY_LIMIT ?? 500);
-let aiDay = "";
-let aiUsed = 0;
-function aiBudget(): boolean {
-  const today = new Date().toISOString().slice(0, 10);
-  if (today !== aiDay) {
-    aiDay = today;
-    aiUsed = 0;
-  }
-  if (aiUsed >= AI_DAILY_LIMIT) return false;
-  aiUsed += 1;
-  return true;
-}
+// What a person sees when their free messages or transactions for today are used up.
+const LIMIT_REPLIES = {
+  guest: {
+    en: "That's all the free messages for today without a wallet. Connect your wallet (top right) for more, or come back tomorrow.",
+    tr: "Cüzdansız bugünkü ücretsiz mesaj hakkın doldu. Daha fazlası için cüzdanını bağla (sağ üstte) ya da yarın tekrar gel.",
+  },
+  wallet: {
+    en: "That's all the free messages for today. Come back tomorrow and I'll be here.",
+    tr: "Bugünkü ücretsiz mesaj hakkın doldu. Yarın tekrar gel, buradayım.",
+  },
+  tx: {
+    en: "That's all the free transactions for today. Try again tomorrow.",
+    tr: "Bugünkü ücretsiz işlem hakkın doldu. Yarın tekrar dene.",
+  },
+};
 
-async function walletApi(c: Chain, req: Request, url: URL): Promise<Response> {
+const TX_PATHS = new Set(["/api/me/setup", "/api/me/deposit", "/api/me/withdraw", "/api/me/confirm"]);
+
+async function walletApi(c: Chain, req: Request, url: URL, ip: string): Promise<Response> {
   const tx = url.pathname.match(/^\/api\/me\/tx\/([0-9a-f]{64})$/);
   if (tx && req.method === "GET") return send(200, { confirmed: await isConfirmed(c, tx[1]) });
   if (req.method !== "POST") return send(404, { error: "Not found" });
@@ -113,6 +117,8 @@ async function walletApi(c: Chain, req: Request, url: URL): Promise<Response> {
   const user = identify(c, body.wallet);
   if (typeof user === "string") return send(400, { error: user });
   const s: Session = { ...c, user };
+  // Each transaction Yada prepares counts toward the day's free transactions.
+  if (TX_PATHS.has(url.pathname) && !take(txQuotas(ip, user.owner))) return send(429, { error: LIMIT_REPLIES.tx.en });
   switch (url.pathname) {
     case "/api/me":
       return send(200, await status(s, body.record));
@@ -173,7 +179,11 @@ export async function handle(req: Request, ip = "?"): Promise<Response> {
       } else if (c?.demo) {
         session = { ...c, user: c.demo.user };
       }
-      if (chatAvailable() && aiBudget()) {
+      if (chatAvailable() && budgetLeft()) {
+        const wallet = body.wallet && session?.user.kind === "wallet" ? session.user.owner : undefined;
+        if (!take(chatQuotas(ip, wallet))) {
+          return send(200, { reply: LIMIT_REPLIES[wallet ? "wallet" : "guest"][langOf(history.at(-1)!.content)], proposals: [] });
+        }
         try {
           return send(200, await chat(history, session?.user));
         } catch (e) {
@@ -194,6 +204,7 @@ export async function handle(req: Request, ip = "?"): Promise<Response> {
       const c = pending ? await pending : null;
       if (!c?.demo) return send(503, { error: "No demo wallet here. Connect your own wallet." });
       if (!getProposal(String(body.id ?? ""))) return send(404, { error: "This offer expired. Ask again." });
+      if (!take(txQuotas(ip))) return send(429, { error: LIMIT_REPLIES.tx.en });
       return send(200, await execute(c, String(body.id)));
     }
 
@@ -202,7 +213,7 @@ export async function handle(req: Request, ip = "?"): Promise<Response> {
       if (!allowed(`${ip}:me`, 240)) return send(429, { error: "Too many requests. Try again later." });
       const pending = getChain();
       if (!pending) return send(503, { error: "This server can't reach Cardano right now." });
-      return await walletApi(await pending, req, url);
+      return await walletApi(await pending, req, url, ip);
     }
 
     if (url.pathname === "/api/agent" || url.pathname.startsWith("/api/agent/")) return await agentApi(req, url);

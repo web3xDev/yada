@@ -1,3 +1,7 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const create = vi.fn();
@@ -20,7 +24,9 @@ vi.mock("../src/data", () => ({ bestStakingPools: vi.fn(async () => []) }));
 vi.mock("../src/quote", () => ({ swapQuote: vi.fn(async (ada: number) => ({ adaIn: ada, expectedOut: 4.2 })) }));
 
 process.env.ANTHROPIC_API_KEY = "test";
+process.env.YADA_DATA_DIR = mkdtempSync(join(tmpdir(), "yada-agent-"));
 const { ask, chat } = await import("../src/agent");
+const { spentToday } = await import("../src/limits");
 
 beforeEach(() => {
   precheck.mockReset();
@@ -218,5 +224,31 @@ describe("paid inference (ask)", () => {
     vi.mocked(proposeSwap).mockClear();
     await ask("swap 10 ada for me");
     expect(proposeSwap).not.toHaveBeenCalled();
+  });
+});
+
+describe("free chat spend", () => {
+  it("adds the main model's and the pre-check's tokens to today's spend; paid answers don't count", async () => {
+    const before = spentToday();
+    precheck.mockResolvedValueOnce({ ...onTopicAnswer(true), model: "claude-haiku-5-5", usage: { input_tokens: 1_000_000, output_tokens: 0 } });
+    create.mockResolvedValueOnce({
+      stop_reason: "end_turn",
+      model: "claude-opus-5-5",
+      usage: { input_tokens: 1_000_000, output_tokens: 100_000 },
+      content: [{ type: "text", text: "Hi!" }],
+    });
+    await chat([{ role: "user", content: "hello" }]);
+    // Haiku: $0.10; Opus: $4 + $2.
+    expect(spentToday() - before).toBeCloseTo(6.1, 5);
+
+    create.mockResolvedValueOnce({
+      stop_reason: "end_turn",
+      model: "claude-opus-5-5",
+      usage: { input_tokens: 1_000_000, output_tokens: 0 },
+      content: [{ type: "text", text: "Pools: …" }],
+    });
+    const mid = spentToday();
+    await ask("best pools?");
+    expect(spentToday()).toBe(mid);
   });
 });

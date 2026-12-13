@@ -19,5 +19,5 @@ services:
         sync: false
       - key: KOIOS_API_KEY
         sync: false
-      - key: YADA_AI_DAILY_LIMIT
-        value: "500"
+      - key: YADA_AI_DAILY_USD
+        value: "1"

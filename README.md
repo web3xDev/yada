@@ -132,8 +132,9 @@ Transactions:
 ## Keeping the chat on topic (demo-level)
 
 The hosted chat only talks about Yada and Cardano and politely declines anything else; messages are short
-and capped. This is a demo-level guard: an AI can sometimes be talked past its instructions. A production
-Yada would add a separate checker model, per-wallet limits and a hard spending cap.
+and capped. This is a demo-level guard: an AI can sometimes be talked past its instructions. The free plan
+has daily limits per visitor and per wallet, on messages and on transactions, and a daily dollar cap on
+the AI.
 Details: [docs/hosting.md](docs/hosting.md).
 
 ## Repository layout

@@ -4,6 +4,7 @@ import { SWAP_SYMBOLS } from "yada-off-chain";
 import { balances, getChain, type Proposal, proposeStake, proposeSwap, type Session, type User } from "./chain";
 import { bestStakingPools, type Network, type StakingPool } from "./data";
 import { checkInput, checkOutput, looksLikeCode, MAX_INPUT_CHARS, MAX_REPLY_CHARS, onTopic, refusal } from "./guard";
+import { spend } from "./limits";
 import { swapQuote } from "./quote";
 
 // Yada's brain: Claude with a handful of tools. Claude only reads data and
@@ -22,8 +23,8 @@ const CHAT_MAX_TOKENS = 700;
 // The on-topic rules below are backed by hard checks in guard.ts (input
 // checks, a small pre-check model, output checks). They live in this open
 // repository, so a self-hosted copy can change them (on its own AI key; the
-// hosted Yada is unaffected). A production Yada should also add per-wallet
-// limits, abuse monitoring and a hard spending cap. See docs/hosting.md.
+// hosted Yada is unaffected). The free plan's daily limits and dollar cap
+// are in limits.ts. See docs/hosting.md.
 const SYSTEM = `You are Yada, a friendly little blue alien who helps people use Cardano by chatting.
 You can check balances, swap ADA to tokens on Minswap, find staking pools and stake.
 
@@ -175,7 +176,7 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
   const c: Session = { ...base, user: who };
   // 2. The small model's pre-check, with Yada's previous reply for context.
   const before = turns.at(-2)?.role === "assistant" ? turns.at(-2)!.content : undefined;
-  if (!(await onTopic(ai(), asked, before))) return { reply: refusal("off_topic", asked), proposals: [] };
+  if (!(await onTopic(ai(), asked, before, spend))) return { reply: refusal("off_topic", asked), proposals: [] };
   // The browser sends the whole history, so earlier turns are checked too:
   // a person's earlier message that fails the checks, or a "Yada" reply with
   // code in it (Yada never writes one), is left out.
@@ -185,12 +186,19 @@ export async function chat(history: ChatTurn[], user?: User): Promise<ChatReply>
   const proposals: Proposal[] = [];
   let pools: StakingPool[] | undefined;
   const system = who.kind === "demo" ? SYSTEM + DEMO_NOTE : SYSTEM;
-  const raw = await toolLoop(system, TOOLS, CHAT_MAX_TOKENS, messages, async (name, input) => {
-    const r = await runTool(c, name, input);
-    if (r.proposal) proposals.push(r.proposal);
-    if (r.pools?.length) pools = r.pools;
-    return r.content;
-  });
+  const raw = await toolLoop(
+    system,
+    TOOLS,
+    CHAT_MAX_TOKENS,
+    messages,
+    async (name, input) => {
+      const r = await runTool(c, name, input);
+      if (r.proposal) proposals.push(r.proposal);
+      if (r.pools?.length) pools = r.pools;
+      return r.content;
+    },
+    spend, // the free chat's AI calls count toward the daily dollar cap
+  );
   // 3. Output checks: no code, and short.
   const reply = checkOutput(raw, asked);
   if (reply !== raw && looksLikeCode(raw)) return { reply, proposals: [] };
@@ -247,6 +255,7 @@ async function toolLoop(
   maxTokens: number,
   messages: Anthropic.Beta.BetaMessageParam[],
   exec: (name: string, input: Record<string, unknown>) => Promise<string>,
+  meter?: (model: string, usage: Anthropic.Beta.BetaUsage) => void,
 ): Promise<string> {
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await ai().beta.messages.create({
@@ -261,6 +270,7 @@ async function toolLoop(
       fallbacks: "default",
     });
 
+    meter?.(response.model ?? MODEL, response.usage);
     if (response.stop_reason === "refusal") return "Sorry, I can't help with that one.";
     // Keep every block (thinking included) exactly as returned.
     messages.push({ role: "assistant", content: response.content });
