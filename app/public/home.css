@@ -34,9 +34,9 @@
   .nav .btn:hover{transform:none}
   .nav.small .wrap{transform:translateY(-10px)}
   .nav.small .wrap{height:44px;max-width:858px;background:rgba(255,255,255,.56);box-shadow:0 10px 26px -14px rgba(20,60,140,.4)}
-  .nav .brand{font-size:19px}.nav .brand img{width:25px}.nav nav a{font-size:13px}.nav .btn.small{padding:6px 14px;font-size:12.5px}
+  .nav .brand{font-size:19px}.nav .brand img{width:25px}.nav nav a{font-size:13px}.nav .btn.small{padding:8px 18px;font-size:13.5px}
   .nav.small .brand{font-size:18.5px}.nav.small .brand img{width:24px}
-  .nav.small .btn.small{padding:5.5px 14px;font-size:12.5px}
+  .nav.small .btn.small{padding:7.5px 18px;font-size:13.5px}
   @media(max-width:900px){.say{left:auto;right:calc(96% - 190px);top:calc(-2% + 51px)}}
   .say .txt{display:inline-block;transition:opacity .3s}.say .txt.out{opacity:0}.say .txt i.c{font-style:normal;opacity:0;transition:opacity .18s}.say .txt i.c.on{opacity:1}
   .say .dots{display:inline-flex;gap:4px;padding:5px 4px;vertical-align:middle}.say .dots b{width:6px;height:6px;border-radius:50%;background:var(--muted);opacity:.35;animation:dot 1s infinite}.say .dots b:nth-child(2){animation-delay:.15s}.say .dots b:nth-child(3){animation-delay:.3s}
