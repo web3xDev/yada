@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, randomBytes, sign } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -44,6 +44,7 @@ function agentKey() {
 
 const utxos = new Map<string, UTxO>();
 const claims: { ref: string; amount: bigint; until: bigint }[] = [];
+const refunds: string[] = [];
 let n = 0;
 
 function openChannel(o: { lovelace?: bigint; expiresIn?: number; tokens?: boolean; key?: string; address?: string } = {}) {
@@ -69,6 +70,11 @@ channel.useBackend({
     claims.push({ ref: `${utxo.input.txHash}#${utxo.input.outputIndex}`, amount, until });
     return "c1".repeat(32);
   },
+  refund: async (utxo) => {
+    refunds.push(`${utxo.input.txHash}#${utxo.input.outputIndex}`);
+    return "r1".repeat(32);
+  },
+  fetchAll: async () => [...utxos.values()].filter((u) => u.output.address === SCRIPT_ADDRESS),
 });
 
 const get = (path: string, c?: { header: string }, voucher?: string) =>
@@ -80,6 +86,7 @@ const get = (path: string, c?: { header: string }, voucher?: string) =>
 
 beforeEach(() => {
   claims.length = 0;
+  refunds.length = 0;
 });
 
 describe("paying through a Yada channel", () => {
@@ -179,6 +186,60 @@ describe("paying through a Yada channel", () => {
     expect((await get("/api/agent/staking", c, c.voucher(c.ref, 400_000n))).status).toBe(410);
     expect((await (await get("/api/agent/channel", c)).json()).closedTx).toBe("c1".repeat(32));
   });
+});
+
+describe("an owner's agents (Connect an agent on the site)", () => {
+  const OTHER = "addr_test1qqxk6e7cnpk773hdqlnw84ar4wtwqzldwyace9p2kjgqldc0rshzumdu6hnt8t7r0x2algw6vdrhqaq7e4wgkdu95ndqepy83t";
+
+  it("lists the owner's channels from the chain, used or not", async () => {
+    const used = openChannel();
+    const fresh = openChannel();
+    expect((await get("/api/agent/staking", used, used.voucher(used.ref, 100_000n))).status).toBe(200);
+    const mine = await channel.ownerChannels(AGENT_ADDRESS);
+    const byRef = Object.fromEntries(mine.map((m) => [m.channel, m]));
+    expect(byRef[used.header]).toMatchObject({ paid: "100000", left: "9900000", state: "open" });
+    expect(byRef[fresh.header]).toMatchObject({ paid: "0", left: "10000000", state: "open", agentKey: fresh.vk });
+    expect(await channel.ownerChannels(OTHER)).toEqual([]);
+  });
+
+  it("stop: cashes the latest voucher now, then takes no more", async () => {
+    const c = openChannel();
+    expect((await get("/api/agent/staking", c, c.voucher(c.ref, 200_000n))).status).toBe(200);
+    const stopped = await channel.stopChannel(AGENT_ADDRESS, c.header);
+    expect(stopped).toMatchObject({ state: "closed", closedTx: "c1".repeat(32), paid: "200000" });
+    expect(claims).toEqual([expect.objectContaining({ ref: c.header, amount: 200_000n })]);
+    expect((await get("/api/agent/staking", c, c.voucher(c.ref, 300_000n))).status).toBe(410);
+    // Again: nothing more happens.
+    await channel.stopChannel(AGENT_ADDRESS, c.header);
+    expect(claims).toHaveLength(1);
+  });
+
+  it("stop with nothing paid: Yada sends everything back", async () => {
+    const c = openChannel();
+    expect(await channel.stopChannel(AGENT_ADDRESS, c.header)).toMatchObject({ state: "closed", closedTx: "r1".repeat(32) });
+    expect(refunds).toEqual([c.header]);
+    expect(claims).toEqual([]);
+    expect((await get("/api/agent/staking", c, c.voucher(c.ref, 100_000n))).status).toBe(410);
+  });
+
+  it("only the owner can stop", async () => {
+    const c = openChannel();
+    await expect(channel.stopChannel(OTHER, c.header)).rejects.toThrow("isn't yours");
+    expect((await get("/api/agent/staking", c, c.voucher(c.ref, 100_000n))).status).toBe(200);
+    await expect(channel.stopChannel(OTHER, c.header)).rejects.toThrow("isn't yours");
+    expect(claims).toEqual([]);
+  });
+});
+
+it("sees what another copy of this module wrote to the file (Next.js may load it twice)", async () => {
+  const c = openChannel();
+  expect((await get("/api/agent/staking", c, c.voucher(c.ref, 100_000n))).status).toBe(200);
+  const path = join(process.env.YADA_DATA_DIR!, "channels.json");
+  const all = JSON.parse(readFileSync(path, "utf-8"));
+  all[c.header].amount = "700000"; // the other copy took a later voucher
+  writeFileSync(path, JSON.stringify(all));
+  utimesSync(path, new Date(), new Date(Date.now() + 5_000));
+  expect((await (await get("/api/agent/channel", c)).json()).paid).toBe("700000");
 });
 
 it("keeps no credits file", () => {

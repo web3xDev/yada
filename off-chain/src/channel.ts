@@ -207,3 +207,48 @@ export function claimParts(o: {
   }
   return parts;
 }
+
+/**
+ * The parts of an Open: lock `lovelace` at the channel address with the
+ * inline datum. No script runs; the payer (the owner's wallet) signs.
+ */
+export function openParts(o: { address: string; lovelace: bigint; datum: ChannelDatum }): PartEntry[] {
+  return [
+    output({
+      address: o.address,
+      value: [{ unit: "lovelace", quantity: o.lovelace.toString() }],
+      datum: { type: "inline", data: channelDatumToData(o.datum) },
+    }),
+  ];
+}
+
+/**
+ * The parts of a Refund: the whole channel goes back to the owner's address
+ * (`datum.agentAddress`), tagged with the channel reference. Two ways:
+ * after the deadline (`from` after `expires`), when anyone may send it home
+ * and whoever builds it pays the fee; or at any time signed by Yada
+ * (`yadaKeyHash`), which gives up anything Yada could still claim (an
+ * owner's "stop").
+ */
+export function refundParts(o: {
+  utxo: UTxO;
+  script: PlutusScript;
+  datum: ChannelDatum;
+  from?: bigint;
+  yadaKeyHash?: string;
+}): PartEntry[] {
+  if (o.yadaKeyHash === undefined && (o.from === undefined || o.from <= o.datum.expires)) {
+    throw new Error("A refund must start after the channel expires, or be signed by Yada");
+  }
+  const ref = { txHash: o.utxo.input.txHash, outputIndex: o.utxo.input.outputIndex };
+  return [
+    ...(o.yadaKeyHash !== undefined ? [guard.pubKey({ keyHash: o.yadaKeyHash })] : []),
+    ...(o.from !== undefined ? [validity({ from: o.from })] : []),
+    spend.plutus({ utxo: o.utxo, script: o.script, redeemer: { data: refundRedeemer() } }),
+    output({
+      address: o.datum.agentAddress,
+      value: o.utxo.output.amount,
+      datum: { type: "inline", data: channelRefToData(ref) },
+    }),
+  ];
+}

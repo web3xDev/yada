@@ -1,6 +1,7 @@
 import "./env";
 
 import { chat, chatAvailable, type ChatTurn } from "./agent";
+import { listAgents, openAgentTx, stopAgent } from "./agents";
 import { type Chain, execute, getChain, getProposal, proposalTx, type Session } from "./chain";
 import { publicError, UserError } from "./errors";
 import { simpleChat } from "./fallback";
@@ -14,6 +15,7 @@ import { agentApi } from "./x402";
 // every /api/* request here:
 //   /api/status, /api/chat, /api/confirm  the app's chat API (free)
 //   /api/me/*                             wallet mode: the server prepares, the person's wallet signs
+//   /api/me/agents*                       "Connect an agent": give an AI agent a budget (agents.ts)
 //   /api/agent/*                          the agent API other AI agents pay for per request (x402)
 
 function send(status: number, body: unknown): Response {
@@ -121,6 +123,12 @@ async function walletApi(c: Chain, req: Request, url: URL, ip: string): Promise<
       return send(200, { tx: await withdrawTx(s, body.ada) });
     case "/api/me/confirm":
       return send(200, { tx: await proposalTx(s, String(body.id ?? "")) });
+    case "/api/me/agents":
+      return send(200, await listAgents(s));
+    case "/api/me/agents/open":
+      return send(200, await openAgentTx(s, body.agentKey, body.ada));
+    case "/api/me/agents/stop":
+      return send(200, await stopAgent(s, body.channel, body.signed));
     default:
       return send(404, { error: "Not found" });
   }

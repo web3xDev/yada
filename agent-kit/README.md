@@ -22,8 +22,9 @@ One package, three ways to use it:
 > - **Experimental software, use at your own risk.** This is a hackathon project. It is provided
 >   "as is", **without warranty of any kind** (see [LICENSE](LICENSE)). The authors are not liable
 >   for any loss.
-> - **Your wallet, your keys.** The kit signs payments with the mnemonic you give it. Use a separate,
->   throwaway preprod wallet just for this, and never share or commit its mnemonic.
+> - **Your wallet, your keys.** The easiest and safest way is an **agent token** from the Yada site
+>   (no mnemonic at all, see below). If you use a mnemonic instead, the kit signs payments with it:
+>   use a separate, throwaway preprod wallet just for this, and never share or commit its mnemonic.
 
 ## What Yada sells
 
@@ -52,9 +53,35 @@ npm install -g yada-agent
 npm install yada-agent
 ```
 
-## Set up a wallet
+## Give your agent a budget
 
-Free calls (`routes`, `channel`) need nothing. Paid calls need a **preprod** wallet with some test ADA
+Free calls (`routes`, `channel`) need nothing. Paid calls need a way to pay. Pick one.
+
+### Option A: an agent token from the Yada site (recommended, no mnemonic)
+
+1. Open the [Yada app](https://yada-production-84acdd8a.up.railway.app/app), connect your own
+   **preprod** wallet (Eternl, Lace, ...) and go to **Agents**.
+2. Pick a budget (for example 20 test ADA) and press **Connect an agent**. Your wallet signs one
+   transaction that locks the budget for 30 days. The agent's key is made in your browser; Yada's
+   server never sees it.
+3. Copy the token the page shows (once) and give it to the kit as `YADA_AGENT_TOKEN`:
+
+```bash
+YADA_AGENT_TOKEN="yada_agent_..."
+```
+
+What the token can and can't do:
+
+- It can only sign payment vouchers for Yada, up to the budget. It can't move your wallet's funds.
+- Whatever the agent doesn't spend always goes back to **your** wallet, never to the agent. Even if
+  the token leaks, nobody can take more than the budget.
+- **Stop** it any time on the same page (your wallet signs a short message): Yada settles at once and
+  the rest comes back to you. After 30 days it ends on its own.
+- When the budget runs out, the kit stops and says so; connect a new agent on the site.
+
+### Option B: a wallet of the agent's own (mnemonic)
+
+You need a **preprod** wallet with some test ADA
 (about 15 is plenty: 10 for the channel deposit plus fees).
 
 1. Create a new wallet in a Cardano wallet app (for example Eternl or Lace), switch it to **preprod**,
@@ -77,6 +104,8 @@ The `yada-mcp` command runs an MCP server on stdio with the tools `yada_routes`,
 **Claude Code:**
 
 ```bash
+claude mcp add yada -e YADA_AGENT_TOKEN="yada_agent_..." -- npx -y -p yada-agent yada-mcp
+# or, with a wallet of its own:
 claude mcp add yada -e AGENT_MNEMONIC="word1 ... word24" -- npx -y -p yada-agent yada-mcp
 ```
 
@@ -88,14 +117,17 @@ claude mcp add yada -e AGENT_MNEMONIC="word1 ... word24" -- npx -y -p yada-agent
     "yada": {
       "command": "npx",
       "args": ["-y", "-p", "yada-agent", "yada-mcp"],
-      "env": { "AGENT_MNEMONIC": "word1 ... word24" }
+      "env": { "YADA_AGENT_TOKEN": "yada_agent_..." }
     }
   }
 }
 ```
 
-Restart Claude, then ask something like *"Use Yada to find the 3 best staking pools."* The first paid
-call takes about 20 to 60 seconds while the channel deposit lands in a block; later calls answer right away.
+(With a mnemonic instead, put `"AGENT_MNEMONIC": "word1 ... word24"` in `env`.)
+
+Restart Claude, then ask something like *"Use Yada to find the 3 best staking pools."* With a
+mnemonic, the first paid call takes about 20 to 60 seconds while the channel deposit lands in a block;
+later calls (and every call with a token) answer right away.
 
 ### CLI
 
@@ -118,7 +150,7 @@ on its own with x402).
 ```ts
 import { Yada } from "yada-agent";
 
-const yada = new Yada(); // reads AGENT_MNEMONIC and YADA_URL from the environment
+const yada = new Yada(); // reads YADA_AGENT_TOKEN (or AGENT_MNEMONIC) and YADA_URL from the environment
 
 const { data, payment, channel } = await yada.staking(3);
 console.log(data);               // the pools
@@ -135,6 +167,7 @@ await yada.refund();             // take back expired channels Yada did not clos
 Every paid method returns `{ data, payment, channel }`. Options can also be passed in code:
 
 ```ts
+new Yada({ token: "yada_agent_..." });
 new Yada({ mnemonic: "...", baseUrl: "https://...", channelAda: 10, channelHours: 72 });
 ```
 
@@ -161,6 +194,11 @@ the end.
 When a channel is used up, closed or close to its deadline, the next paid call opens a new one. The
 kit remembers its channels in `~/.yada/channels.json`; keep that file, `refund` needs it.
 
+With an agent token the channel is the one your wallet opened on the Yada site: the voucher key is
+the token's, but the deposit and its rest belong to your wallet. The kit never opens or refunds a
+channel then. A refund after the deadline always pays your wallet, and anyone may send it; **Stop**
+on the site makes Yada settle it at once.
+
 ### x402 per request (fallback)
 
 If Yada takes no channels, or you turn them off (`YADA_CHANNEL=off`, or `--no-channel` in the CLI),
@@ -175,10 +213,11 @@ SDK options of the same name override them.
 
 | Variable | SDK option | Default | What it does |
 |---|---|---|---|
-| `AGENT_MNEMONIC` | `mnemonic` | (none) | 24-word **preprod** wallet that pays. Without it only free calls work. |
+| `YADA_AGENT_TOKEN` | `token` | (none) | Agent token from the Yada site's **Agents** page. Pays from that budget; no mnemonic needed. Also sets Yada's address. |
+| `AGENT_MNEMONIC` | `mnemonic` | (none) | 24-word **preprod** wallet that pays (when there is no token). Without either, only free calls work. |
 | `MNEMONIC` | | (none) | Used only if `AGENT_MNEMONIC` is not set. |
 | `AGENT_ACCOUNT` | `accountIndex` | `0` | Account inside that wallet. |
-| `YADA_URL` | `baseUrl` | `https://yada-production-84acdd8a.up.railway.app` | Yada's address. Set `http://localhost:5173` for a local Yada. |
+| `YADA_URL` | `baseUrl` | the token's Yada, else `https://yada-production-84acdd8a.up.railway.app` | Yada's address. Set `http://localhost:5173` for a local Yada. |
 | `YADA_CHANNEL` | `channel` | on | `off` pays every request with x402. |
 | `YADA_CHANNEL_ADA` | `channelAda` | `10` | ADA to lock when opening a channel (Yada's minimum is 5). |
 | `YADA_CHANNEL_HOURS` | `channelHours` | `72` | How long a new channel runs (at least 24). |

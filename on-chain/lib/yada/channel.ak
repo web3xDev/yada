@@ -4,14 +4,15 @@
 //// off-chain voucher "Yada may take X lovelace from channel C", where X only
 //// ever grows. Yada keeps the latest voucher and closes the channel with it
 //// before the deadline: X goes to Yada, the rest back to the agent. If Yada
-//// never closes it, the agent takes everything back after the deadline.
+//// never closes it, everything goes back to the owner's address after the
+//// deadline (anyone may send it there; nobody can send it anywhere else).
+//// Yada may also send everything back early (an owner's "stop").
 ////
 //// See spec/yada-channel.md.
 
 use aiken/collection/list
 use aiken/crypto.{
-  Signature, VerificationKey, VerificationKeyHash, blake2b_224,
-  verify_ed25519_signature,
+  Signature, VerificationKey, VerificationKeyHash, verify_ed25519_signature,
 }
 use aiken/interval
 use aiken/primitive/bytearray
@@ -21,19 +22,21 @@ use cardano/transaction.{InlineDatum, Input, OutputReference, Transaction}
 
 /// Datum of a channel UTxO, chosen by the agent when it opens the channel.
 pub type ChannelDatum {
-  /// The agent's ed25519 public key (32 bytes). Signs vouchers and refunds.
+  /// The agent's ed25519 public key (32 bytes). Signs vouchers.
   agent_key: VerificationKey,
-  /// Where the unspent rest goes when Yada closes the channel.
+  /// The owner's address: where the rest goes when Yada closes the channel,
+  /// and where everything goes on a refund.
   agent_address: Address,
-  /// POSIX time in milliseconds. Yada must close before it; the agent may
-  /// take everything back after it.
+  /// POSIX time in milliseconds. Yada must close before it; after it the
+  /// whole channel goes back to `agent_address`.
   expires: Int,
 }
 
 pub type ChannelRedeemer {
   /// Yada closes the channel with the latest voucher.
   Claim { amount: Int, signature: Signature }
-  /// The agent takes everything back after the deadline.
+  /// Everything goes back to `agent_address`: after the deadline, or
+  /// earlier when Yada signs (Yada gives up what it could claim).
   Refund
 }
 
@@ -72,12 +75,32 @@ pub fn channel_rule(
     own_ref,
   )
   let ChannelDatum { agent_key, agent_address, expires } = datum
+  let locked = own.value
+  // One channel per transaction, so one back-to-owner output can't be
+  // counted twice.
+  let single_channel = list.count(
+    self.inputs,
+    fn(input) {
+      input.output.address.payment_credential == own.address.payment_credential
+    },
+  ) == 1
+  // `owed` goes back to the owner's own address, in one output tagged with
+  // this channel's reference, so no other script (another channel script, a
+  // redeploy) can count the same output as its own.
+  let paid_back = fn(owed) {
+    assets.is_zero(owed) || list.any(
+      self.outputs,
+      fn(output) {
+        and {
+          output.address == agent_address,
+          output.datum == InlineDatum(own_ref),
+          covers(output.value, owed),
+        }
+      },
+    )
+  }
   when redeemer is {
-    Claim { amount, signature } -> {
-      let locked = own.value
-      // What the agent must get back: everything except `amount` lovelace.
-      let rest = assets.add(locked, assets.ada_policy_id, "", -amount)
-      and {
+    Claim { amount, signature } -> and {
         // Only Yada closes: the agent cannot close with an old, smaller voucher.
         list.has(self.extra_signatories, yada),
         // Only before the deadline, so a claim and a refund never overlap.
@@ -91,31 +114,21 @@ pub fn channel_rule(
           voucher_message(own_ref, amount),
           signature,
         ),
-        // One channel per claim, so one refund output can't be counted twice.
-        list.count(
-          self.inputs,
-          fn(input) {
-            input.output.address.payment_credential == own.address.payment_credential
-          },
-        ) == 1,
-        // The rest goes back to the agent's own address, in one output tagged
-        // with this channel's reference, so no other script (another channel
-        // script, a redeploy) can count the same output as its own rest.
-        assets.is_zero(rest) || list.any(
-          self.outputs,
-          fn(output) {
-            and {
-              output.address == agent_address,
-              output.datum == InlineDatum(own_ref),
-              covers(output.value, rest),
-            }
-          },
-        ),
+        single_channel,
+        // What the owner must get back: everything except `amount` lovelace.
+        paid_back(assets.add(locked, assets.ada_policy_id, "", -amount)),
       }
-    }
+    // No agent signature needed: the whole channel can only go to the
+    // owner's address, so a stolen or lost agent key can never take or lock
+    // it. After the deadline anyone may send it home; before it only Yada
+    // (giving up anything it could still claim: the owner's "stop" button).
     Refund -> and {
-        list.has(self.extra_signatories, blake2b_224(agent_key)),
-        interval.is_entirely_after(self.validity_range, expires),
+        or {
+          interval.is_entirely_after(self.validity_range, expires),
+          list.has(self.extra_signatories, yada),
+        },
+        single_channel,
+        paid_back(locked),
       }
   }
 }

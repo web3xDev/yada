@@ -129,7 +129,12 @@
     .page h2 { font-size: 34px; margin: 0 0 6px; }
     .page .lead { color: var(--muted); margin: 0 0 18px; }
     body:not([data-view="chat"]) #log, body:not([data-view="chat"]) form { display: none; }
-    body[data-view="wallet"] #page-wallet, body[data-view="activity"] #page-activity, body[data-view="rules"] #page-rules { display: block; }
+    body[data-view="wallet"] #page-wallet, body[data-view="activity"] #page-activity, body[data-view="rules"] #page-rules, body[data-view="agents"] #page-agents { display: block; }
+    .card .token { display: block; width: 100%; box-sizing: border-box; font: 12.5px/1.45 ui-monospace, Menlo, monospace; word-break: break-all; background: #f5f9fe; border: 1px solid #e3edf8; border-radius: 14px; padding: 12px 14px; margin: 8px 0; color: var(--ink); white-space: pre-wrap; }
+    .card .warn { color: #a35a00; font-size: 14px; }
+    .card li.agent { flex-wrap: wrap; justify-content: space-between; align-items: center; }
+    .card li.agent .what { display: flex; flex-direction: column; gap: 2px; }
+    .card li.agent small { color: var(--muted); }
     .card { background: white; border-radius: 22px; padding: 20px; box-shadow: 0 10px 30px -18px rgba(20,60,140,.35); border: 1px solid #fff; font-size: 15px; }
     .card + .card { margin-top: 12px; }
     .card h5 { margin: 0 0 6px; font: 600 13px "Outfit", sans-serif; color: var(--muted); }
